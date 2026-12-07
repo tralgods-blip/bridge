@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head><meta charset="utf-8"><title>Брідж — тест мережі</title>
+<style>body{margin:0;font:13px monospace;background:#111;color:#ddd}iframe{width:49%;height:640px;border:1px solid #444}pre{padding:8px;white-space:pre-wrap}</style>
+</head>
+<body>
+<pre id="out">старт…</pre>
+<iframe id="a" src="../index.html"></iframe>
+<iframe id="b" src="../index.html"></iframe>
+<script src="../js/engine.js"></script>
+<script src="../js/bot.js"></script>
+<script>
+/* Хост (A) створює кімнату, гравець (B) підключається через PeerJS, додається бот,
+ * і всі «люди» грають ходами бота, доки не пройде кілька роздач. */
+const out = document.getElementById('out');
+const log = s => {
+  out.textContent += '\n' + s;
+  // при локальному запуску (python -m http.server) рядок видно в лозі сервера
+  fetch('/__e2e?' + encodeURIComponent(s)).catch(() => {});
+};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const A = () => document.getElementById('a').contentWindow, B = () => document.getElementById('b').contentWindow;
+async function until(fn, ms, what) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(200); }
+  throw new Error('таймаут: ' + what);
+}
+(async () => {
+  try {
+    await until(() => A().BridgeDebug && B().BridgeDebug, 15000, 'сторінки');
+    A().localStorage.clear();
+    const a = A(), b = B();
+    a.document.getElementById('in-name').value = 'Хост';
+    a.document.getElementById('btn-create').click();
+    await until(() => /відкрита/.test(a.BridgeDebug.App.netState), 30000, 'хост відкрив кімнату');
+    const code = a.BridgeDebug.App.code;
+    log('кімната ' + code);
+    b.document.getElementById('in-name').value = 'Друг';
+    b.document.getElementById('in-code').value = code;
+    b.document.getElementById('btn-join').click();
+    await until(() => a.BridgeDebug.H.seats.length === 2 && b.BridgeDebug.App.lobby, 40000, 'гравець підключився');
+    log('гравець у лобі: ' + b.BridgeDebug.App.lobby.seats.map(s => s.name).join(', '));
+    a.BridgeDebug.hostAddBot();
+    a.BridgeDebug.hostStart();
+    await until(() => b.BridgeDebug.App.view, 15000, 'гравець отримав стіл');
+    log('гра почалась, у гравця ' + b.BridgeDebug.App.view.hand.length + ' карт');
+    let moves = 0;
+    const t0 = Date.now();
+    while (Date.now() - t0 < 120000) {
+      const hv = a.BridgeDebug.App.view;
+      if (hv.round >= 2 || hv.phase === 'matchOver') break;
+      if (hv.phase === 'roundOver') { log('роздача ' + hv.round + ': ' + hv.players.map(p => p.name + ' ' + p.total).join(', ')); a.BridgeDebug.hostNextRound(); await sleep(300); continue; }
+      for (const w of [a, b]) {
+        const v = w.BridgeDebug.App.view;
+        if (v && v.turn === v.seat && !['roundOver', 'matchOver'].includes(v.phase)) {
+          const act = Bot.decide(v);
+          if (act) { w.BridgeDebug.act(act); moves++; }
+        }
+      }
+      await sleep(250);
+    }
+    const hv = a.BridgeDebug.App.view, cv = b.BridgeDebug.App.view;
+    log(`ходів людей: ${moves}; роздача у хоста ${hv.round}, у гравця ${cv.round}`);
+    log('гравець бачить свою руку: ' + cv.hand.length + ', хост бачить у нього: ' + hv.players[1].count);
+    log('гравець НЕ отримує чужих карт: ' + !JSON.stringify(cv).includes(JSON.stringify(hv.hand[0] || {id:'none'}).slice(0, 20)));
+    log(hv.round >= 2 ? 'OK' : 'НЕ ДОГРАЛИ');
+  } catch (e) { log('ПОМИЛКА ' + e.message); }
+  document.title = 'done';
+})();
+</script>
+</body>
+</html>

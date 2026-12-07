@@ -1,0 +1,95 @@
+/* Мережа через PeerJS (WebRTC). Хост — браузер того, хто створив гру;
+ * гравці підключаються до нього напряму за кодом кімнати.
+ * Сервер PeerJS (безкоштовний 0.peerjs.com) потрібен лише, щоб браузери знайшли одне одного. */
+(function (root) {
+  'use strict';
+
+  const PREFIX = 'bridge-cards-ua-';
+  const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+  function makeCode() {
+    let s = '';
+    for (let i = 0; i < 5; i++) s += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
+    return s;
+  }
+  function normCode(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); }
+
+  function peerOpts() {
+    return {
+      debug: 1,
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:global.stun.twilio.com:3478' },
+        ],
+      },
+    };
+  }
+
+  // Хост: h = { onOpen(), onConn(conn), onData(conn, data), onClose(conn), onError(err) }
+  function host(code, h) {
+    const peer = new Peer(PREFIX + code, peerOpts());
+    peer.on('open', () => h.onOpen && h.onOpen());
+    peer.on('connection', conn => {
+      let closed = false;
+      const close = () => { if (!closed) { closed = true; h.onClose(conn); } };
+      conn.on('open', () => h.onConn && h.onConn(conn));
+      conn.on('data', d => h.onData(conn, d));
+      conn.on('close', close);
+      conn.on('error', close);
+    });
+    peer.on('disconnected', () => { if (!peer.destroyed) try { peer.reconnect(); } catch (e) { /* ignore */ } });
+    peer.on('error', e => h.onError && h.onError(e));
+    return { close: () => { try { peer.destroy(); } catch (e) { /* ignore */ } } };
+  }
+
+  // Гравець: h = { onOpen(), onData(d), onLost(), onError(err) }. Сам перепідключається.
+  function join(code, h) {
+    let peer = null, conn = null, stopped = false, retries = 0, timer = null;
+
+    function retry() {
+      if (stopped || timer) return;
+      retries++;
+      timer = setTimeout(() => {
+        timer = null;
+        if (stopped) return;
+        if (!peer || peer.destroyed || peer.disconnected) start(); else connect();
+      }, Math.min(10000, 1000 + 1500 * retries));
+    }
+
+    function start() {
+      if (peer) try { peer.destroy(); } catch (e) { /* ignore */ }
+      peer = new Peer(peerOpts());
+      peer.on('open', connect);
+      peer.on('error', e => {
+        if (h.onError) h.onError(e);
+        retry();
+      });
+    }
+
+    function connect() {
+      const c = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' });
+      conn = c;
+      let lost = false;
+      const onLost = () => {
+        if (lost || stopped || conn !== c) return;
+        lost = true;
+        h.onLost && h.onLost();
+        retry();
+      };
+      c.on('open', () => { retries = 0; h.onOpen && h.onOpen(); });
+      c.on('data', d => h.onData(d));
+      c.on('close', onLost);
+      c.on('error', onLost);
+    }
+
+    start();
+    return {
+      send(d) { if (conn && conn.open) { conn.send(d); return true; } return false; },
+      close() { stopped = true; clearTimeout(timer); try { peer && peer.destroy(); } catch (e) { /* ignore */ } },
+    };
+  }
+
+  root.Net = { host, join, makeCode, normCode };
+})(window);

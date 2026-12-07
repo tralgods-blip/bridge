@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Брідж</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♠</text></svg>">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ============ Старт ============ -->
+<section id="start" class="screen">
+  <div class="start-box">
+    <h1 class="logo"><span>♠</span>Брідж<span class="red">♥</span></h1>
+    <label class="field">
+      <span>Ваше ім'я</span>
+      <input id="in-name" maxlength="16" autocomplete="nickname" placeholder="Наприклад, Остап">
+    </label>
+    <button id="btn-create" class="btn primary big">Створити гру</button>
+    <div class="or">або</div>
+    <div class="join-row">
+      <input id="in-code" maxlength="8" placeholder="Код кімнати" autocapitalize="characters" spellcheck="false">
+      <button id="btn-join" class="btn big">Приєднатися</button>
+    </div>
+    <div id="resume" class="resume hidden"></div>
+    <button class="btn link" data-open="rules">Правила гри</button>
+  </div>
+</section>
+
+<!-- ============ Лобі ============ -->
+<section id="lobby" class="screen hidden">
+  <div class="lobby-box">
+    <div class="lobby-head">
+      <div>
+        <div class="muted small">Код кімнати</div>
+        <div id="l-code" class="room-code">·····</div>
+      </div>
+      <div class="lobby-share">
+        <button id="btn-copy" class="btn">Скопіювати посилання</button>
+        <div id="l-net" class="muted small"></div>
+      </div>
+    </div>
+
+    <h2>Гравці <span id="l-count" class="muted"></span></h2>
+    <ul id="l-seats" class="seats"></ul>
+    <div class="host-only lobby-tools">
+      <button id="btn-addbot" class="btn">+ Додати бота</button>
+    </div>
+
+    <div class="lobby-settings">
+      <label class="field inline">
+        <span>Гра до</span>
+        <input id="in-limit" type="number" min="10" step="10" value="200">
+        <span>очок</span>
+      </label>
+      <div id="l-decks" class="muted small"></div>
+    </div>
+
+    <div class="lobby-actions">
+      <button id="btn-leave" class="btn">← Вийти</button>
+      <button class="btn" data-open="rules">Правила</button>
+      <button id="btn-start" class="btn primary host-only">Почати гру</button>
+      <div id="l-wait" class="muted client-only">Чекаємо, поки хост почне гру…</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Гра ============ -->
+<section id="game" class="screen hidden">
+  <header class="bar">
+    <button id="btn-menu" class="btn small" title="Вийти в меню">☰</button>
+    <span class="bar-code"><span class="bar-label">Кімната </span><b id="g-code"></b></span>
+    <span id="g-round" class="muted"></span>
+    <span class="grow"></span>
+    <button class="btn small" data-open="score">Рахунок</button>
+    <button class="btn small" data-open="log">Журнал</button>
+    <button class="btn small" data-open="rules">Правила</button>
+  </header>
+
+  <section id="opps"></section>
+
+  <section id="table">
+    <div class="pile-wrap">
+      <div id="deck" class="pile" title="Взяти карту"></div>
+      <div id="deck-n" class="muted small"></div>
+    </div>
+    <div id="discard"></div>
+    <div id="t-info"></div>
+  </section>
+
+  <div id="status-wrap">
+    <div id="feed"></div>
+    <div id="status"></div>
+  </div>
+
+  <section id="me">
+    <div id="me-line"></div>
+    <div id="hand"></div>
+    <div id="actions">
+      <button id="btn-play" class="btn primary">Кинути</button>
+      <button id="btn-draw" class="btn">Взяти з колоди</button>
+    </div>
+  </section>
+
+  <aside id="logbox"><div class="log-title">Журнал</div><div id="log"></div></aside>
+</section>
+
+<!-- вікна, які відкриває сам гравець -->
+<div id="modal-info" class="overlay hidden"><div class="modal"></div></div>
+<!-- вікна, яких вимагає гра (масть, вісімки, брідж, підсумки) -->
+<div id="modal-phase" class="overlay hidden"><div class="modal"></div></div>
+<div id="toast" class="toast hidden"></div>
+
+<!-- ============ Правила ============ -->
+<template id="rules-tpl">
+  <h2>Правила «Брідж»</h2>
+  <p><b>Мета</b> — позбутися всіх карт і набрати якнайменше очок. Гра йде за годинниковою стрілкою,
+     чужих карт ніхто не бачить — видно лише, скільки їх.</p>
+
+  <h3>Колоди і роздача</h3>
+  <ul>
+    <li>Колода — 36 карт (6–туз). 2–3 гравці — 1 колода, 4–6 — 2 колоди, 7–8 — 3 колоди.</li>
+    <li>Кожен отримує 5 карт. Той, хто починає (випадковий гравець), — 4 карти, а п'ята лягає відкритою на стіл.
+        Ефект цієї першої карти не діє.</li>
+    <li>Решта — колода для добору. Коли вона закінчиться, відбій перемішується в нову колоду.</li>
+  </ul>
+
+  <h3>Хід</h3>
+  <ul>
+    <li>Накрий карту на столі картою <b>тієї ж масті</b> або <b>того ж номіналу</b> (бубна — бубна, 9 — 9).
+        <b>Валета</b> можна класти на будь-яку карту.</li>
+    <li>Можна кинути кілька карт: перша має підходити, решта — того ж номіналу.
+        Наприклад, на 9♦ кидаєш 10♦ і разом з нею всі свої десятки. Ефект дає остання карта.</li>
+    <li>Нема чим ходити — береш з колоди по одній, доки не трапиться карта, якою можна походити, і ходиш.
+        Якщо колода й відбій закінчились, хід переходить далі.</li>
+  </ul>
+
+  <h3>Спецкарти</h3>
+  <table class="rules-table">
+    <tr><td class="rk">6</td><td>Мусиш сам накрити її картою тієї ж масті (або іншою шісткою). Нема — береш по одній, доки не накриєш.</td></tr>
+    <tr><td class="rk">7</td><td>Наступний бере 1 карту (за кожну сімку).</td></tr>
+    <tr><td class="rk">8</td><td>Наступний бере 2 карти і пропускає хід. Кілька вісімок — вибираєш:
+      <i>один гравець</i> бере по 2 за кожну 8, або <i>стільки гравців, скільки вісімок</i>, беруть по 2 і пропускають хід.</td></tr>
+    <tr><td class="rk">В</td><td>Валет: замовляєш масть, наступний мусить кинути її (або валета).</td></tr>
+    <tr><td class="rk">К♠</td><td>Король пік: наступний бере 4 карти і пропускає хід.</td></tr>
+    <tr><td class="rk">Т</td><td>Туз: наступний пропускає хід. Кілька тузів — пропускає стільки гравців.</td></tr>
+  </table>
+
+  <h3>«Брідж»</h3>
+  <p>Коли на столі підряд лежать <b>4 карти одного номіналу</b> (їх можуть класти різні гравці),
+     той, хто поклав останню, може сказати <b>«Брідж»</b> — усі відкривають карти й рахують очки. Або грати далі.</p>
+
+  <h3>Кінець роздачі і очки</h3>
+  <p>Роздача закінчується, коли в когось не залишилось карт, або після «Брідж». Очки за карти в руці:</p>
+  <table class="rules-table pts">
+    <tr><td>6 – 10</td><td>0</td></tr>
+    <tr><td>Валет, дама, король</td><td>20</td></tr>
+    <tr><td>Король пік</td><td>40</td></tr>
+    <tr><td>Туз</td><td>15</td></tr>
+  </table>
+  <p>Очки додаються до загального рахунку. Ліміт задає хост; коли хтось його досягає — гра закінчується,
+     перемагає той, у кого <b>найменше</b> очок.</p>
+</template>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/bot.js"></script>
+<script src="js/net.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

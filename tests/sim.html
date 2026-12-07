@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head><meta charset="utf-8"><title>Брідж — тест рушія</title>
+<style>body{font:14px monospace;background:#111;color:#ddd;padding:20px}pre{white-space:pre-wrap}.ok{color:#7c7}.bad{color:#f66}</style>
+</head>
+<body>
+<h3>Симуляція: лише боти, 2–8 гравців</h3>
+<pre id="out">виконується…</pre>
+<script src="../js/engine.js"></script>
+<script src="../js/bot.js"></script>
+<script>
+const out = document.getElementById('out');
+const res = { matches: 0, rounds: 0, bridges: 0, outs: 0, steps: 0, maxRoundSteps: 0, phases: {}, errors: [] };
+try {
+  for (let m = 0; m < 700; m++) {
+    const n = 2 + (m % 7);
+    const st = Engine.newMatch(Array.from({ length: n }, (_, i) => ({ name: 'P' + i, isBot: true })), { limit: 150 });
+    const total = 36 * Engine.decksFor(n);
+    let guard = 0, rs = 0;
+    for (;;) {
+      if (st.phase === 'roundOver' || st.phase === 'matchOver') {
+        res.rounds++; st.result.reason === 'bridge' ? res.bridges++ : res.outs++;
+        res.maxRoundSteps = Math.max(res.maxRoundSteps, rs); rs = 0;
+        if (st.phase === 'matchOver') break;
+        Engine.nextRound(st); continue;
+      }
+      const a = Bot.decide(Engine.view(st, st.turn));
+      res.phases[st.phase] = (res.phases[st.phase] || 0) + 1;
+      if (!a) throw new Error('бот повернув null у фазі ' + st.phase);
+      const err = Engine.act(st, st.turn, a);
+      if (err) throw new Error('помилка ходу бота: ' + err + ' ' + JSON.stringify(a));
+      const ids = new Set();
+      st.players.forEach(p => p.hand.forEach(c => ids.add(c.id)));
+      st.deck.forEach(c => ids.add(c.id)); st.discard.forEach(c => ids.add(c.id));
+      const cnt = st.players.reduce((s, p) => s + p.hand.length, 0) + st.deck.length + st.discard.length;
+      if (cnt !== total || ids.size !== total) throw new Error(`карти загубились: ${cnt}/${ids.size} з ${total}`);
+      res.steps++; rs++;
+      if (++guard > 300000) throw new Error('партія зависла');
+    }
+    res.matches++;
+  }
+} catch (e) { res.errors.push(String(e && e.stack || e)); }
+
+// ручні перевірки помилок
+const st = Engine.newMatch([{ name: 'A' }, { name: 'B' }], {});
+const t = st.turn, o = 1 - t;
+const v0 = Engine.view(st, t);
+const checks = {
+  'чужий хід': Engine.act(st, o, { type: 'draw' }),
+  'пасу більше немає': Engine.act(st, t, { type: 'pass' }),
+  'добір, коли є чим ходити': v0.playable.length ? Engine.act(st, t, { type: 'draw' }) : '(нема чим ходити)',
+};
+// добір «доки не підійде»: забираємо всі підходящі карти й беремо
+st.players[t].hand = st.players[t].hand.filter(c => !Engine.view(st, t).playable.includes(c.id));
+checks['добір до потрібної'] = Engine.act(st, t, { type: 'draw' });
+checks['після добору є хід'] = Engine.view(st, t).playable.length > 0;
+checks['сусід не бачить, які карти взято'] = !Engine.view(st, o).feed.some(e => e.ids);
+checks['свої взяті карти видно'] = Engine.view(st, t).feed.some(e => e.kind === 'draw' && e.ids && e.ids.length);
+res.avgStepsPerRound = (res.steps / res.rounds).toFixed(1);
+out.className = res.errors.length ? 'bad' : 'ok';
+out.textContent = (res.errors.length ? 'ПОМИЛКИ\n' : 'OK\n') + JSON.stringify({ ...res, checks }, null, 2);
+window.__result = res;
+</script>
+</body>
+</html>

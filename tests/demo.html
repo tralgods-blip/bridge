@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head><meta charset="utf-8"><title>Брідж — демо столу</title>
+<style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%}</style>
+</head>
+<body>
+<!-- Відкриває гру, створює кімнату з 5 ботами й починає — щоб швидко подивитися на стіл. -->
+<iframe id="f" src="../index.html"></iframe>
+<script>
+const f = document.getElementById('f');
+const w = new URLSearchParams(location.search).get('w');   // demo.html?w=390 — вигляд телефона
+if (w) f.style.width = w + 'px';
+f.onload = () => {
+  const w = f.contentWindow, d = w.document;
+  d.getElementById('in-name').value = 'Я';
+  d.getElementById('btn-create').click();
+  for (let i = 0; i < 5; i++) w.BridgeDebug.hostAddBot();
+  w.BridgeDebug.hostStart();
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,344 @@
+/* Рушій гри «Брідж»: лише правила, без мережі й DOM.
+ * Працює і в браузері (window.Engine), і в Node (require) — для тестів.
+ * Стан гри зберігається у звичайному об'єкті, тож його можна класти в localStorage. */
+(function (root) {
+  'use strict';
+
+  const SUITS = ['S', 'C', 'D', 'H'];
+  const RANKS = ['6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+  const SUIT_SYM = { S: '♠', C: '♣', D: '♦', H: '♥' };
+  const SUIT_NAME = { S: 'піки', C: 'трефи', D: 'бубни', H: 'черви' };
+  const RANK_SHORT = { 6: '6', 7: '7', 8: '8', 9: '9', 10: '10', J: 'В', Q: 'Д', K: 'К', A: 'Т' };
+  const MIN_PLAYERS = 2, MAX_PLAYERS = 8;
+
+  function decksFor(n) { return n <= 3 ? 1 : n <= 6 ? 2 : 3; }
+
+  function cardPoints(c) {
+    if (c.r === 'K') return c.s === 'S' ? 40 : 20;
+    if (c.r === 'J' || c.r === 'Q') return 20;
+    if (c.r === 'A') return 15;
+    return 0;
+  }
+  function handPoints(h) { return h.reduce((a, c) => a + cardPoints(c), 0); }
+  function cardName(c) { return RANK_SHORT[c.r] + SUIT_SYM[c.s]; }
+  function cardsWord(n) {
+    const m10 = n % 10, m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return 'карту';
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'карти';
+    return 'карт';
+  }
+
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function log(st, msg) {
+    st.log.push(msg);
+    if (st.log.length > 200) st.log.splice(0, st.log.length - 200);
+  }
+
+  // подія для інтерфейсу: хто що зробив (кинув, взяв, пропустив…)
+  function ev(st, e, text) {
+    if (!st.feed) st.feed = [];
+    e.seq = st.seq = (st.seq || 0) + 1;
+    e.round = st.round;
+    st.feed.push(e);
+    if (st.feed.length > 40) st.feed.splice(0, st.feed.length - 40);
+    if (text) log(st, text);
+  }
+
+  // ---------- створення гри / роздачі ----------
+
+  function newMatch(players, opts) {
+    const st = {
+      players: players.map(p => ({ name: p.name, isBot: !!p.isBot, online: true, hand: [], skip: 0, total: 0 })),
+      limit: Math.max(10, Math.round(+((opts && opts.limit) || 200))),
+      round: 0, log: [], feed: [], seq: 0, deck: [], discard: [], phase: 'idle', turn: 0, starter: 0,
+      demand: null, run: null, pending: null, result: null, stuck: 0,
+    };
+    startRound(st);
+    return st;
+  }
+
+  function startRound(st) {
+    st.round++;
+    const n = st.players.length, nd = decksFor(n);
+    const deck = [];
+    for (let d = 0; d < nd; d++) for (const s of SUITS) for (const r of RANKS) deck.push({ s, r, id: d + s + r });
+    shuffle(deck);
+    const starter = Math.floor(Math.random() * n);
+    st.players.forEach((p, i) => { p.hand = deck.splice(0, i === starter ? 4 : 5); p.skip = 0; });
+    const first = deck.pop();
+    Object.assign(st, {
+      deck, discard: [first], turn: starter, starter, phase: 'play', demand: null,
+      run: { r: first.r, n: 1 }, pending: null, result: null, stuck: 0,
+    });
+    ev(st, { seat: starter, kind: 'start', cards: [first] },
+      `— Роздача ${st.round}. Починає ${st.players[starter].name}, на столі ${cardName(first)}.`);
+  }
+
+  function nextRound(st) {
+    if (st.phase !== 'roundOver') return 'Роздачу ще не завершено';
+    startRound(st);
+    return null;
+  }
+
+  // ---------- допоміжне ----------
+
+  function top(st) { return st.discard[st.discard.length - 1]; }
+  function available(st) { return st.deck.length + Math.max(0, st.discard.length - 1); }
+
+  function canStart(st, c) {
+    const t = top(st);
+    if (st.phase === 'cover') return c.s === t.s || c.r === '6';
+    if (st.demand) return c.s === st.demand || c.r === 'J';
+    return c.r === 'J' || c.s === t.s || c.r === t.r;
+  }
+
+  // брати з колоди можна лише тоді, коли нема чим ходити
+  function canDraw(st) {
+    if (st.phase !== 'play' && st.phase !== 'cover') return false;
+    return !st.players[st.turn].hand.some(c => canStart(st, c));
+  }
+
+  function playableIds(st, seat) {
+    if (seat !== st.turn || (st.phase !== 'play' && st.phase !== 'cover')) return [];
+    return st.players[seat].hand.filter(c => canStart(st, c)).map(c => c.id);
+  }
+
+  function drawCard(st, seat) {
+    if (!st.deck.length) {
+      if (st.discard.length <= 1) return null;
+      const t = st.discard.pop();
+      st.deck = shuffle(st.discard);
+      st.discard = [t];
+      log(st, 'Відбій перемішано в колоду.');
+    }
+    const c = st.deck.pop();
+    st.players[seat].hand.push(c);
+    return c;
+  }
+  function drawN(st, seat, n) {
+    const ids = [];
+    for (let i = 0; i < n; i++) { const c = drawCard(st, seat); if (c) ids.push(c.id); }
+    return ids;
+  }
+
+  // інші гравці по годинниковій стрілці, починаючи з наступного
+  function others(st) {
+    const n = st.players.length, out = [];
+    for (let k = 1; k < n; k++) out.push((st.turn + k) % n);
+    return out;
+  }
+
+  function advance(st) {
+    const n = st.players.length;
+    let i = st.turn;
+    for (let guard = 0; guard < 1000; guard++) {
+      i = (i + 1) % n;
+      if (st.players[i].skip > 0) { st.players[i].skip--; ev(st, { seat: i, kind: 'skipped' }); continue; }
+      break;
+    }
+    st.turn = i;
+    st.phase = 'play';
+  }
+
+  // ---------- ефекти карт ----------
+
+  function applyEffects(st, mode) {
+    const pd = st.pending;
+    st.pending = null;
+    if (!pd) return;
+    const vs = others(st), P = st.players;
+    const hit = (i, cards, skip) => {
+      const ids = cards ? drawN(st, i, cards) : [];
+      const got = ids.length;
+      if (skip) P[i].skip++;
+      const parts = [];
+      if (got) parts.push(`бере ${got} ${cardsWord(got)}`);
+      else if (cards) parts.push('нема чого брати — колода порожня');
+      if (skip) parts.push('пропускає хід');
+      ev(st, { seat: i, kind: 'hit', n: got, skip: !!skip, ids }, `${P[i].name} ${parts.join(' і ')}.`);
+    };
+    switch (pd.r) {
+      case '7': hit(vs[0], pd.n, false); break;
+      case '8':
+        if (mode === 'spread') for (let k = 0; k < pd.n; k++) hit(vs[k % vs.length], 2, true);
+        else hit(vs[0], 2 * pd.n, true);
+        break;
+      case 'K': if (pd.ks) hit(vs[0], 4 * pd.ks, true); break;
+      case 'A': for (let k = 0; k < pd.n; k++) hit(vs[k % vs.length], 0, true); break;
+    }
+  }
+
+  // що відбувається після того, як гравець кинув карти
+  function afterPlay(st) {
+    const p = st.players[st.turn], pd = st.pending;
+    if (!p.hand.length && pd.r !== '6') {
+      if (pd.r === '8' && pd.n > 1) { st.phase = 'eight'; return; }
+      applyEffects(st, 'one');
+      endRound(st, 'out');
+      return;
+    }
+    if (st.run.n >= 4) { st.phase = 'bridge'; return; }
+    resolvePending(st);
+  }
+
+  function resolvePending(st) {
+    const pd = st.pending, p = st.players[st.turn];
+    if (pd.r === '6') {
+      st.pending = null;
+      st.phase = 'cover';
+      log(st, `${p.name} має накрити шістку (${SUIT_NAME[top(st).s]}).`);
+      return;
+    }
+    if (pd.r === 'J') { st.phase = 'suit'; return; }
+    if (pd.r === '8' && pd.n > 1) { st.phase = 'eight'; return; }
+    applyEffects(st, 'one');
+    advance(st);
+  }
+
+  function endRound(st, reason) {
+    const P = st.players;
+    const hands = P.map(p => ({ cards: p.hand.slice(), pts: handPoints(p.hand) }));
+    hands.forEach((h, i) => { P[i].total += h.pts; });
+    st.pending = null;
+    st.result = { reason, by: st.turn, hands, totals: P.map(p => p.total) };
+    ev(st, { seat: st.turn, kind: 'end', reason }, reason === 'bridge'
+      ? `«Брідж!» — ${P[st.turn].name}. Усі відкривають карти.`
+      : reason === 'stuck'
+        ? 'Ніхто не може походити, а колода порожня — роздачу завершено.'
+        : `${P[st.turn].name} — карти закінчились!`);
+    if (P.some(p => p.total >= st.limit)) {
+      const min = Math.min(...P.map(p => p.total));
+      st.result.winners = P.map((p, i) => (p.total === min ? i : -1)).filter(i => i >= 0);
+      st.phase = 'matchOver';
+      log(st, `Гру завершено. Переміг: ${st.result.winners.map(i => P[i].name).join(', ')}.`);
+    } else {
+      st.phase = 'roundOver';
+    }
+  }
+
+  // ---------- дії гравця ----------
+
+  function act(st, seat, a) {
+    if (!a || typeof a.type !== 'string') return 'Невідома дія';
+    if (st.phase === 'roundOver' || st.phase === 'matchOver' || st.phase === 'idle') return 'Роздачу завершено';
+    if (seat !== st.turn) return 'Зараз не ваш хід';
+    const p = st.players[seat];
+    switch (a.type) {
+      case 'play': return doPlay(st, p, a.cards);
+      case 'draw': return doDraw(st, p);
+      case 'suit':
+        if (st.phase !== 'suit') return 'Зараз не треба вибирати масть';
+        if (!SUITS.includes(a.suit)) return 'Невідома масть';
+        st.demand = a.suit;
+        st.pending = null;
+        ev(st, { seat: seat, kind: 'suit', suit: a.suit }, `${p.name} замовляє ${SUIT_NAME[a.suit]} ${SUIT_SYM[a.suit]}.`);
+        advance(st);
+        return null;
+      case 'eight':
+        if (st.phase !== 'eight') return 'Зараз не треба вибирати';
+        if (a.mode !== 'one' && a.mode !== 'spread') return 'Невідомий варіант';
+        applyEffects(st, a.mode);
+        if (!p.hand.length) endRound(st, 'out'); else advance(st);
+        return null;
+      case 'bridge':
+        if (st.phase !== 'bridge') return 'Зараз не можна сказати «Брідж»';
+        if (a.call) { endRound(st, 'bridge'); return null; }
+        ev(st, { seat: seat, kind: 'nobridge' }, `${p.name} не каже «Брідж», гра триває.`);
+        resolvePending(st);
+        return null;
+    }
+    return 'Невідома дія';
+  }
+
+  function doPlay(st, p, ids) {
+    if (st.phase !== 'play' && st.phase !== 'cover') return 'Зараз не можна кидати карти';
+    if (!Array.isArray(ids) || !ids.length) return 'Оберіть карти';
+    if (new Set(ids).size !== ids.length) return 'Карта повторюється';
+    const cards = ids.map(id => p.hand.find(c => c.id === id));
+    if (cards.some(c => !c)) return 'Такої карти немає в руці';
+    if (!canStart(st, cards[0])) {
+      if (st.phase === 'cover') return `Треба накрити шістку: ${SUIT_NAME[top(st).s]} або інша 6`;
+      if (st.demand) return `Замовлено ${SUIT_NAME[st.demand]} ${SUIT_SYM[st.demand]}`;
+      return 'Ця карта не підходить';
+    }
+    if (cards.some(c => c.r !== cards[0].r)) return 'Разом можна кидати лише карти одного номіналу';
+    p.hand = p.hand.filter(c => !ids.includes(c.id));
+    for (const c of cards) {
+      st.discard.push(c);
+      if (st.run && st.run.r === c.r) st.run.n++;
+      else st.run = { r: c.r, n: 1 };
+    }
+    st.demand = null;
+    st.stuck = 0;
+    ev(st, { seat: st.turn, kind: 'play', cards }, `${p.name}: ${cards.map(cardName).join(' ')}`);
+    st.pending = { r: cards[0].r, n: cards.length, ks: cards.filter(c => c.r === 'K' && c.s === 'S').length };
+    afterPlay(st);
+    return null;
+  }
+
+  // береш з колоди по одній, доки не трапиться карта, якою можна походити
+  function doDraw(st, p) {
+    if (st.phase !== 'play' && st.phase !== 'cover') return 'Зараз не можна брати карту';
+    if (!canDraw(st)) return 'У вас є чим ходити';
+    const fits = () => p.hand.some(c => canStart(st, c));
+    const ids = [];
+    while (!fits()) {
+      const c = drawCard(st, st.turn);
+      if (!c) break;
+      ids.push(c.id);
+    }
+    if (ids.length) {
+      ev(st, { seat: st.turn, kind: 'draw', n: ids.length, ids },
+        `${p.name} бере з колоди ${ids.length} ${cardsWord(ids.length)}.`);
+    }
+    if (fits()) return null;
+    // колода й відбій вичерпано, а ходити нічим — хід переходить далі
+    ev(st, { seat: st.turn, kind: 'pass' }, `${p.name}: нема чим ходити, колода порожня — хід далі.`);
+    if (!p.hand.length) { endRound(st, 'out'); return null; }
+    st.stuck++;
+    if (st.stuck >= st.players.length * 2) { endRound(st, 'stuck'); return null; }
+    advance(st);
+    return null;
+  }
+
+  // ---------- що бачить конкретний гравець ----------
+
+  function view(st, seat) {
+    const me = st.players[seat];
+    const reveal = st.phase === 'roundOver' || st.phase === 'matchOver';
+    return {
+      seat, round: st.round, limit: st.limit, phase: st.phase, turn: st.turn,
+      demand: st.demand, run: st.run,
+      pending: st.pending ? { r: st.pending.r, n: st.pending.n } : null,
+      deckCount: st.deck.length, discardCount: st.discard.length,
+      top: st.discard.slice(-4),
+      players: st.players.map(p => ({
+        name: p.name, isBot: p.isBot, online: p.online !== false, count: p.hand.length, skip: p.skip, total: p.total,
+      })),
+      hand: me ? me.hand.slice() : [],
+      playable: playableIds(st, seat),
+      canDraw: seat === st.turn && canDraw(st),
+      result: reveal ? st.result : null,
+      log: st.log.slice(-60),
+      // події поточної роздачі; які саме карти взяв інший гравець — не показуємо
+      feed: (st.feed || []).filter(e => e.round === st.round).slice(-15)
+        .map(e => (e.ids && e.seat !== seat ? { ...e, ids: undefined } : e)),
+      seq: st.seq || 0,
+    };
+  }
+
+  const Engine = {
+    SUITS, RANKS, SUIT_SYM, SUIT_NAME, RANK_SHORT, MIN_PLAYERS, MAX_PLAYERS,
+    decksFor, cardPoints, handPoints, cardName, cardsWord,
+    newMatch, startRound, nextRound, act, view,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
+  else root.Engine = Engine;
+})(typeof window !== 'undefined' ? window : globalThis);
