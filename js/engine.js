@@ -99,10 +99,12 @@
     return c.r === 'J' || c.s === t.s || c.r === t.r;
   }
 
-  // брати з колоди можна лише тоді, коли нема чим ходити
+  // чи є в руці чим ходити
+  function hasPlay(st) { return st.players[st.turn].hand.some(c => canStart(st, c)); }
+  // брати з колоди можна завжди у свій хід: нема чим ходити — до першої підходящої, є — по одній
   function canDraw(st) {
     if (st.phase !== 'play' && st.phase !== 'cover') return false;
-    return !st.players[st.turn].hand.some(c => canStart(st, c));
+    return !hasPlay(st) || available(st) > 0;
   }
 
   function playableIds(st, seat) {
@@ -140,7 +142,7 @@
     let i = st.turn;
     for (let guard = 0; guard < 1000; guard++) {
       i = (i + 1) % n;
-      if (st.players[i].skip > 0) { st.players[i].skip--; ev(st, { seat: i, kind: 'skipped' }); continue; }
+      if (st.players[i].skip > 0) { st.players[i].skip--; continue; }
       break;
     }
     st.turn = i;
@@ -154,24 +156,32 @@
     st.pending = null;
     if (!pd) return;
     const vs = others(st), P = st.players;
-    const hit = (i, cards, skip) => {
-      const ids = cards ? drawN(st, i, cards) : [];
-      const got = ids.length;
-      if (skip) P[i].skip++;
-      const parts = [];
-      if (got) parts.push(`бере ${got} ${cardsWord(got)}`);
-      else if (cards) parts.push('нема чого брати — колода порожня');
-      if (skip) parts.push('пропускає хід');
-      ev(st, { seat: i, kind: 'hit', n: got, skip: !!skip, ids }, `${P[i].name} ${parts.join(' і ')}.`);
+    // спершу збираємо, хто скільки бере і скільки ходів пропускає, — потім один запис на гравця
+    const acc = new Map();
+    const add = (i, cards, skips) => {
+      const a = acc.get(i) || { cards: 0, skips: 0 };
+      a.cards += cards; a.skips += skips;
+      acc.set(i, a);
     };
     switch (pd.r) {
-      case '7': hit(vs[0], pd.n, false); break;
+      case '7': add(vs[0], pd.n, 0); break;
       case '8':
-        if (mode === 'spread') for (let k = 0; k < pd.n; k++) hit(vs[k % vs.length], 2, true);
-        else hit(vs[0], 2 * pd.n, true);
+        if (mode === 'spread') for (let k = 0; k < pd.n; k++) add(vs[k % vs.length], 2, 1);
+        else add(vs[0], 2 * pd.n, 1);
         break;
-      case 'K': if (pd.ks) hit(vs[0], 4 * pd.ks, true); break;
-      case 'A': for (let k = 0; k < pd.n; k++) hit(vs[k % vs.length], 0, true); break;
+      case 'K': if (pd.ks) add(vs[0], 4 * pd.ks, pd.ks); break;
+      case 'A': for (let k = 0; k < pd.n; k++) add(vs[k % vs.length], 0, 1); break;
+    }
+    for (const [i, a] of acc) {
+      const ids = a.cards ? drawN(st, i, a.cards) : [];
+      const got = ids.length;
+      P[i].skip += a.skips;
+      const parts = [];
+      if (got) parts.push(`бере ${got} ${cardsWord(got)}`);
+      else if (a.cards) parts.push('нема чого брати — колода порожня');
+      if (a.skips === 1) parts.push('пропускає хід');
+      else if (a.skips > 1) parts.push(`пропускає ${a.skips} ходи`);
+      ev(st, { seat: i, kind: 'hit', n: got, skip: a.skips, ids }, `${P[i].name} ${parts.join(' і ')}.`);
     }
   }
 
@@ -283,11 +293,17 @@
     return null;
   }
 
-  // береш з колоди по одній, доки не трапиться карта, якою можна походити
+  // нема чим ходити — береш з колоди по одній, доки не трапиться підходяща;
+  // є чим ходити — можна все одно взяти одну карту (і ще, і ще), а потім походити
   function doDraw(st, p) {
     if (st.phase !== 'play' && st.phase !== 'cover') return 'Зараз не можна брати карту';
-    if (!canDraw(st)) return 'У вас є чим ходити';
     const fits = () => p.hand.some(c => canStart(st, c));
+    if (fits()) {
+      const c = drawCard(st, st.turn);
+      if (!c) return 'Колода порожня — ходіть картою з руки';
+      ev(st, { seat: st.turn, kind: 'draw', n: 1, ids: [c.id] }, `${p.name} бере з колоди 1 карту.`);
+      return null;
+    }
     const ids = [];
     while (!fits()) {
       const c = drawCard(st, st.turn);
@@ -325,6 +341,7 @@
       hand: me ? me.hand.slice() : [],
       playable: playableIds(st, seat),
       canDraw: seat === st.turn && canDraw(st),
+      mustDraw: seat === st.turn && (st.phase === 'play' || st.phase === 'cover') && !hasPlay(st),
       result: reveal ? st.result : null,
       log: st.log.slice(-60),
       // події поточної роздачі; які саме карти взяв інший гравець — не показуємо

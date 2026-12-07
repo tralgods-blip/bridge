@@ -41,8 +41,9 @@
     const face = !!FACE[c.r];
     d.className = 'card' + (isRed(c.s) ? ' red' : '') + (face ? ' pic' : '') + (extra ? ' ' + extra : '');
     const r = E.RANK_SHORT[c.r], s = E.SUIT_SYM[c.s];
+    const own = !face || c.r === 'A';   // власні кутові підписи: для цифр і туза
     d.innerHTML = (face ? `<img class="c-img" src="img/cards/${c.r}${c.s}.png" alt="" draggable="false">` : `<span class="c-mid">${s}</span>`)
-      + `<span class="c-tl">${r}<br>${s}</span><span class="c-br">${r}<br>${s}</span>`;
+      + (own ? `<span class="c-tl">${r}<br>${s}</span><span class="c-br">${r}<br>${s}</span>` : '');
     d.dataset.id = c.id;
     return d;
   }
@@ -452,7 +453,7 @@
     switch (v.phase) {
       case 'play':
         if (!mine) return `Ходить <b>${esc(cur.name)}</b>…`;
-        if (v.canDraw) return `${MYTURN} <span class="st-sub">нема чим ходити — беріть з колоди</span>`;
+        if (v.mustDraw) return `${MYTURN} <span class="st-sub">нема чим ходити — беріть з колоди</span>`;
         if (v.demand) return `${MYTURN} <span class="st-sub">потрібна масть ${suitHTML(v.demand)} (або валет)</span>`;
         return MYTURN;
       case 'cover':
@@ -478,7 +479,10 @@
       case 'start': return `Роздача ${v.round}: починає ${who}, на столі ${e.cards.map(c => cardHTML(c, 'mini')).join('')}`;
       case 'play': return `${who} кидає ${e.cards.map(c => cardHTML(c, 'mini')).join('')}`;
       case 'draw': return `${who} бере з колоди ${e.n} ${E.cardsWord(e.n)}`;
-      case 'hit': return `${who} ${e.n ? `бере ${e.n} ${E.cardsWord(e.n)}` : ''}${e.n && e.skip ? ' і ' : ''}${e.skip ? 'пропускає хід' : ''}`;
+      case 'hit': {
+        const sk = !e.skip ? '' : e.skip > 1 ? `пропускає ${e.skip} ходи` : 'пропускає хід';
+        return `${who} ${e.n ? `бере ${e.n} ${E.cardsWord(e.n)}` : ''}${e.n && sk ? ' і ' : ''}${sk}`;
+      }
       case 'suit': return `${who} замовляє ${suitHTML(e.suit)} ${E.SUIT_NAME[e.suit]}`;
       case 'pass': return `${who}: нема чим ходити, колода порожня`;
       case 'skipped': return `${who} пропускає хід`;
@@ -606,8 +610,11 @@
     const pb = $('#btn-play');
     pb.disabled = !App.sel.length;
     pb.textContent = App.sel.length > 1 ? `Кинути (${App.sel.length})` : 'Кинути';
-    $('#btn-draw').disabled = !v.canDraw;
-    $('#btn-draw').classList.toggle('primary', !!v.canDraw);
+    // зелена — є чим ходити, але можна взяти; червона — нема чим ходити, треба брати
+    const db = $('#btn-draw');
+    db.disabled = !v.canDraw;
+    db.classList.toggle('go', !!v.canDraw && !v.mustDraw);
+    db.classList.toggle('must', !!v.mustDraw);
 
     renderPhaseModal(v);
   }
@@ -702,7 +709,7 @@
     const v = App.view;
     if (kind === 'rules') html += $('#rules-tpl').innerHTML;
     else if (kind === 'score' && v) {
-      const order = v.players.map((p, i) => ({ p, i })).sort((a, b) => a.p.total - b.p.total);
+      const order = v.players.map((p, i) => ({ p, i })).sort((a, b) => b.p.total - a.p.total);
       html += `<h2>Рахунок</h2><table class="res-table"><tr><th>#</th><th>Гравець</th><th class="num">Карт</th><th class="num">Очки</th></tr>`
         + order.map((o, k) => `<tr><td>${k + 1}</td><td>${o.p.isBot ? '🤖 ' : ''}${esc(o.p.name)}${o.i === v.seat ? ' <span class="muted">(ви)</span>' : ''}</td>
           <td class="num">${o.p.count}</td><td class="num">${o.p.total}</td></tr>`).join('')

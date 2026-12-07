@@ -50,6 +50,12 @@ body {
 .btn.big { padding: 12px 18px; font-size: 16px; }
 .btn.small { padding: 4px 10px; font-size: 13px; }
 .btn.link { background: none; border: 0; color: var(--muted); text-decoration: underline; }
+/* «Взяти з колоди»: зелена — можна, але не обов'язково; червона — треба */
+.btn.go { background: #2e9e5b; border-color: #3ddc84; color: #fff; font-weight: 600; }
+.btn.go:hover:not(:disabled) { background: #35b469; }
+.btn.must { background: #c0392b; border-color: #ff6b5a; color: #fff; font-weight: 600; animation: must 1.4s ease-in-out infinite; }
+.btn.must:hover:not(:disabled) { background: #d84636; }
+@keyframes must { 50% { box-shadow: 0 0 0 4px rgba(255, 107, 90, .35); } }
 .btn.danger { background: #8e2424; border-color: #b33; }
 
 input {
@@ -124,9 +130,6 @@ body.is-host .client-only { display: none !important; }
 #opp-right { grid-area: right; }
 #center {
   grid-area: center; min-height: 0; --cw: 74px;
-  border-radius: 28px; border: 2px solid rgba(255, 255, 255, .08);
-  background: radial-gradient(ellipse at 50% 40%, rgba(255, 255, 255, .07), rgba(0, 0, 0, .2));
-  box-shadow: inset 0 0 40px rgba(0, 0, 0, .35);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px;
 }
 #table { display: flex; align-items: center; justify-content: center; gap: 28px; }
@@ -162,19 +165,19 @@ body.is-host .client-only { display: none !important; }
 
 /* ---------- суперники ---------- */
 .opp {
-  position: relative; width: 104px; background: var(--panel); border-radius: 12px; padding: 6px 8px;
+  position: relative; width: 132px; background: var(--panel); border-radius: 12px; padding: 7px 8px;
   display: flex; flex-direction: column; align-items: center; gap: 3px; border: 2px solid transparent;
   transition: border-color .2s, box-shadow .2s;
 }
 .opp.turn { border-color: var(--gold); box-shadow: 0 0 18px rgba(242, 193, 78, .45); }
 .opp.off { opacity: .55; }
-.opp .o-name { font-weight: 600; font-size: 13px; display: flex; gap: 3px; align-items: center; max-width: 100%; }
+.opp .o-name { font-weight: 600; font-size: 14px; display: flex; gap: 3px; align-items: center; max-width: 100%; }
 .opp .o-name span.n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.opp .o-meta { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.opp .o-meta { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
 .opp .o-meta b { color: var(--ink); }
-.opp .o-cards { display: flex; height: 30px; align-items: center; }
+.opp .o-cards { display: flex; height: 46px; align-items: center; }
 .mini-back {
-  width: 20px; height: 28px; border-radius: 3px; margin-left: -13px; border: 1px solid rgba(255, 255, 255, .7);
+  width: 30px; height: 43px; border-radius: 4px; margin-left: -21px; border: 1px solid rgba(255, 255, 255, .7);
   background: repeating-linear-gradient(45deg, #7b1e2b 0 3px, #9a2a3a 3px 6px);
   box-shadow: 0 1px 2px rgba(0, 0, 0, .4);
 }
@@ -332,7 +335,11 @@ body.is-host .client-only { display: none !important; }
   .opp .o-cards { height: 22px; }
   .mini-back { width: 14px; height: 20px; margin-left: -10px; }
   .opp .o-meta { font-size: 10px; }
-  #center { --cw: 50px; padding: 8px 6px; border-radius: 20px; gap: 6px; }
+  #center {
+    --cw: 50px; padding: 8px 6px; gap: 6px; border-radius: 20px; border: 2px solid rgba(255, 255, 255, .08);
+    background: radial-gradient(ellipse at 50% 40%, rgba(255, 255, 255, .07), rgba(0, 0, 0, .2));
+    box-shadow: inset 0 0 40px rgba(0, 0, 0, .35);
+  }
   #table { gap: 12px; }
   #status { font-size: 14px; }
   .myturn { font-size: 18px; }
