@@ -47,7 +47,7 @@
     e.seq = st.seq = (st.seq || 0) + 1;
     e.round = st.round;
     st.feed.push(e);
-    if (st.feed.length > 40) st.feed.splice(0, st.feed.length - 40);
+    if (st.feed.length > 80) st.feed.splice(0, st.feed.length - 80);
     if (text) log(st, text);
   }
 
@@ -328,7 +328,7 @@
       result: reveal ? st.result : null,
       log: st.log.slice(-60),
       // події поточної роздачі; які саме карти взяв інший гравець — не показуємо
-      feed: (st.feed || []).filter(e => e.round === st.round).slice(-15)
+      feed: (st.feed || []).filter(e => e.round === st.round).slice(-60)
         .map(e => (e.ids && e.seat !== seat ? { ...e, ids: undefined } : e)),
       seq: st.seq || 0,
     };

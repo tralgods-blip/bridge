@@ -77,33 +77,32 @@
 <!-- ============ Гра ============ -->
 <section id="game" class="screen hidden">
   <header class="bar">
-    <button id="btn-menu" class="btn small" title="Вийти в меню">☰</button>
+    <button id="btn-menu" class="btn small" title="Меню">☰</button>
     <span class="bar-code"><span class="bar-label">Кімната </span><b id="g-code"></b></span>
     <span id="g-round" class="muted"></span>
     <span class="grow"></span>
-    <button class="btn small phone-only" data-open="players">Гравці</button>
     <button class="btn small" data-open="score">Рахунок</button>
     <button class="btn small" data-open="log">Журнал</button>
-    <button class="btn small desk-only" data-open="rules">Правила</button>
+    <button class="btn small" data-open="rules">Правила</button>
   </header>
 
-  <section id="opps"></section>
-
-  <section id="table">
-    <div class="pile-wrap">
-      <div id="deck" class="pile" title="Взяти карту"></div>
-      <div id="deck-n" class="muted small"></div>
-    </div>
-    <div id="discard"></div>
-    <div class="side-col">
+  <!-- стіл «по квадрату»: суперники ліворуч, зверху, праворуч; я — внизу -->
+  <section id="arena">
+    <div id="opp-top" class="opp-row"></div>
+    <div id="opp-left" class="opp-col"></div>
+    <div id="center">
+      <div id="table">
+        <div class="pile-wrap">
+          <div id="deck" class="pile" title="Взяти карту"></div>
+          <div id="deck-n" class="muted small"></div>
+        </div>
+        <div id="discard"></div>
+      </div>
       <div id="t-info"></div>
-      <div id="feedbox"><div class="feed-title">Ходи</div><div id="feed"></div></div>
+      <div id="status"></div>
     </div>
+    <div id="opp-right" class="opp-col"></div>
   </section>
-
-  <div id="status-wrap">
-    <div id="status"></div>
-  </div>
 
   <section id="me">
     <div id="hand"></div>
@@ -114,7 +113,12 @@
     </div>
   </section>
 
-  <aside id="logbox"><div class="log-title">Журнал</div><div id="log"></div></aside>
+  <!-- ходи: на ПК — колонка праворуч, на телефоні — шторка, що згортається вправо -->
+  <aside id="moves">
+    <button id="moves-tab" title="Ходи"><span>Ходи</span></button>
+    <div class="moves-title">Ходи</div>
+    <div id="feed"></div>
+  </aside>
 </section>
 
 <!-- вікна, які відкриває сам гравець -->
