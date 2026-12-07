@@ -7,7 +7,7 @@
   const $ = s => document.querySelector(s);
 
   const LS_HOST = 'bridge.host.v1', LS_CLIENT = 'bridge.client.v1', LS_NAME = 'bridge.name';
-  const BOT_NAMES = ['Остап', 'Марта', 'Тарас', 'Ліна', 'Богдан', 'Ярина', 'Назар', 'Олеся', 'Степан', 'Зоряна'];
+  const BOT_NAMES = ['Остап', 'Марта', 'Тарас', 'Ліна', 'Богдан', 'Ярина', 'Назар', 'Олеся', 'Степан', 'Зоряна', 'Данило', 'Соломія', 'Мирон'];
 
   // спільний стан сторінки
   const App = { role: null, code: null, lobby: null, view: null, sel: [], client: null, netState: '', phaseKey: '' };
@@ -31,7 +31,54 @@
     toastTimer = setTimeout(() => t.classList.add('hidden'), ms || 2800);
   }
 
+  const phoneMQ = window.matchMedia('(max-width: 600px)');
+  const isPhone = () => phoneMQ.matches;
+  phoneMQ.addEventListener('change', () => { if (App.view) renderGame(App.view); });
+
   function show(id) { ['start', 'lobby', 'game'].forEach(s => $('#' + s).classList.toggle('hidden', s !== id)); }
+
+  // ---------- малюнки для В, Д, К, Т (власні SVG) ----------
+  const ROBE = { S: '#24407a', C: '#1f6b3c', H: '#b3261e', D: '#c25a12' };
+  const GOLD = '#e8b440', GOLD_D = '#a87a12', SKIN = '#f3cfae', INK = '#3a2a1c';
+  const artCache = {};
+  function faceArt(r, s) {
+    const key = r + s;
+    if (artCache[key]) return artCache[key];
+    const robe = ROBE[s], sym = E.SUIT_SYM[s], sc = isRed(s) ? '#c62828' : '#1b1b1b';
+    const frame = `<rect x="1.5" y="1.5" width="57" height="77" rx="6" fill="#fff8e6" stroke="${GOLD}" stroke-width="2.5"/>`;
+    const eyes = (y) => `<circle cx="26.5" cy="${y}" r="1.3" fill="${INK}"/><circle cx="33.5" cy="${y}" r="1.3" fill="${INK}"/>`;
+    const chest = `<text x="30" y="73" font-size="13" text-anchor="middle" fill="${GOLD}" font-family="Georgia,serif">${sym}</text>`;
+    let body = '';
+    if (r === 'K') {
+      body = `<path d="M6 79 Q8 52 30 49 Q52 52 54 79 Z" fill="${robe}"/>
+        <path d="M30 49 L30 79" stroke="${GOLD}" stroke-width="3"/>
+        <path d="M14 58 Q30 64 46 58" stroke="#fff" stroke-width="3" fill="none" opacity=".8"/>
+        <circle cx="30" cy="34" r="10.5" fill="${SKIN}"/>${eyes(32)}
+        <path d="M20 36 Q22 54 30 55 Q38 54 40 36 Q35 41 30 40 Q25 41 20 36 Z" fill="#7a4a24"/>
+        <path d="M19 26 L18 12 L24 19 L30 9 L36 19 L42 12 L41 26 Z" fill="${GOLD}" stroke="${GOLD_D}" stroke-width="1"/>
+        <circle cx="30" cy="20" r="2" fill="${robe}"/>${chest}`;
+    } else if (r === 'Q') {
+      body = `<path d="M17 42 Q15 20 30 19 Q45 20 43 42 L46 60 L14 60 Z" fill="#5a3218"/>
+        <path d="M7 79 Q9 54 30 51 Q51 54 53 79 Z" fill="${robe}"/>
+        <path d="M22 52 Q30 62 38 52" stroke="${GOLD}" stroke-width="2.5" fill="none"/>
+        <circle cx="30" cy="35" r="9.5" fill="${SKIN}"/>${eyes(34)}
+        <path d="M27 40 Q30 42 33 40" stroke="#b3261e" stroke-width="1.4" fill="none"/>
+        <path d="M21 25 L24 17 L27 22 L30 13 L33 22 L36 17 L39 25 Z" fill="${GOLD}" stroke="${GOLD_D}" stroke-width="1"/>
+        <circle cx="30" cy="17" r="1.8" fill="${robe}"/>${chest}`;
+    } else if (r === 'J') {
+      body = `<path d="M8 79 Q10 54 30 51 Q50 54 52 79 Z" fill="${robe}"/>
+        <path d="M18 54 L30 62 L42 54" stroke="#fff" stroke-width="3" fill="none" opacity=".85"/>
+        <circle cx="30" cy="37" r="9.5" fill="${SKIN}"/>${eyes(36)}
+        <path d="M26 41 Q30 43.5 34 41" stroke="${INK}" stroke-width="1.6" fill="none"/>
+        <path d="M17 32 Q17 19 31 19 Q44 20 43 31 Q30 27 17 32 Z" fill="${robe}" stroke="${GOLD}" stroke-width="1.5"/>
+        <path d="M40 23 Q54 10 50 30" stroke="${GOLD}" stroke-width="2.5" fill="none" stroke-linecap="round"/>${chest}`;
+    } else {
+      body = `<circle cx="30" cy="40" r="23" fill="none" stroke="${GOLD}" stroke-width="2"/>
+        <circle cx="30" cy="40" r="19" fill="none" stroke="${GOLD}" stroke-width="1" stroke-dasharray="2 2.5"/>
+        <text x="30" y="55" font-size="40" text-anchor="middle" fill="${sc}" font-family="Georgia,serif">${sym}</text>`;
+    }
+    return (artCache[key] = `<svg viewBox="0 0 60 80" aria-hidden="true">${frame}${body}</svg>`);
+  }
 
   function cardEl(c, extra) {
     const d = document.createElement('div');
@@ -39,7 +86,7 @@
     const r = E.RANK_SHORT[c.r], s = E.SUIT_SYM[c.s];
     const face = c.r === 'J' || c.r === 'Q' || c.r === 'K' || c.r === 'A';
     d.innerHTML = `<span class="c-tl">${r}<br>${s}</span>`
-      + `<span class="c-mid${face ? ' face' : ''}">${face ? r + '<small>' + s + '</small>' : s}</span>`
+      + (face ? `<span class="c-mid art">${faceArt(c.r, c.s)}</span>` : `<span class="c-mid">${s}</span>`)
       + `<span class="c-br">${r}<br>${s}</span>`;
     d.dataset.id = c.id;
     return d;
@@ -195,7 +242,7 @@
         return;
       }
       if (H.seats.length >= E.MAX_PLAYERS) {
-        send(conn, { t: 'err', msg: 'Кімната заповнена (максимум 8).', fatal: true });
+        send(conn, { t: 'err', msg: 'Кімната заповнена (максимум 12).', fatal: true });
         setTimeout(() => conn.close(), 800);
         return;
       }
@@ -499,13 +546,43 @@
     $('#g-code').textContent = App.code;
     $('#g-round').textContent = `Роздача ${v.round} · гра до ${v.limit}`;
 
-    // суперники — по колу, починаючи з наступного після мене
-    let html = '';
-    for (let k = 1; k < N; k++) {
-      const i = (me + k) % N, p = v.players[i], seat = v.seats && v.seats[i];
+    // суперники — по колу, починаючи з наступного після мене.
+    // На телефоні — лише 3 плитки: хто ходив, хто ходить, хто буде ходити; решта — коротким рядком.
+    const order = [];
+    for (let k = 1; k < N; k++) order.push((me + k) % N);
+    const tags = {};
+    let focus = new Set(order);
+    if (isPhone() && order.length > 3) {
+      let prev = -1;
+      for (let k = feed.length - 1; k >= 0; k--) {
+        const e = feed[k];
+        if (e.seat !== v.turn && (e.kind === 'play' || e.kind === 'draw' || e.kind === 'pass')) { prev = e.seat; break; }
+      }
+      if (prev < 0) prev = (v.turn - 1 + N) % N;
+      const next = (v.turn + 1) % N;
+      tags[prev] = 'ходив'; tags[v.turn] = 'ходить'; tags[next] = tags[next] || 'наступний';
+      focus = new Set([prev, v.turn, next].filter(i => i !== me));
+      for (let k = 2; focus.size < 3 && k < N; k++) {
+        const i = (v.turn + k) % N;
+        if (i !== me && !focus.has(i)) { focus.add(i); tags[i] = tags[i] || 'далі'; }
+      }
+      // плитки — по ходу гри: хто ходив → хто ходить → хто далі; решта рядком — по колу
+      const dist = i => (i === prev ? -1 : (i - v.turn + N) % N);
+      const tiles = [...focus].sort((a, b) => dist(a) - dist(b));
+      order.splice(0, order.length, ...tiles, ...order.filter(i => !focus.has(i)));
+    }
+    let html = '', rest = '';
+    for (const i of order) {
+      const p = v.players[i], seat = v.seats && v.seats[i];
+      if (!focus.has(i)) {
+        rest += `<span class="pr${p.skip ? ' skip' : ''}${p.count === 1 ? ' few' : ''}${p.online ? '' : ' off'}">`
+          + `${p.isBot ? '🤖' : ''}<b>${esc(p.name)}</b> ${p.count} к · ${p.total} оч</span>`;
+        continue;
+      }
       const backs = '<div class="mini-back"></div>'.repeat(Math.min(p.count, 12));
       html += `<div class="opp${v.turn === i && !over ? ' turn' : ''}${p.online ? '' : ' off'}${actedSeats.has(i) ? ' acted' : ''}">
         <div class="o-name">${p.isBot ? '🤖' : ''}<span class="n">${esc(p.name)}</span></div>
+        ${tags[i] && !over ? `<div class="o-tag">${tags[i]}</div>` : ''}
         <div class="o-cards">${backs}</div>
         <div class="o-meta"><span>${p.count} ${E.cardsWord(p.count)}</span><span>· ${p.total} оч.</span>
           ${p.skip ? '<span class="badge skip">пропускає</span>' : ''}
@@ -515,6 +592,7 @@
           ? `<button class="btn small auto" data-auto="${i}">${seat.auto ? 'Повернути гравцю' : 'Віддати боту'}</button>` : ''}
       </div>`;
     }
+    if (rest) html += `<div class="opp-rest">${rest}</div>`;
     $('#opps').innerHTML = html;
 
     // колода
@@ -523,24 +601,24 @@
     deck.innerHTML = v.deckCount ? '<div class="back"></div>'.repeat(Math.min(3, Math.ceil(v.deckCount / 8))) : '';
     $('#deck-n').textContent = `Колода: ${v.deckCount}`;
 
-    // відбій: кілька верхніх карт трохи навскіс
+    // відбій: 4 останні карти віялом внахлест — у кожної видно куток з номіналом і мастю
     const disc = $('#discard');
     disc.innerHTML = '';
-    const base = v.discardCount - v.top.length;
+    const base = v.discardCount - v.top.length, nTop = v.top.length;
     v.top.forEach((c, k) => {
       const el = cardEl(c, newCardIds.has(c.id) ? 'landed' : '');
       const h = hash(c.id + ':' + (base + k));
-      const rot = (h % 25) - 12, dx = (k - (v.top.length - 1)) * 16 + ((h >> 5) % 7) - 3;
-      el.style.setProperty('--pos', `translate(calc(-50% + ${dx}px), calc(-50% + ${((h >> 9) % 7) - 3}px)) rotate(${rot}deg)`);
+      const rot = (h % 7) - 3, dy = ((h >> 9) % 5) - 2;
+      const fx = ((k - (nTop - 1) / 2) * 0.36).toFixed(3);
+      el.style.setProperty('--pos', `translate(calc(-50% + var(--cw) * ${fx}), calc(-50% + ${dy}px)) rotate(${rot}deg)`);
       if (el.classList.contains('landed')) el.style.animationDelay = Math.max(0, k - (v.top.length - newCardIds.size)) * 0.12 + 's';
       disc.appendChild(el);
     });
 
-    // ходи збоку: найновіший зверху і яскравіший
-    const shown = feed.slice(-12).reverse();
+    // ходи праворуч — коротко, 4 останні, найновіший зверху
+    const shown = feed.filter(e => e.kind !== 'start' || feed.length === 1).slice(-4).reverse();
     $('#feed').innerHTML = shown.map((e, k) =>
       `<div class="fd${k === 0 ? ' last' : ''}${e.seq > prevSeq ? ' new' : ''}">${feedHTML(e, v)}</div>`).join('');
-    $('#feed').scrollTop = 0;
 
     let info = '';
     if (v.demand) info += `<div class="chip demand">Замовлено: <span class="s">${suitHTML(v.demand)}</span> ${E.SUIT_NAME[v.demand]}</div>`;
@@ -693,11 +771,22 @@
         + order.map((o, k) => `<tr><td>${k + 1}</td><td>${o.p.isBot ? '🤖 ' : ''}${esc(o.p.name)}${o.i === v.seat ? ' <span class="muted">(ви)</span>' : ''}</td>
           <td class="num">${o.p.count}</td><td class="num">${o.p.total}</td></tr>`).join('')
         + `</table><p class="muted small">Гра до ${v.limit} очок. Роздача ${v.round}.</p>`;
+    } else if (kind === 'players' && v) {
+      const N = v.players.length;
+      html += `<h2>Гравці</h2><table class="res-table"><tr><th></th><th>Гравець</th><th class="num">Карт</th><th class="num">Очки</th></tr>`
+        + v.players.map((p, i) => ({ p, i })).sort((a, b) => ((a.i - v.turn + N) % N) - ((b.i - v.turn + N) % N))
+          .map(({ p, i }) => `<tr${i === v.turn ? ' class="win"' : ''}>
+            <td>${i === v.turn ? '▶' : ''}</td>
+            <td>${p.isBot ? '🤖 ' : ''}${esc(p.name)}${i === v.seat ? ' <span class="muted">(ви)</span>' : ''}
+              ${p.skip ? ' <span class="badge skip">пропускає</span>' : ''}${!p.online ? ' <span class="badge">офлайн</span>' : ''}</td>
+            <td class="num">${p.count}</td><td class="num">${p.total}</td></tr>`).join('')
+        + `</table><p class="muted small">По колу, починаючи з того, хто зараз ходить (▶).</p>`;
     } else if (kind === 'log' && v) {
       html += '<h2>Журнал</h2>' + v.log.slice().reverse().map(l => `<div class="small" style="padding:3px 0;border-bottom:1px solid rgba(255,255,255,.06)">${esc(l)}</div>`).join('');
     } else if (kind === 'menu') {
       const host = App.role === 'host';
       html += `<h2>Меню</h2><div class="choice">
+        <button class="btn" data-open="rules"><b>Правила гри</b>Як ходити, спецкарти, очки.</button>
         <button class="btn" data-menu="leave"><b>Вийти на головний екран</b>${host ? 'Гра збережеться — продовжити можна кнопкою «Продовжити як хост».' : 'Повернутися можна з головного екрана.'}</button>
         ${host && H.game ? '<button class="btn" data-menu="lobby"><b>Завершити гру → у лобі</b>Рахунок обнулиться, гравці залишаться в кімнаті.</button>' : ''}
       </div>`;

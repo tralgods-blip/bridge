@@ -81,21 +81,24 @@
     <span class="bar-code"><span class="bar-label">Кімната </span><b id="g-code"></b></span>
     <span id="g-round" class="muted"></span>
     <span class="grow"></span>
+    <button class="btn small phone-only" data-open="players">Гравці</button>
     <button class="btn small" data-open="score">Рахунок</button>
     <button class="btn small" data-open="log">Журнал</button>
-    <button class="btn small" data-open="rules">Правила</button>
+    <button class="btn small desk-only" data-open="rules">Правила</button>
   </header>
 
   <section id="opps"></section>
 
   <section id="table">
-    <div id="feedbox"><div class="feed-title">Ходи</div><div id="feed"></div></div>
     <div class="pile-wrap">
       <div id="deck" class="pile" title="Взяти карту"></div>
       <div id="deck-n" class="muted small"></div>
     </div>
     <div id="discard"></div>
-    <div id="t-info"></div>
+    <div class="side-col">
+      <div id="t-info"></div>
+      <div id="feedbox"><div class="feed-title">Ходи</div><div id="feed"></div></div>
+    </div>
   </section>
 
   <div id="status-wrap">
@@ -128,7 +131,7 @@
 
   <h3>Колоди і роздача</h3>
   <ul>
-    <li>Колода — 36 карт (6–туз). 2–3 гравці — 1 колода, 4–6 — 2 колоди, 7–8 — 3 колоди.</li>
+    <li>Від 2 до 12 гравців. Колода — 36 карт (6–туз). 2–3 гравці — 1 колода, 4–6 — 2, 7–9 — 3, 10–12 — 4 колоди.</li>
     <li>Кожен отримує 5 карт. Той, хто починає (випадковий гравець), — 4 карти, а п'ята лягає відкритою на стіл.
         Ефект цієї першої карти не діє.</li>
     <li>Решта — колода для добору. Коли вона закінчиться, відбій перемішується в нову колоду.</li>

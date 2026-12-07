@@ -116,20 +116,21 @@ body.is-host .client-only { display: none !important; }
 #status-wrap { grid-area: status; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 12px; }
 #status { text-align: center; font-size: 17px; min-height: 26px; }
 
-/* ходи — панель збоку від столу, найновіший зверху */
+/* праворуч від столу: замовлена масть / серія + маленька панель ходів */
+.side-col { display: flex; flex-direction: column; gap: 8px; width: 220px; }
 #feedbox {
-  width: 270px; align-self: stretch; max-height: 100%; background: var(--panel); border-radius: 12px;
-  padding: 8px 10px; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  background: var(--panel); border-radius: 10px; padding: 6px 8px;
+  display: flex; flex-direction: column;
 }
-.feed-title { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
-#feed { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; min-height: 0; }
+.feed-title { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 2px; }
+#feed { display: flex; flex-direction: column; gap: 2px; }
 #feed .fd {
-  display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
-  font-size: 13px; color: var(--muted); padding: 3px 6px; border-radius: 8px;
+  display: flex; align-items: center; gap: 4px; flex-wrap: wrap; line-height: 1.25;
+  font-size: 12px; color: var(--muted); padding: 2px 4px; border-radius: 6px;
 }
-#feed .fd .card.mini { --cw: 26px; }
-#feed .fd.last { font-size: 14px; color: var(--ink); background: rgba(255, 255, 255, .08); }
-#feed .fd.last .card.mini { --cw: 32px; }
+#feed .fd .card.mini { --cw: 20px; }
+#feed .fd.last { font-size: 13px; color: var(--ink); background: rgba(255, 255, 255, .08); }
+#feed .fd.last .card.mini { --cw: 24px; }
 #feed .fd.new { animation: feed-in .35s ease-out; }
 @keyframes feed-in { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
 #me { grid-area: me; padding: 6px 12px 14px; background: linear-gradient(transparent, rgba(0, 0, 0, .25)); }
@@ -162,6 +163,18 @@ body.is-host .client-only { display: none !important; }
 .badge.few { background: var(--gold); color: #2a1e00; }
 .opp .auto { padding: 1px 6px; font-size: 12px; }
 .opp.acted { animation: acted 1.2s ease-out; }
+.opp .o-tag { font-size: 11px; color: var(--muted); margin-top: -2px; }
+.opp.turn .o-tag { color: var(--gold); }
+/* телефон: решта гравців — коротким рядком */
+.opp-rest { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; }
+.opp-rest .pr {
+  font-size: 12px; padding: 2px 8px; border-radius: 10px; background: rgba(0, 0, 0, .25); color: var(--muted); white-space: nowrap;
+}
+.opp-rest .pr b { color: var(--ink); font-weight: 600; }
+.opp-rest .pr.skip { box-shadow: inset 0 0 0 1px #c0504d; }
+.opp-rest .pr.few b { color: var(--gold); }
+.opp-rest .pr.off { opacity: .55; }
+.phone-only { display: none !important; }
 @keyframes acted { 0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, .7); background: rgba(255, 255, 255, .18); } 100% { box-shadow: 0 0 0 14px rgba(255, 255, 255, 0); } }
 
 /* ---------- стіл ---------- */
@@ -170,7 +183,8 @@ body.is-host .client-only { display: none !important; }
 .pile.can { cursor: pointer; }
 .pile.can .back { box-shadow: 0 0 0 3px var(--gold), 0 4px 10px rgba(0, 0, 0, .4); }
 .pile.empty { border: 2px dashed rgba(255, 255, 255, .25); border-radius: 8px; }
-#discard { position: relative; width: calc(var(--cw) * 1.9); height: calc(calc(var(--cw) * 1.42) * 1.1); }
+/* 4 останні карти внахлест, як віяло: у кожної видно номінал і масть у кутку */
+#discard { position: relative; width: calc(var(--cw) * 2.15); height: calc(var(--cw) * 1.42 + 14px); }
 #discard .card { position: absolute; left: 50%; top: 50%; transform: var(--pos); }
 #discard .card.landed { animation: land .45s cubic-bezier(.2, .9, .3, 1.2) both; }
 @keyframes land {
@@ -207,7 +221,11 @@ body.is-host .client-only { display: none !important; }
 .card .c-mid { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: calc(var(--cw) * .52); }
 .card .c-mid.face { font-size: calc(var(--cw) * .42); font-weight: 700; }
 .card .c-mid.face small { font-size: .7em; margin-left: 1px; }
+.card .c-tl, .card .c-br { z-index: 1; }
+.card .c-mid.art { inset: 9% 19%; }
+.card .c-mid.art svg { width: 100%; height: 100%; display: block; }
 .card.mini { --cw: 34px; }
+.card.mini .c-mid.art { inset: 30% 8% 4% 8%; }
 .card.mini .c-br { display: none; }
 
 /* ---------- моя рука ---------- */
@@ -305,10 +323,12 @@ body.is-host .client-only { display: none !important; }
   .opp .o-cards { height: 30px; }
   .mini-back { width: 20px; height: 28px; margin-left: -13px; }
   #table { gap: 10px 18px; --cw: 64px; }
-  #feedbox { order: 3; width: 100%; max-height: 92px; padding: 6px 8px; }
+  .side-col { width: 100%; gap: 4px; }
+  #feedbox { padding: 4px 8px; }
   .feed-title { display: none; }
-  #feed .fd { font-size: 12.5px; padding: 1px 4px; }
-  #feed .fd .card.mini, #feed .fd.last .card.mini { --cw: 22px; }
+  #feed .fd:nth-child(n+3) { display: none; }
+  .phone-only { display: inline-block !important; }
+  .desk-only { display: none !important; }
   #t-info { min-width: 0; }
   #status { font-size: 15px; }
   #actions .btn { min-width: 0; flex: 1; }

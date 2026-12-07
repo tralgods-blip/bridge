@@ -5,7 +5,7 @@
 </head>
 <body>
 <!-- Відкриває гру, створює кімнату з 5 ботами й починає — щоб швидко подивитися на стіл.
-     ?w=390 — вигляд телефона, ?lobby — зупинитися в лобі, ?debug — показати стан і помилки. -->
+     ?w=390 — вигляд телефона, ?bots=9 — кількість ботів, ?lobby — зупинитися в лобі, ?debug — показати стан і помилки. -->
 <iframe id="f" src="../index.html"></iframe>
 <pre id="dbg"></pre>
 <script>
@@ -19,7 +19,7 @@ f.onload = () => {
   try {
     d.getElementById('in-name').value = 'Я';
     d.getElementById('btn-create').click();
-    for (let i = 0; i < 5; i++) w.BridgeDebug.hostAddBot();
+    for (let i = 0; i < (+q.get('bots') || 5); i++) w.BridgeDebug.hostAddBot();
     if (!q.has('lobby')) w.BridgeDebug.hostStart();
   } catch (e) { dbg('EXC ' + e.message + '\n' + e.stack); }
   setTimeout(() => {

@@ -4,7 +4,7 @@
 <style>body{font:14px monospace;background:#111;color:#ddd;padding:20px}pre{white-space:pre-wrap}.ok{color:#7c7}.bad{color:#f66}</style>
 </head>
 <body>
-<h3>Симуляція: лише боти, 2–8 гравців</h3>
+<h3>Симуляція: лише боти, 2–12 гравців</h3>
 <pre id="out">виконується…</pre>
 <script src="../js/engine.js"></script>
 <script src="../js/bot.js"></script>
@@ -13,7 +13,7 @@ const out = document.getElementById('out');
 const res = { matches: 0, rounds: 0, bridges: 0, outs: 0, steps: 0, maxRoundSteps: 0, phases: {}, errors: [] };
 try {
   for (let m = 0; m < 700; m++) {
-    const n = 2 + (m % 7);
+    const n = 2 + (m % 11);
     const st = Engine.newMatch(Array.from({ length: n }, (_, i) => ({ name: 'P' + i, isBot: true })), { limit: 150 });
     const total = 36 * Engine.decksFor(n);
     let guard = 0, rs = 0;
