@@ -437,6 +437,7 @@
     const lim = $('#in-limit');
     lim.readOnly = !host;
     if (L && document.activeElement !== lim) lim.value = L.limit;
+    document.querySelectorAll('.presets [data-limit]').forEach(b => b.classList.toggle('on', !!L && +b.dataset.limit === L.limit));
     const d = E.decksFor(Math.max(2, seats.length));
     $('#l-decks').textContent = seats.length >= 2 ? `Колод: ${d} (${36 * d} карт)` : 'Потрібно щонайменше 2 гравці';
     $('#btn-start').disabled = seats.length < E.MIN_PLAYERS;
@@ -464,21 +465,6 @@
 
   // ---------- хто що зробив ----------
   const MOVE_KINDS = ['play', 'draw', 'hit', 'suit', 'pass', 'skipped', 'start'];
-
-  // короткий підпис під суперником
-  function lastMoveHTML(e) {
-    if (!e) return '';
-    switch (e.kind) {
-      case 'play': return `<div class="lm-cards">${e.cards.map(c => cardHTML(c, 'mini')).join('')}</div>`;
-      case 'start': return '<span class="lm-txt">починає</span>';
-      case 'draw': return `<span class="lm-txt">з колоди +${e.n}</span>`;
-      case 'hit': return `<span class="lm-txt bad">${e.n ? `+${e.n} ${E.cardsWord(e.n)}` : ''}${e.n && e.skip ? ', ' : ''}${e.skip ? 'пропуск' : ''}</span>`;
-      case 'suit': return `<span class="lm-txt">замовлено ${suitHTML(e.suit)}</span>`;
-      case 'pass': return '<span class="lm-txt">нема ходу</span>';
-      case 'skipped': return '<span class="lm-txt bad">пропускає хід</span>';
-    }
-    return '';
-  }
 
   // рядок у стрічці подій над рукою
   function feedHTML(e, v) {
@@ -521,7 +507,6 @@
       html += `<div class="opp${v.turn === i && !over ? ' turn' : ''}${p.online ? '' : ' off'}${actedSeats.has(i) ? ' acted' : ''}">
         <div class="o-name">${p.isBot ? '🤖' : ''}<span class="n">${esc(p.name)}</span></div>
         <div class="o-cards">${backs}</div>
-        <div class="o-last">${lastMoveHTML(lastMove(i))}</div>
         <div class="o-meta"><span>${p.count} ${E.cardsWord(p.count)}</span><span>· ${p.total} оч.</span>
           ${p.skip ? '<span class="badge skip">пропускає</span>' : ''}
           ${p.count === 1 ? '<span class="badge few">остання!</span>' : ''}
@@ -551,10 +536,11 @@
       disc.appendChild(el);
     });
 
-    // стрічка: останні події, найновіша — внизу і яскравіша
-    const shown = feed.filter(e => e.kind !== 'start' || feed.length === 1).slice(-3);
+    // ходи збоку: найновіший зверху і яскравіший
+    const shown = feed.slice(-12).reverse();
     $('#feed').innerHTML = shown.map((e, k) =>
-      `<div class="fd${k === shown.length - 1 ? ' last' : ''}${e.seq > prevSeq ? ' new' : ''}">${feedHTML(e, v)}</div>`).join('');
+      `<div class="fd${k === 0 ? ' last' : ''}${e.seq > prevSeq ? ' new' : ''}">${feedHTML(e, v)}</div>`).join('');
+    $('#feed').scrollTop = 0;
 
     let info = '';
     if (v.demand) info += `<div class="chip demand">Замовлено: <span class="s">${suitHTML(v.demand)}</span> ${E.SUIT_NAME[v.demand]}</div>`;
@@ -744,10 +730,19 @@
     $('#btn-addbot').onclick = hostAddBot;
     $('#btn-start').onclick = hostStart;
     $('#btn-leave').onclick = leave;
-    $('#in-limit').addEventListener('change', e => {
+    const setLimit = val => {
       if (App.role !== 'host') return;
-      H.limit = Math.max(10, Math.min(10000, Math.round(+e.target.value || 200)));
+      H.limit = Math.max(10, Math.min(99999, Math.round(+val || 200)));
+      $('#in-limit').value = H.limit;
       hostChanged();
+    };
+    // лише цифри, без стрілочок
+    $('#in-limit').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, ''); });
+    $('#in-limit').addEventListener('change', e => setLimit(e.target.value));
+    $('#in-limit').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+    document.querySelector('.presets').addEventListener('click', e => {
+      const b = e.target.closest('[data-limit]');
+      if (b) setLimit(b.dataset.limit);
     });
     $('#l-seats').addEventListener('click', e => {
       const b = e.target.closest('[data-rm]');

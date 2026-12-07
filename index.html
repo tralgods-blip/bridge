@@ -49,11 +49,19 @@
     </div>
 
     <div class="lobby-settings">
-      <label class="field inline">
-        <span>Гра до</span>
-        <input id="in-limit" type="number" min="10" step="10" value="200">
-        <span>очок</span>
-      </label>
+      <div class="limit-box">
+        <label class="field inline">
+          <span>Гра до</span>
+          <input id="in-limit" type="text" inputmode="numeric" maxlength="5" value="200" autocomplete="off">
+          <span>очок</span>
+        </label>
+        <div class="presets host-only">
+          <button class="btn small" data-limit="200">200</button>
+          <button class="btn small" data-limit="500">500</button>
+          <button class="btn small" data-limit="1000">1000</button>
+          <button class="btn small" data-limit="2000">2000</button>
+        </div>
+      </div>
       <div id="l-decks" class="muted small"></div>
     </div>
 
@@ -81,6 +89,7 @@
   <section id="opps"></section>
 
   <section id="table">
+    <div id="feedbox"><div class="feed-title">Ходи</div><div id="feed"></div></div>
     <div class="pile-wrap">
       <div id="deck" class="pile" title="Взяти карту"></div>
       <div id="deck-n" class="muted small"></div>
@@ -90,13 +99,12 @@
   </section>
 
   <div id="status-wrap">
-    <div id="feed"></div>
     <div id="status"></div>
   </div>
 
   <section id="me">
-    <div id="me-line"></div>
     <div id="hand"></div>
+    <div id="me-line"></div>
     <div id="actions">
       <button id="btn-play" class="btn primary">Кинути</button>
       <button id="btn-draw" class="btn">Взяти з колоди</button>

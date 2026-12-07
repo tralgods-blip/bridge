@@ -1,21 +1,32 @@
 <!DOCTYPE html>
 <html lang="uk">
 <head><meta charset="utf-8"><title>Брідж — демо столу</title>
-<style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%}</style>
+<style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%}#dbg{position:fixed;right:0;bottom:0;background:#000;color:#0f0;font:12px monospace;margin:0;max-width:50%;white-space:pre-wrap}</style>
 </head>
 <body>
-<!-- Відкриває гру, створює кімнату з 5 ботами й починає — щоб швидко подивитися на стіл. -->
+<!-- Відкриває гру, створює кімнату з 5 ботами й починає — щоб швидко подивитися на стіл.
+     ?w=390 — вигляд телефона, ?lobby — зупинитися в лобі, ?debug — показати стан і помилки. -->
 <iframe id="f" src="../index.html"></iframe>
+<pre id="dbg"></pre>
 <script>
+const q = new URLSearchParams(location.search);
 const f = document.getElementById('f');
-const w = new URLSearchParams(location.search).get('w');   // demo.html?w=390 — вигляд телефона
-if (w) f.style.width = w + 'px';
+if (q.get('w')) f.style.width = q.get('w') + 'px';
+const dbg = s => { if (q.has('debug')) document.getElementById('dbg').textContent += s + '\n'; };
 f.onload = () => {
   const w = f.contentWindow, d = w.document;
-  d.getElementById('in-name').value = 'Я';
-  d.getElementById('btn-create').click();
-  for (let i = 0; i < 5; i++) w.BridgeDebug.hostAddBot();
-  w.BridgeDebug.hostStart();
+  w.addEventListener('error', e => dbg('ERR ' + e.message + ' @' + e.lineno));
+  try {
+    d.getElementById('in-name').value = 'Я';
+    d.getElementById('btn-create').click();
+    for (let i = 0; i < 5; i++) w.BridgeDebug.hostAddBot();
+    if (!q.has('lobby')) w.BridgeDebug.hostStart();
+  } catch (e) { dbg('EXC ' + e.message + '\n' + e.stack); }
+  setTimeout(() => {
+    const A = w.BridgeDebug.App;
+    dbg('role=' + A.role + ' view=' + !!A.view + ' phase=' + (A.view && A.view.phase));
+    dbg('screens: ' + ['start', 'lobby', 'game'].map(id => id + ':' + !d.getElementById(id).classList.contains('hidden')).join(' '));
+  }, 1500);
 };
 </script>
 </body>
