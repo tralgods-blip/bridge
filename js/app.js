@@ -590,7 +590,9 @@
     const drawn = new Set(myLast && (myLast.kind === 'draw' || myLast.kind === 'hit') && myLast.ids ? myLast.ids : []);
     hand.forEach(c => {
       const si = App.sel.indexOf(c.id);
-      const el = cardEl(c, (selectable(c) ? 'ok' : '') + (si >= 0 ? ' sel' : '') + (drawn.has(c.id) ? ' drawn' : ''));
+      // вибрали першу карту — ті, що можна докинути разом з нею (той самий номінал), обводимо зеленим
+      const combo = active && first && si < 0 && c.r === first.r;
+      const el = cardEl(c, (selectable(c) ? 'ok' : '') + (si >= 0 ? ' sel' : '') + (combo ? ' combo' : '') + (drawn.has(c.id) ? ' drawn' : ''));
       if (si >= 0 && App.sel.length > 1) el.insertAdjacentHTML('beforeend', `<span class="ord">${si + 1}</span>`);
       el.onclick = () => toggleSel(c);
       el.ondblclick = () => {
@@ -768,12 +770,15 @@
     $('#deck').onclick = () => { if (App.view && App.view.canDraw) act({ type: 'draw' }); };
     $('#btn-menu').onclick = () => openInfo('menu');
     // «Ходи» на телефоні — шторка справа
-    $('#moves-tab').onclick = () => {
-      App.movesOpen = !document.body.classList.contains('moves-open');
-      document.body.classList.toggle('moves-open', App.movesOpen);
+    const setMoves = open => {
+      App.movesOpen = open;
+      document.body.classList.toggle('moves-open', open);
       $('#moves-tab').classList.remove('ping');
-      if (App.movesOpen) { const f = $('#feed'); f.scrollTop = f.scrollHeight; }
+      if (open) { const f = $('#feed'); f.scrollTop = f.scrollHeight; }
     };
+    $('#moves-tab').onclick = () => setMoves(!App.movesOpen);
+    // натиск будь-де поза шторкою — ховає її (і не натискає те, що під ним)
+    $('#moves-backdrop').onclick = () => setMoves(false);
     $('#arena').addEventListener('click', e => {
       const b = e.target.closest('[data-auto]');
       if (b) hostToggleAuto(+b.dataset.auto);
@@ -814,5 +819,5 @@
   bindEvents();
   renderAll();
   // для тестів (tests/e2e.html) і налагодження з консолі
-  window.BridgeDebug = { App, H, act, hostAddBot, hostStart, hostNextRound };
+  window.BridgeDebug = { App, H, act, hostAddBot, hostStart, hostNextRound, hostChanged };
 })();

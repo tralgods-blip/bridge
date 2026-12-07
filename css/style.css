@@ -143,6 +143,7 @@ body.is-host .client-only { display: none !important; }
 #moves { grid-area: moves; background: rgba(0, 0, 0, .25); display: flex; flex-direction: column; min-height: 0; position: relative; }
 .moves-title { padding: 10px 12px 6px; font-weight: 600; }
 #moves-tab { display: none; }
+#moves-backdrop { display: none; }
 #feed { flex: 1; min-height: 0; overflow-y: auto; padding: 0 10px 12px; display: flex; flex-direction: column; gap: 3px; }
 #feed .fd {
   display: flex; align-items: center; gap: 4px; flex-wrap: wrap; line-height: 1.3;
@@ -220,7 +221,7 @@ body.is-host .client-only { display: none !important; }
 .pile .back:nth-child(2) { transform: translate(2px, -2px); }
 .pile .back:nth-child(3) { transform: translate(4px, -4px); }
 .card {
-  background: #fdfcf8; color: var(--black); position: relative; border: 1px solid #ccc;
+  background: #fdfcf8; color: var(--black); position: relative; border: 1px solid #ccc; isolation: isolate;
   font-family: Georgia, "Times New Roman", serif;
 }
 .card.red { color: var(--red); }
@@ -255,6 +256,7 @@ body.is-host .client-only { display: none !important; }
 #hand .card.ok:hover { transform: translateY(-8px); }
 #hand.active .card:not(.ok):not(.sel) { filter: brightness(.72); }
 #hand .card.drawn { box-shadow: 0 0 0 2px #7fd3ff, 0 0 14px rgba(127, 211, 255, .7); }
+#hand .card.combo { box-shadow: 0 0 0 3px #3ddc84, 0 0 14px rgba(61, 220, 132, .75); }
 #hand .card.sel { transform: translateY(-16px); box-shadow: 0 0 0 3px var(--gold), 0 6px 14px rgba(0, 0, 0, .45); }
 #hand .card .ord {
   position: absolute; top: -10px; right: -6px; background: var(--gold); color: #2a1e00; border-radius: 50%;
@@ -348,6 +350,7 @@ body.is-host .client-only { display: none !important; }
     transform: translateX(100%); transition: transform .25s ease;
   }
   body.moves-open #moves { transform: none; }
+  body.moves-open #moves-backdrop { display: block; position: fixed; inset: 0; z-index: 39; background: rgba(0, 0, 0, .15); }
   #moves-tab {
     display: flex; align-items: center; justify-content: center;
     position: absolute; left: -28px; top: 50%; transform: translateY(-50%); width: 28px; height: 80px;
