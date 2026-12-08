@@ -8,7 +8,7 @@
 <link rel="icon" href="img/icon-tab-32.png?v=3" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/icon-180.png?v=2">
 <meta name="theme-color" content="#0b4a2c">
-<link rel="stylesheet" href="css/style.css?v=29">
+<link rel="stylesheet" href="css/style.css?v=30">
 </head>
 <body>
 
@@ -197,12 +197,7 @@
   <h3>Кінець роздачі й очки</h3>
   <p>Роздача закінчується, коли в когось не залишилось карт, після «Брідж», або коли ніхто не може походити, а колода порожня.
      Кожен додає собі очки за карти в руці:</p>
-  <table class="rules-table pts">
-    <tr><td><span class="rc" data-c="6S"></span><span class="rc" data-c="10D"></span> 6 – 10</td><td>0</td></tr>
-    <tr><td><span class="rc" data-c="JH"></span><span class="rc" data-c="QC"></span><span class="rc" data-c="KD"></span> валет, дама, король</td><td>20</td></tr>
-    <tr><td><span class="rc" data-c="KS"></span> король пік</td><td>40</td></tr>
-    <tr><td><span class="rc" data-c="AS"></span> туз</td><td>15</td></tr>
-  </table>
+  <table class="rules-table pts" id="rules-pts"></table>
   <p>Гра йде до ліміту, який задає хост (200, 500, 1000…). Щойно хтось його досягне — гра закінчується,
      перемагає той, у кого <b>найменше</b> очок.</p>
 
@@ -217,9 +212,9 @@
 </template>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/engine.js?v=29"></script>
-<script src="js/bot.js?v=29"></script>
-<script src="js/net.js?v=29"></script>
-<script src="js/app.js?v=29"></script>
+<script src="js/engine.js?v=30"></script>
+<script src="js/bot.js?v=30"></script>
+<script src="js/net.js?v=30"></script>
+<script src="js/app.js?v=30"></script>
 </body>
 </html>

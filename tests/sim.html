@@ -149,7 +149,33 @@ checks['свій штраф: 9 = +3 і пропуск'] = (() => {
   s9.discard.push({ s: 'S', r: '10', id: 't' }); s9.run = { r: '10', n: 1 };
   const b = s9.players[nx].hand.length;
   Engine.act(s9, me, { type: 'play', cards: ['n9'] });
-  return '+' + (s9.players[nx].hand.length - b) + ', хід перестрибнув на третього: ' + (s9.turn === (me + 2) % 3) + ', 7 за стандартом: take ' + s9.fx['7'].take;
+  return '+' + (s9.players[nx].hand.length - b) + ', хід перестрибнув на третього: ' + (s9.turn === (me + 2) % 3) + ', 7 за стандартом: take ' + s9.fx['7'][0].take;
+})();
+checks['масті окремо: 7♥ +3, 7♠ +1; очки Д = 5'] = (() => {
+  const fx = { '7': [{ suits: 'H', take: 3 }, { suits: 'DSC', take: 1 }], 'Q': [{ suits: 'HDSC', pts: 5 }] };
+  const sa = Engine.newMatch([{ name: 'A' }, { name: 'B' }], { fx });
+  sa.firstMove = false;
+  const me = sa.turn, nx = 1 - me;
+  sa.players[me].hand = [{ s: 'H', r: '7', id: 'h7' }, { s: 'S', r: '7', id: 's7' }, { s: 'D', r: '9', id: 'z' }];
+  sa.discard.push({ s: 'H', r: '10', id: 't' }); sa.run = { r: '10', n: 1 };
+  let b = sa.players[nx].hand.length;
+  Engine.act(sa, me, { type: 'play', cards: ['h7'] });
+  const a1 = sa.players[nx].hand.length - b;
+  const sb = Engine.newMatch([{ name: 'A' }, { name: 'B' }], { fx });
+  sb.firstMove = false;
+  const m2 = sb.turn, n2 = 1 - m2;
+  sb.players[m2].hand = [{ s: 'H', r: '7', id: 'h7' }, { s: 'S', r: '7', id: 's7' }, { s: 'D', r: '9', id: 'z' }];
+  sb.discard.push({ s: 'H', r: '10', id: 't' }); sb.run = { r: '10', n: 1 };
+  b = sb.players[n2].hand.length;
+  Engine.act(sb, m2, { type: 'play', cards: ['h7', 's7'] });
+  const a2 = sb.players[n2].hand.length - b;
+  return '7♥: +' + a1 + '; 7♥ під 7♠: +' + a2 + ' (має бути +1: штраф лише від 7♠ зверху); очки Д♠ = ' + Engine.cardPoints({ r: 'Q', s: 'S' }, sa.fx) + ', К♠ = ' + Engine.cardPoints({ r: 'K', s: 'S' }, sa.fx);
+})();
+checks['перший хід: є чим накрити — пропуск заборонено'] = (() => {
+  const sc = Engine.newMatch([{ name: 'A' }, { name: 'B' }], {});
+  const me = sc.turn, top = sc.discard[sc.discard.length - 1];
+  sc.players[me].hand = [{ s: top.s === 'H' ? 'S' : 'H', r: top.r, id: 'same' }, { s: 'D', r: top.r === '9' ? '10' : '9', id: 'z' }];
+  return Engine.act(sc, me, { type: 'pass' }) + '; canPass=' + Engine.view(sc, me).canPass;
 })();
 checks['сусід не бачить, які карти взято'] = !Engine.view(st, o).feed.some(e => e.ids);
 checks['свої взяті карти видно'] = Engine.view(st, t).feed.some(e => e.kind === 'draw' && e.ids && e.ids.length);

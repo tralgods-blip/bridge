@@ -13,52 +13,78 @@
 
   function decksFor(n) { return n <= 3 ? 1 : n <= 6 ? 2 : n <= 9 ? 3 : 4; }
   // скільки однакових карт підряд потрібно для «Брідж»: 1–2 колоди — 4, 3 колоди — 6, 4 колоди — 8
-  // ---------- штрафи карт (хост може змінити; це — стандарт) ----------
+  // ---------- штрафи й очки карт (хост може змінити; це — стандарт) ----------
+  // Для кожного номіналу — групи за мастями: [{ suits: 'SCDH', take, skip, cover, suit, multi, pts }].
   // take — скільки карт бере наступний (за кожну карту), skip — пропускає хід, cover — сам накриваєш,
-  // suit — замовляєш масть, multi — кілька карт разом: 'one' одному за всі, 'spread' по черзі наступним, 'choose' на вибір
-  const FX_KEYS = ['6', '7', '8', '9', '10', 'J', 'Q', 'K', 'KS', 'A'];
-  const NO_FX = { take: 0, skip: false, cover: false, suit: false, multi: 'one' };
+  // suit — замовляєш масть, multi — кілька разом: 'one' одному за всі, 'spread' по черзі, 'choose' на вибір,
+  // pts — очки за карту в руці наприкінці роздачі.
+  const FX_KEYS = ['6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+  const ALL_SUITS = 'HDSC';
+  const NO_FX = { take: 0, skip: false, cover: false, suit: false, multi: 'one', pts: 0 };
   const DEFAULT_FX = {
-    '6': { ...NO_FX, cover: true },
-    '7': { ...NO_FX, take: 1 },
-    '8': { ...NO_FX, take: 2, skip: true, multi: 'choose' },
-    '9': { ...NO_FX }, '10': { ...NO_FX },
-    'J': { ...NO_FX, suit: true },
-    'Q': { ...NO_FX }, 'K': { ...NO_FX },
-    'KS': { ...NO_FX, take: 4, skip: true },
-    'A': { ...NO_FX, skip: true, multi: 'spread' },
+    '6': [{ suits: ALL_SUITS, ...NO_FX, cover: true }],
+    '7': [{ suits: ALL_SUITS, ...NO_FX, take: 1 }],
+    '8': [{ suits: ALL_SUITS, ...NO_FX, take: 2, skip: true, multi: 'choose' }],
+    '9': [{ suits: ALL_SUITS, ...NO_FX }],
+    '10': [{ suits: ALL_SUITS, ...NO_FX }],
+    'J': [{ suits: ALL_SUITS, ...NO_FX, suit: true, pts: 20 }],
+    'Q': [{ suits: ALL_SUITS, ...NO_FX, pts: 20 }],
+    'K': [{ suits: 'S', ...NO_FX, take: 4, skip: true, pts: 40 }, { suits: 'HDC', ...NO_FX, pts: 20 }],
+    'A': [{ suits: ALL_SUITS, ...NO_FX, skip: true, multi: 'spread', pts: 15 }],
   };
+  function normGroup(x, d) {
+    const g = {
+      suits: '',
+      take: Math.max(0, Math.min(8, Math.round(+(x.take ?? d.take)) || 0)),
+      skip: !!(x.skip ?? d.skip), cover: !!(x.cover ?? d.cover), suit: !!(x.suit ?? d.suit),
+      multi: ['one', 'spread', 'choose'].includes(x.multi) ? x.multi : d.multi,
+      pts: Math.max(0, Math.min(200, Math.round(+(x.pts ?? d.pts)) || 0)),
+    };
+    if (g.cover) g.suit = false;   // або накриваєш сам, або замовляєш масть
+    return g;
+  }
+  // приводить будь-що (зокрема старий формат з окремим KS) до груп, де кожна масть — рівно в одній групі
   function normFx(fx) {
     const out = {};
     for (const k of FX_KEYS) {
-      const d = DEFAULT_FX[k], x = (fx && fx[k]) || {};
-      out[k] = {
-        take: Math.max(0, Math.min(8, Math.round(+(x.take ?? d.take)) || 0)),
-        skip: !!(x.skip ?? d.skip), cover: !!(x.cover ?? d.cover), suit: !!(x.suit ?? d.suit),
-        multi: ['one', 'spread', 'choose'].includes(x.multi) ? x.multi : d.multi,
-      };
-      if (out[k].cover) out[k].suit = false;   // або накриваєш сам, або замовляєш масть
+      let src = fx && fx[k];
+      if (src && !Array.isArray(src)) {
+        src = k === 'K' && fx.KS ? [{ ...fx.KS, suits: 'S' }, { ...src, suits: 'HDC' }] : [{ ...src, suits: ALL_SUITS }];
+      }
+      if (!Array.isArray(src) || !src.length) src = DEFAULT_FX[k];
+      const used = new Set(), groups = [];
+      for (const x of src) {
+        const d = DEFAULT_FX[k].find(g => g.suits.includes(String(x.suits || ALL_SUITS)[0])) || DEFAULT_FX[k][0];
+        const g = normGroup(x, d);
+        g.suits = ALL_SUITS.split('').filter(c => String(x.suits || '').includes(c) && !used.has(c)).join('');
+        if (!g.suits) continue;
+        g.suits.split('').forEach(c => used.add(c));
+        groups.push(g);
+      }
+      const rest = ALL_SUITS.split('').filter(c => !used.has(c)).join('');
+      if (rest) {
+        if (groups.length) groups[groups.length - 1].suits += rest;
+        else groups.push({ ...normGroup({}, DEFAULT_FX[k][0]), suits: rest });
+        groups.forEach(g => { g.suits = ALL_SUITS.split('').filter(c => g.suits.includes(c)).join(''); });
+      }
+      out[k] = groups;
     }
     return out;
   }
-  // штраф для кинутого: король пік зверху — свій рядок
+  const fxGroupIdx = (fx, r, s) => Math.max(0, (fx[r] || []).findIndex(g => g.suits.includes(s)));
+  const fxGroup = (fx, r, s) => ((fx[r] || [])[fxGroupIdx(fx, r, s)]) || NO_FX;
+  // штраф кинутого: діє група верхньої карти, а рахуються лише карти цієї групи, що лежать зверху підряд
   function pdFx(st, pd) {
     const fx = st.fx || DEFAULT_FX;
-    if (pd.r === 'K' && pd.ks) return { f: fx.KS, n: pd.ks };
-    return { f: fx[pd.r] || NO_FX, n: pd.n };
+    return { f: (fx[pd.r] || [])[pd.g] || NO_FX, n: pd.gn };
   }
   const needsChoice = (f, n) => n > 1 && f.multi === 'choose' && (f.take > 0 || f.skip);
 
   const TURN_MS = 120000;   // 2 хвилини на хід
   function bridgeNeedFor(decks) { return decks >= 4 ? 8 : decks === 3 ? 6 : 4; }
 
-  function cardPoints(c) {
-    if (c.r === 'K') return c.s === 'S' ? 40 : 20;
-    if (c.r === 'J' || c.r === 'Q') return 20;
-    if (c.r === 'A') return 15;
-    return 0;
-  }
-  function handPoints(h) { return h.reduce((a, c) => a + cardPoints(c), 0); }
+  function cardPoints(c, fx) { return fxGroup(fx || DEFAULT_FX, c.r, c.s).pts || 0; }
+  function handPoints(h, fx) { return h.reduce((a, c) => a + cardPoints(c, fx), 0); }
   function cardName(c) { return RANK_SHORT[c.r] + SUIT_SYM[c.s]; }
   function cardsWord(n) {
     const m10 = n % 10, m100 = n % 100;
@@ -274,7 +300,7 @@
 
   function endRound(st, reason) {
     const P = st.players;
-    const hands = P.map(p => ({ cards: p.hand.slice(), pts: handPoints(p.hand) }));
+    const hands = P.map(p => ({ cards: p.hand.slice(), pts: handPoints(p.hand, st.fx) }));
     hands.forEach((h, i) => { P[i].total += h.pts; });
     st.pending = null;
     st.result = { reason, by: st.turn, hands, totals: P.map(p => p.total) };
@@ -306,6 +332,7 @@
       case 'pass':
         // лише на першому ході: не накривати відкриту карту
         if (!st.firstMove || st.phase !== 'play') return 'Невідома дія';
+        if (hasPlay(st)) return 'Є чим накрити — ходіть';
         ev(st, { seat: seat, kind: 'firstpass' }, `${p.name} не накриває першу карту — хід далі.`);
         advance(st);
         return null;
@@ -363,9 +390,11 @@
     ev(st, { seat: st.turn, kind: 'play', cards }, `${p.name}: ${cards.map(cardName).join(' ')}`);
     // король пік діє, лише коли лежить зверху: рахуємо королів пік підряд від верхньої карти
     const stack = wasFirst ? [openCard, ...cards] : cards;
-    let ks = 0;
-    if (cards[0].r === 'K') for (let k = stack.length - 1; k >= 0 && stack[k].s === 'S'; k--) ks++;
-    st.pending = { r: cards[0].r, n: stack.length, ks };
+    const fx = st.fx || DEFAULT_FX, topC = stack[stack.length - 1], g = fxGroupIdx(fx, topC.r, topC.s);
+    const suits = (fx[topC.r][g] || {}).suits || ALL_SUITS;
+    let gn = 0;
+    for (let k = stack.length - 1; k >= 0 && suits.includes(stack[k].s); k--) gn++;
+    st.pending = { r: cards[0].r, n: stack.length, g, gn };
     afterPlay(st);
     return null;
   }
@@ -467,7 +496,7 @@
       seat, round: st.round, limit: st.limit, phase: st.phase, turn: st.turn,
       demand: st.demand, run: st.run, turnNo: st.turnNo || 0, bridgeNeed: bridgeNeedFor(st.decks || decksFor(st.players.length)),
       spectator: seat < 0,
-      pending: st.pending ? { r: st.pending.r, n: st.pending.n, ks: st.pending.ks || 0 } : null,
+      pending: st.pending ? { r: st.pending.r, n: st.pending.gn, g: st.pending.g } : null,
       fx: st.fx || DEFAULT_FX,
       deckCount: st.deck.length, discardCount: st.discard.length,
       top: st.discard.slice(-4),
@@ -478,7 +507,7 @@
       playable: playableIds(st, seat),
       canDraw: seat === st.turn && canDraw(st),
       mustDraw: seat === st.turn && (st.phase === 'play' || st.phase === 'cover') && !st.firstMove && !hasPlay(st),
-      canPass: seat === st.turn && st.phase === 'play' && !!st.firstMove,
+      canPass: seat === st.turn && st.phase === 'play' && !!st.firstMove && !hasPlay(st),
       firstMove: !!st.firstMove,
       result: reveal ? st.result : null,
       log: st.log.slice(-60),
@@ -491,7 +520,7 @@
 
   const Engine = {
     SUITS, RANKS, SUIT_SYM, SUIT_NAME, RANK_SHORT, MIN_PLAYERS, MAX_PLAYERS,
-    decksFor, bridgeNeedFor, FX_KEYS, DEFAULT_FX, normFx, cardPoints, handPoints, cardName, cardsWord,
+    decksFor, bridgeNeedFor, FX_KEYS, DEFAULT_FX, normFx, fxGroup, cardPoints, handPoints, cardName, cardsWord,
     newMatch, startRound, nextRound, act, view, removePlayer, timeoutTurn, TURN_MS,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;

@@ -36,6 +36,12 @@ f.onload = () => {
     if (q.has('players')) w.BridgeDebug.openInfo('players');
     if (q.has('rules')) w.BridgeDebug.openInfo('rules');
     if (q.has('fx')) w.BridgeDebug.openInfo('fx');
+    if (q.has('pop')) {   // розділити 7 на ♥♦ / ♠♣ і відкрити віконце мастей у 8
+      const A = w.BridgeDebug.App;
+      A.fxPop = { k: '7', gi: 0, sel: ['H', 'D'] }; w.BridgeDebug.openInfo('fx');
+      d.querySelector('[data-sp-ok]').click();
+      A.fxPop = { k: '8', gi: 0, sel: ['H', 'D', 'S'] }; w.BridgeDebug.openInfo('fx');
+    }
   } catch (e) { dbg('EXC ' + e.message + '\n' + e.stack); }
   if (q.has('peek')) setTimeout(() => {
     if (q.has('open')) d.body.classList.add('moves-open');

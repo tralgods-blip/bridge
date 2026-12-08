@@ -20,7 +20,7 @@
   }
 
   function wantBridge(v) {
-    const my = E.handPoints(v.hand);
+    const my = E.handPoints(v.hand, v.fx);
     if (my === 0) return true;
     const opp = v.players.filter((_, i) => i !== v.seat);
     const minCount = Math.min(...opp.map(p => p.count));
@@ -43,7 +43,7 @@
     const n = order.length, r = order[0].r, last = order[n - 1];
     const ids = new Set(order.map(c => c.id));
     const rem = hand.filter(c => !ids.has(c.id));
-    let s = order.reduce((a, c) => a + E.cardPoints(c), 0) + 4 * n;
+    let s = order.reduce((a, c) => a + E.cardPoints(c, v.fx), 0) + 4 * n;
     s += 2 * rem.filter(c => c.s === last.s || c.r === 'J').length;
     if (!rem.length && r !== '6') s += 1000;
     switch (r) {
