@@ -35,7 +35,7 @@ try {
       const cnt = st.players.reduce((s, p) => s + p.hand.length, 0) + st.deck.length + st.discard.length;
       if (cnt !== total || ids.size !== total) throw new Error(`карти загубились: ${cnt}/${ids.size} з ${total}`);
       res.steps++; rs++;
-      if (++guard > 300000) throw new Error('партія зависла');
+      if (++guard > 300000) throw new Error('партія зависла: гравців ' + n + ', роздача ' + st.round + ', фаза ' + st.phase + ', кроків у роздачі ' + rs + ', колода ' + st.deck.length + ', відбій ' + st.discard.length + ' | ' + st.log.slice(-6).join(' | '));
     }
     res.matches++;
   }
@@ -111,6 +111,16 @@ checks['3 добори за хід — одне повідомлення'] = (()
   for (let k = 0; k < 3; k++) Engine.act(s6, me, { type: 'draw' });
   const last = s6.feed[s6.feed.length - 1];
   return (s6.feed.length - f0) + ' подія, n=' + last.n + '; журнал: ' + s6.log[s6.log.length - 1];
+})();
+checks['8 на відкриту 8 — дві вісімки, вибір'] = (() => {
+  const f = Engine.newMatch([{ name: 'A' }, { name: 'B' }, { name: 'C' }], {});
+  const me = f.turn;
+  f.discard[f.discard.length - 1] = { s: 'C', r: '8', id: 'open8' }; f.run = { r: '8', n: 1 };
+  f.players[me].hand = [{ s: 'H', r: '8', id: 'm8' }, { s: 'D', r: '9', id: 'z' }];
+  Engine.act(f, me, { type: 'play', cards: ['m8'] });
+  const ph = f.phase, n = f.pending && f.pending.n, nx = (me + 1) % 3, b0 = f.players[nx].hand.length;
+  Engine.act(f, me, { type: 'eight', mode: 'one' });
+  return 'фаза ' + ph + ', вісімок ' + n + ', наступний бере +' + (f.players[nx].hand.length - b0);
 })();
 checks['сусід не бачить, які карти взято'] = !Engine.view(st, o).feed.some(e => e.ids);
 checks['свої взяті карти видно'] = Engine.view(st, t).feed.some(e => e.kind === 'draw' && e.ids && e.ids.length);

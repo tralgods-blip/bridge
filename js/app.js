@@ -36,6 +36,15 @@
   // В, Д, К, Т — зображення стандартної колоди (English pattern, Dmitry Fomin, CC0, Wikimedia Commons).
   // Поверх латинських індексів у кутках кладемо українські (В, Д, К, Т), щоб усі карти читались однаково.
   const FACE = { J: 1, Q: 1, K: 1, A: 1 };
+  // ніки: свій — червоний у рамці, інші — кожен свого кольору (однаково в усіх гравців: за номером місця)
+  const NICK_COLORS = ['#7fd3ff', '#ffd166', '#c39bff', '#7ef29d', '#ff9ff3', '#ffb86b',
+    '#6ee7e7', '#d4f07a', '#a0c4ff', '#f7a6c8', '#9be7c4', '#e6c07b'];
+  function nickSpan(v, i, nameHtml) {
+    if (i == null || i < 0) return `<b>${nameHtml}</b>`;
+    if (v.seat >= 0 && i === v.seat) return `<b class="me-nick">${nameHtml}</b>`;
+    return `<b class="nick" style="color:${NICK_COLORS[i % NICK_COLORS.length]}">${nameHtml}</b>`;
+  }
+
   function cardEl(c, extra) {
     const d = document.createElement('div');
     const face = !!FACE[c.r];
@@ -570,7 +579,7 @@
     const topCard = v.top[v.top.length - 1];
     switch (v.phase) {
       case 'play':
-        if (!mine) return `Ходить <b>${esc(cur.name)}</b>…`;
+        if (!mine) return `Ходить ${nickSpan(v, v.turn, esc(cur.name))}…`;
         if (v.firstMove) return `${MYTURN} <span class="st-sub">перший хід: накрити можна лише ${E.RANK_SHORT[topCard.r]} (той самий номінал) — або пропустіть</span>`;
         if (v.mustDraw) return `${MYTURN} <span class="st-sub">нема чим ходити — беріть з колоди</span>`;
         if (v.demand) return `${MYTURN} <span class="st-sub">потрібна масть ${suitHTML(v.demand)} (або валет)</span>`;
@@ -578,10 +587,10 @@
       case 'cover':
         return mine
           ? `${MYTURN} <span class="st-sub">накрийте шістку: ${E.SUIT_NAME[topCard.s]} ${suitHTML(topCard.s)} або інша 6</span>`
-          : `<b>${esc(cur.name)}</b> накриває шістку…`;
-      case 'suit': return mine ? `${MYTURN} <span class="st-sub">оберіть масть</span>` : `<b>${esc(cur.name)}</b> замовляє масть…`;
-      case 'eight': return mine ? 'Оберіть, кому брати карти' : `<b>${esc(cur.name)}</b> вирішує, кому брати карти…`;
-      case 'bridge': return mine ? 'На столі 4 однакові — казати «Брідж»?' : `<b>${esc(cur.name)}</b> вирішує: «Брідж» чи ні…`;
+          : `${nickSpan(v, v.turn, esc(cur.name))} накриває шістку…`;
+      case 'suit': return mine ? `${MYTURN} <span class="st-sub">оберіть масть</span>` : `${nickSpan(v, v.turn, esc(cur.name))} замовляє масть…`;
+      case 'eight': return mine ? 'Оберіть, кому брати карти' : `${nickSpan(v, v.turn, esc(cur.name))} вирішує, кому брати карти…`;
+      case 'bridge': return mine ? 'На столі 4 однакові — казати «Брідж»?' : `${nickSpan(v, v.turn, esc(cur.name))} вирішує: «Брідж» чи ні…`;
       case 'roundOver': return 'Роздачу завершено';
       case 'matchOver': return 'Гру завершено';
     }
@@ -670,7 +679,7 @@
   function feedHTML(e, v) {
     const pl = v.players[e.seat];
     const mine = v.seat >= 0 && e.seat === v.seat;
-    const who = `<b class="${mine ? 'me-nick' : ''}">${esc(pl ? pl.name : e.name || '?')}</b>`;
+    const who = nickSpan(v, pl ? e.seat : -1, esc(pl ? pl.name : e.name || '?'));
     switch (e.kind) {
       case 'start': return `Роздача ${v.round}: починає ${who}, на столі ${e.cards.map(c => cardHTML(c, 'mini')).join('')}`;
       case 'play': return `${who} кидає ${e.cards.map(c => cardHTML(c, 'mini')).join('')}`;
@@ -719,7 +728,7 @@
       const p = v.players[i];
       const backs = '<div class="mini-back"></div>'.repeat(Math.min(p.count, 8));
       return `<div class="opp${v.turn === i && !over ? ' turn' : ''}${p.online ? '' : ' off'}${actedSeats.has(i) ? ' acted' : ''}">
-        <div class="o-name">${p.isBot ? '<span class="o-bot">🤖</span>' : ''}<span class="n">${esc(p.name)}</span></div>
+        <div class="o-name">${p.isBot ? '<span class="o-bot">🤖</span>' : ''}<span class="n" style="color:${NICK_COLORS[i % NICK_COLORS.length]}">${esc(p.name)}</span></div>
         <div class="o-cards">${backs}</div>
         ${v.turn === i && !over ? '<div class="o-tm"></div>' : ''}
         <div class="o-meta"><b>${p.count}</b> ${E.cardsWord(p.count)} · ${p.total} оч</div>
@@ -758,7 +767,7 @@
     const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40, keep = box.scrollTop;
     if (App.feedRound !== v.round) { App.feedRound = v.round; App.unread = 0; }
     box.innerHTML = feed.map((e, k) =>
-      `<div class="fd${e.seq > prevSeq ? ' new' : ''}${e.kind === 'start' ? ' sep' : ''}${peekCards(e, v).length ? ' has-cards' : ''}" data-k="${k}">${feedHTML(e, v)}</div>`).join('');
+      `<div class="fd${e.seq > prevSeq ? ' new' : ''}${e.kind === 'start' ? ' sep' : ''}${v.seat >= 0 && e.seat === v.seat && e.kind !== 'start' ? ' mine' : ''}${peekCards(e, v).length ? ' has-cards' : ''}" data-k="${k}">${feedHTML(e, v)}</div>`).join('');
     // унизу — прокручуємо за новими; прокрутили вгору — не чіпаємо, лише рахуємо нові
     if (atBottom) { box.scrollTop = box.scrollHeight; App.unread = 0; }
     else { box.scrollTop = keep; App.unread = (App.unread || 0) + fresh.length; }
@@ -981,11 +990,13 @@
         + `</div><p class="muted small">«Кікнути» — гравець вибуває, його карти замішуються в колоду.
         «Передати боту» — лише за того, хто вийшов з гри; коли він повернеться, місце знову його.</p>`;
     } else if (kind === 'log' && v) {
-      const myName = v.players[v.seat] && v.players[v.seat].name;
-      const safe = myName ? esc(myName).replace(/[.*+?^$()|[\]\\{}]/g, '\\$&') : '';
-      const re = myName ? new RegExp('(?<![\\p{L}\\d])' + safe + '(?![\\p{L}\\d])', 'gu') : null;
+      // усі ніки кольорові (свій — червоний у рамці); довші імена шукаємо першими
+      const names = v.players.map((p, i) => ({ name: esc(p.name), i })).sort((a, b) => b.name.length - a.name.length);
+      const byName = new Map(names.map(x => [x.name, x.i]));
+      const alt = names.map(x => x.name.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&')).join('|');
+      const re = alt ? new RegExp('(?<![\\p{L}\\d])(?:' + alt + ')(?![\\p{L}\\d])', 'gu') : null;
       html += '<h2>Журнал</h2><div class="logview">' + v.log.map(l =>
-        `<div class="${l.startsWith('—') ? 'sep' : ''}">${re ? esc(l).replace(re, m => `<span class="me-nick">${m}</span>`) : esc(l)}</div>`).join('') + '</div>';
+        `<div class="${l.startsWith('—') ? 'sep' : ''}">${re ? esc(l).replace(re, m => nickSpan(v, byName.get(m), m)) : esc(l)}</div>`).join('') + '</div>';
     } else if (kind === 'menu') {
       const host = App.role === 'host';
       html += `<h2>Меню</h2><div class="choice">

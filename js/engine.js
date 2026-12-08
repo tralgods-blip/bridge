@@ -312,6 +312,8 @@
       return 'Ця карта не підходить';
     }
     if (cards.some(c => c.r !== cards[0].r)) return 'Разом можна кидати лише карти одного номіналу';
+    // перший хід: відкрита карта на столі — ігрова, вона рахується разом з накритими (8 на 8 → дві вісімки)
+    const wasFirst = !!st.firstMove, openCard = top(st);
     p.hand = p.hand.filter(c => !ids.includes(c.id));
     for (const c of cards) {
       st.discard.push(c);
@@ -323,9 +325,10 @@
     st.firstMove = false;
     ev(st, { seat: st.turn, kind: 'play', cards }, `${p.name}: ${cards.map(cardName).join(' ')}`);
     // король пік діє, лише коли лежить зверху: рахуємо королів пік підряд від верхньої карти
+    const stack = wasFirst ? [openCard, ...cards] : cards;
     let ks = 0;
-    if (cards[0].r === 'K') for (let k = cards.length - 1; k >= 0 && cards[k].s === 'S'; k--) ks++;
-    st.pending = { r: cards[0].r, n: cards.length, ks };
+    if (cards[0].r === 'K') for (let k = stack.length - 1; k >= 0 && stack[k].s === 'S'; k--) ks++;
+    st.pending = { r: cards[0].r, n: stack.length, ks };
     afterPlay(st);
     return null;
   }

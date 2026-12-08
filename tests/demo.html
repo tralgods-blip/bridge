@@ -30,6 +30,7 @@ f.onload = () => {
         { s: 'S', r: 'K', id: 'd' }, { s: 'D', r: '6', id: 'e' }];
       w.BridgeDebug.hostChanged();
       d.querySelector('#hand .card[data-id="a"]').click();
+      if (q.has('two')) d.querySelector('#hand .card[data-id="b"]').click();
     }
     if (q.has('players')) w.BridgeDebug.openInfo('players');
     if (q.has('rules')) w.BridgeDebug.openInfo('rules');
@@ -37,7 +38,8 @@ f.onload = () => {
   if (q.has('peek')) setTimeout(() => {
     if (q.has('open')) d.body.classList.add('moves-open');
     const rows = d.querySelectorAll('#feed .fd.has-cards');
-    if (rows.length) w.BridgeDebug.showPeek(rows[rows.length - 1]);
+    if (rows.length && !q.has('log')) w.BridgeDebug.showPeek(rows[rows.length - 1]);
+    if (q.has('log')) w.BridgeDebug.openInfo('log');
   }, +q.get('peek') || 6000);
   setTimeout(() => {
     const A = w.BridgeDebug.App;

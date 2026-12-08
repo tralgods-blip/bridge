@@ -8,7 +8,7 @@
 <link rel="icon" href="img/icon-tab-32.png?v=3" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/icon-180.png?v=2">
 <meta name="theme-color" content="#0b4a2c">
-<link rel="stylesheet" href="css/style.css?v=26">
+<link rel="stylesheet" href="css/style.css?v=28">
 </head>
 <body>
 
@@ -147,7 +147,9 @@
     <li>Від 2 до 12 гравців. Колода — 36 карт, від шістки до туза:
         2–3 гравці — 1 колода, 4–6 — 2, 7–9 — 3, 10–12 — 4 колоди.</li>
     <li>Кожен отримує 5 карт. Той, хто починає (випадковий гравець), — 4, а його п'ята лягає відкритою на стіл.
-        Ця перша карта ефекту <b>не має</b>.</li>
+        Сама по собі ця карта ефекту <b>не має</b>, але вона <b>ігрова</b>: якщо першим ходом накрити її картою того ж
+        номіналу, вона рахується разом з ними (на <span class="rc" data-c="8C"></span> кладеш <span class="rc" data-c="8H"></span>
+        — це дві вісімки: вибираєш, одному 4 карти чи двом по 2).</li>
     <li><b>Перший хід:</b> відкриту карту можна накрити лише картою <b>того ж номіналу</b> (масть і валет тут не годяться),
         або не накривати — кнопка «Пропустити», і хід переходить далі. Брати з колоди на першому ході не можна.</li>
     <li>Решта — колода для добору. Коли вона закінчується, відбій (крім верхньої карти) перемішується в нову колоду.</li>
@@ -229,9 +231,9 @@
 </template>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/engine.js?v=26"></script>
-<script src="js/bot.js?v=26"></script>
-<script src="js/net.js?v=26"></script>
-<script src="js/app.js?v=26"></script>
+<script src="js/engine.js?v=28"></script>
+<script src="js/bot.js?v=28"></script>
+<script src="js/net.js?v=28"></script>
+<script src="js/app.js?v=28"></script>
 </body>
 </html>
