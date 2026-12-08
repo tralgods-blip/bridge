@@ -251,7 +251,25 @@
     hostChanged();
   }
 
+  // 2 хвилини на хід: новий хід — новий відлік; не встиг — Engine.timeoutTurn
+  const LIVE = ['play', 'cover', 'suit', 'eight', 'bridge'];
+  function syncTurnTimer() {
+    const g = H.game;
+    if (!g || H.moving || !LIVE.includes(g.phase)) { clearTimeout(H.turnTimer); H.turnKey = null; H.deadline = 0; return; }
+    const key = g.round + ':' + (g.turnNo || 0);
+    if (key === H.turnKey) return;
+    H.turnKey = key;
+    H.deadline = Date.now() + E.TURN_MS;
+    clearTimeout(H.turnTimer);
+    H.turnTimer = setTimeout(() => {
+      if (!H.game || H.turnKey !== key || H.moving) return;
+      E.timeoutTurn(H.game);
+      hostChanged();
+    }, E.TURN_MS);
+  }
+
   function hostChanged() {
+    syncTurnTimer();
     if (H.game) {
       H.game.players.forEach((p, i) => {
         const s = H.seats[i];
@@ -280,6 +298,7 @@
 
   function gameView(i) {
     const v = E.view(H.game, i);
+    v.turnLeft = H.deadline ? Math.max(0, H.deadline - Date.now()) : null;
     v.specs = H.specs.map(x => x.name);
     v.seats = H.seats.map(s => ({ kind: s.kind, auto: !!s.auto }));
     return v;
@@ -294,7 +313,7 @@
     } else {
       H.seats.forEach((s, i) => { if (s.kind === 'human' && s.conn) send(s.conn, { t: 'view', v: gameView(i) }); });
       if (H.specs.length) { const sv = gameView(-1); H.specs.forEach(x => send(x.conn, { t: 'view', v: sv })); }
-      App.view = gameView(meIdx());
+      setView(gameView(meIdx()));
     }
     renderAll();
   }
@@ -436,6 +455,9 @@
   }
   function stopHost() {
     clearTimeout(H.botTimer);
+    clearTimeout(H.turnTimer);
+    H.turnKey = null;
+    H.deadline = 0;
     clearTimeout(H.reopenTimer);
     H.reopenTimer = null;
     H.seats.forEach(s => { if (s.conn) try { s.conn.close(); } catch (e) { /* ignore */ } });
@@ -478,7 +500,7 @@
   function clientOnData(d) {
     if (!d || typeof d !== 'object') return;
     if (d.t === 'lobby') { App.lobby = d.lobby; App.view = null; renderAll(); }
-    else if (d.t === 'view') { App.view = d.v; renderAll(); }
+    else if (d.t === 'view') { setView(d.v); renderAll(); }
     else if (d.t === 'err') { toast(d.msg, 4000); if (d.fatal) leave(); }
     else if (d.t === 'kicked') { toast('Хост прибрав вас з гри', 4000); leave(); }
     else if (d.t === 'take-host' && d.state) hostTakeover(d.state);
@@ -565,7 +587,26 @@
   }
 
   // ---------- хто що зробив ----------
-  const MOVE_KINDS = ['play', 'draw', 'hit', 'suit', 'pass', 'skipped', 'start'];
+  const MOVE_KINDS = ['play', 'draw', 'hit', 'suit', 'pass', 'skipped', 'start', 'timeout'];
+
+  // вигляд від хоста: залишок часу ходу перераховуємо у свій годинник
+  function setView(v) {
+    App.view = v;
+    App.deadline = v && v.turnLeft != null ? Date.now() + v.turnLeft : 0;
+    tickTimer();
+  }
+  function tickTimer() {
+    const v = App.view, el = document.getElementById('g-timer');
+    if (!el) return;
+    const live = v && App.deadline && LIVE.includes(v.phase);
+    const left = live ? Math.max(0, App.deadline - Date.now()) : 0;
+    const txt = live ? `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}` : '';
+    const mine = live && v.turn === v.seat;
+    el.className = !live ? 'hidden' : (mine ? 'mine' : '') + (left < 30000 ? ' warn' : '');
+    el.innerHTML = live ? `⏱ ${mine ? 'Ваш час' : esc(v.players[v.turn].name)}: <b>${txt}</b>` : '';
+    document.querySelectorAll('.opp .o-tm').forEach(x => { x.textContent = '⏱ ' + txt; x.classList.toggle('warn', left < 30000); });
+  }
+  setInterval(tickTimer, 500);
 
   // рядок у стрічці подій над рукою
   function feedHTML(e, v) {
@@ -582,6 +623,7 @@
       }
       case 'suit': return `${who} замовляє ${suitHTML(e.suit)} ${E.SUIT_NAME[e.suit]}`;
       case 'pass': return `${who}: нема чим ходити, колода порожня`;
+      case 'timeout': return `${who} не встиг (2 хв) — бере ${e.n} ${E.cardsWord(e.n)}, хід далі`;
       case 'skipped': return `${who} пропускає хід`;
       case 'nobridge': return `${who} не каже «Брідж»`;
       case 'end': return e.reason === 'bridge' ? `${who} каже «Брідж!»` : e.reason === 'stuck' ? 'Ніхто не може ходити — кінець роздачі' : `${who}: карти закінчились!`;
@@ -620,6 +662,7 @@
       return `<div class="opp${v.turn === i && !over ? ' turn' : ''}${p.online ? '' : ' off'}${actedSeats.has(i) ? ' acted' : ''}">
         <div class="o-name">${p.isBot ? '<span class="o-bot">🤖</span>' : ''}<span class="n">${esc(p.name)}</span></div>
         <div class="o-cards">${backs}</div>
+        ${v.turn === i && !over ? '<div class="o-tm"></div>' : ''}
         <div class="o-meta"><b>${p.count}</b> ${E.cardsWord(p.count)} · ${p.total} оч</div>
         ${p.skip || p.count === 1 || !p.online ? `<div class="o-badges">
           ${p.skip ? '<span class="badge skip">пропуск</span>' : ''}
@@ -845,7 +888,7 @@
     const box = $('#modal-info'), m = box.querySelector('.modal');
     let html = '<button class="btn small close" data-close>✕</button>';
     const v = App.view;
-    if (kind === 'rules') html += $('#rules-tpl').innerHTML;
+    if (kind === 'rules') html += rulesHTML();
     else if (kind === 'score' && v) {
       const order = v.players.map((p, i) => ({ p, i })).sort((a, b) => b.p.total - a.p.total);
       html += `<h2>Рахунок</h2><table class="res-table"><tr><th>#</th><th>Гравець</th><th class="num">Карт</th><th class="num">Очки</th></tr>`
@@ -896,6 +939,17 @@
     box.classList.remove('hidden');
     const lv = m.querySelector('.logview');
     if (lv) lv.scrollTop = lv.scrollHeight;
+  }
+
+  // правила: <span class="rc" data-c="KS"></span> → справжня карта
+  function rulesHTML() {
+    const t = document.createElement('div');
+    t.innerHTML = $('#rules-tpl').innerHTML;
+    t.querySelectorAll('.rc').forEach(x => {
+      const code = x.dataset.c, s = code.slice(-1), r = code.slice(0, -1);
+      x.outerHTML = cardHTML({ r, s, id: 'rule-' + code }, 'rcard');
+    });
+    return t.innerHTML;
   }
 
   function copyLink() {

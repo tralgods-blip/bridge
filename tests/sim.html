@@ -71,6 +71,24 @@ checks['кік: карти в колоду, хід далі'] = (() => {
   Engine.removePlayer(s3, t);
   return [before === cnt(), s3.players.length === 3, s3.players[s3.turn].name === next, !s3.players.some(p => p.name === name)].join(',');
 })();
+checks['К♠ під іншим королем — ніхто не бере; зверху — бере 4'] = (() => {
+  const run = order => {
+    const s4 = Engine.newMatch([{ name: 'A' }, { name: 'B' }, { name: 'C' }], {});
+    const me = s4.turn, nx = (me + 1) % 3;
+    s4.players[me].hand = [{ s: 'S', r: 'K', id: 'ks' }, { s: 'H', r: 'K', id: 'kh' }, { s: 'D', r: '9', id: 'z' }];
+    s4.discard.push({ s: 'C', r: 'K', id: 't' }); s4.run = { r: 'K', n: 1 }; s4.demand = null; s4.phase = 'play';
+    const before = s4.players[nx].hand.length;
+    Engine.act(s4, me, { type: 'play', cards: order });
+    return s4.players[nx].hand.length - before;
+  };
+  return 'К♠ під К♥: +' + run(['ks', 'kh']) + ', К♥ під К♠: +' + run(['kh', 'ks']);
+})();
+checks['час вийшов: +2 карти, хід далі'] = (() => {
+  const s5 = Engine.newMatch([{ name: 'A' }, { name: 'B' }, { name: 'C' }], {});
+  const me = s5.turn, n0 = s5.players[me].hand.length;
+  Engine.timeoutTurn(s5);
+  return '+' + (s5.players[me].hand.length - n0) + ', хід перейшов: ' + (s5.turn !== me) + ', ' + s5.log[s5.log.length - 1];
+})();
 checks['сусід не бачить, які карти взято'] = !Engine.view(st, o).feed.some(e => e.ids);
 checks['свої взяті карти видно'] = Engine.view(st, t).feed.some(e => e.kind === 'draw' && e.ids && e.ids.length);
 res.avgStepsPerRound = (res.steps / res.rounds).toFixed(1);

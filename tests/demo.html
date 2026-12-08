@@ -32,6 +32,7 @@ f.onload = () => {
       d.querySelector('#hand .card[data-id="a"]').click();
     }
     if (q.has('players')) w.BridgeDebug.openInfo('players');
+    if (q.has('rules')) w.BridgeDebug.openInfo('rules');
   } catch (e) { dbg('EXC ' + e.message + '\n' + e.stack); }
   if (q.has('peek')) setTimeout(() => {
     if (q.has('open')) d.body.classList.add('moves-open');

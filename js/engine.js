@@ -13,6 +13,7 @@
 
   function decksFor(n) { return n <= 3 ? 1 : n <= 6 ? 2 : n <= 9 ? 3 : 4; }
   // скільки однакових карт підряд потрібно для «Брідж»: 1–2 колоди — 4, 3 колоди — 6, 4 колоди — 8
+  const TURN_MS = 120000;   // 2 хвилини на хід
   function bridgeNeedFor(decks) { return decks >= 4 ? 8 : decks === 3 ? 6 : 4; }
 
   function cardPoints(c) {
@@ -71,6 +72,7 @@
     st.round++;
     const n = st.players.length, nd = decksFor(n);
     st.decks = nd;
+    st.turnNo = (st.turnNo || 0) + 1;
     const deck = [];
     for (let d = 0; d < nd; d++) for (const s of SUITS) for (const r of RANKS) deck.push({ s, r, id: d + s + r });
     shuffle(deck);
@@ -151,6 +153,7 @@
     }
     st.turn = i;
     st.phase = 'play';
+    st.turnNo = (st.turnNo || 0) + 1;
   }
 
   // ---------- ефекти карт ----------
@@ -292,7 +295,10 @@
     st.demand = null;
     st.stuck = 0;
     ev(st, { seat: st.turn, kind: 'play', cards }, `${p.name}: ${cards.map(cardName).join(' ')}`);
-    st.pending = { r: cards[0].r, n: cards.length, ks: cards.filter(c => c.r === 'K' && c.s === 'S').length };
+    // король пік діє, лише коли лежить зверху: рахуємо королів пік підряд від верхньої карти
+    let ks = 0;
+    if (cards[0].r === 'K') for (let k = cards.length - 1; k >= 0 && cards[k].s === 'S'; k--) ks++;
+    st.pending = { r: cards[0].r, n: cards.length, ks };
     afterPlay(st);
     return null;
   }
@@ -325,6 +331,27 @@
     st.stuck++;
     if (st.stuck >= st.players.length * 2) { endRound(st, 'stuck'); return null; }
     advance(st);
+    return null;
+  }
+
+  // ---------- час вийшов: незавершений вибір — за замовчуванням, гравець бере 2 карти, хід далі ----------
+
+  function timeoutTurn(st) {
+    const i = st.turn, p = st.players[i];
+    if (!p) return 'Нема гравця';
+    for (let guard = 0; guard < 4 && st.turn === i; guard++) {
+      if (st.phase === 'suit') {
+        const cnt = s => p.hand.filter(c => c.s === s).length;
+        act(st, i, { type: 'suit', suit: SUITS.slice().sort((a, b) => cnt(b) - cnt(a))[0] });
+      } else if (st.phase === 'eight') act(st, i, { type: 'eight', mode: 'one' });
+      else if (st.phase === 'bridge') act(st, i, { type: 'bridge', call: false });
+      else break;
+    }
+    if (st.phase === 'roundOver' || st.phase === 'matchOver') return null;
+    const ids = drawN(st, i, 2);
+    ev(st, { seat: i, kind: 'timeout', n: ids.length, ids },
+      `${p.name} не встиг походити за 2 хвилини — бере ${ids.length} ${cardsWord(ids.length)}, хід переходить далі.`);
+    if (st.turn === i) { st.pending = null; advance(st); }
     return null;
   }
 
@@ -372,7 +399,7 @@
     const reveal = st.phase === 'roundOver' || st.phase === 'matchOver';
     return {
       seat, round: st.round, limit: st.limit, phase: st.phase, turn: st.turn,
-      demand: st.demand, run: st.run, bridgeNeed: bridgeNeedFor(st.decks || decksFor(st.players.length)),
+      demand: st.demand, run: st.run, turnNo: st.turnNo || 0, bridgeNeed: bridgeNeedFor(st.decks || decksFor(st.players.length)),
       spectator: seat < 0,
       pending: st.pending ? { r: st.pending.r, n: st.pending.n } : null,
       deckCount: st.deck.length, discardCount: st.discard.length,
@@ -396,7 +423,7 @@
   const Engine = {
     SUITS, RANKS, SUIT_SYM, SUIT_NAME, RANK_SHORT, MIN_PLAYERS, MAX_PLAYERS,
     decksFor, bridgeNeedFor, cardPoints, handPoints, cardName, cardsWord,
-    newMatch, startRound, nextRound, act, view, removePlayer,
+    newMatch, startRound, nextRound, act, view, removePlayer, timeoutTurn, TURN_MS,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else root.Engine = Engine;
