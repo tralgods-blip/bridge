@@ -1319,11 +1319,23 @@
     // щойно взяті з колоди карти підсвічуємо, доки не походите
     const myLast = lastMove(me);
     const drawn = new Set(myLast && (myLast.kind === 'draw' || myLast.kind === 'hit') && myLast.ids ? myLast.ids : []);
+    // «накрий сам» (6): якщо її можна кинути зараз і в руці є чим накрити — шістку яскраво, чим накрити — тьмяніше
+    const coverMe = new Set(), coverBy = new Set();
+    if (active && v.phase === 'play' && !first) {
+      const fx = E.normFx(v.fx);
+      v.hand.filter(c => v.playable.includes(c.id) && E.fxGroup(fx, c.r, c.s).cover).forEach(six => {
+        const by = v.hand.filter(o => o.id !== six.id && (o.s === six.s || o.r === six.r || o.r === 'J'));
+        if (!by.length) return;
+        coverMe.add(six.id);
+        by.forEach(o => coverBy.add(o.id));
+      });
+      coverMe.forEach(id => coverBy.delete(id));
+    }
     hand.forEach(c => {
       const si = App.sel.indexOf(c.id);
       // вибрали першу карту — ті, що можна докинути разом з нею (той самий номінал), обводимо зеленим
       const combo = active && first && si < 0 && c.r === first.r;
-      const el = cardEl(c, (selectable(c) ? 'ok' : '') + (si >= 0 ? ' sel' : '') + (combo ? ' combo' : '') + (drawn.has(c.id) ? ' drawn' : ''));
+      const el = cardEl(c, (selectable(c) ? 'ok' : '') + (si >= 0 ? ' sel' : '') + (combo ? ' combo' : '') + (drawn.has(c.id) ? ' drawn' : '') + (coverMe.has(c.id) ? ' cover-me' : coverBy.has(c.id) ? ' cover-by' : ''));
       if (si >= 0 && App.sel.length > 1) el.insertAdjacentHTML('beforeend', `<span class="ord">${si + 1}</span>`);
       const cp = E.cardPoints(c, v.fx);
       el.insertAdjacentHTML('beforeend', `<span class="pts-tag ${cp >= 40 ? 'p-max' : cp >= 20 ? 'p-hi' : cp > 0 ? 'p-mid' : 'p-zero'}">${cp}</span>`);

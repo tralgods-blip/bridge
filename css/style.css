@@ -295,6 +295,10 @@ body.is-host .client-only { display: none !important; }
 #hand .card.ok:hover { transform: translateY(-8px); }
 #hand.active .card:not(.ok):not(.sel) { filter: brightness(.42) saturate(.6); }
 #hand .card.drawn { box-shadow: 0 0 0 2px #7fd3ff, 0 0 14px rgba(127, 211, 255, .7); }
+#hand .card.cover-me { box-shadow: 0 0 0 3px #ffd54a, 0 0 18px 4px rgba(255, 213, 74, .85); animation: coverGlow 1.3s ease-in-out infinite; }
+@keyframes coverGlow { 50% { box-shadow: 0 0 0 3px #fff3b0, 0 0 26px 8px rgba(255, 213, 74, 1); } }
+#hand .card.cover-by { box-shadow: 0 0 0 2px rgba(255, 213, 74, .45), 0 0 9px rgba(255, 213, 74, .35); }
+#hand.active .card.cover-by:not(.ok) { filter: brightness(.7) saturate(.85); }
 #hand .card.combo { box-shadow: 0 0 0 3px #3ddc84, 0 0 14px rgba(61, 220, 132, .75); }
 #hand .card.sel { transform: translateY(-16px); box-shadow: 0 0 0 3px var(--gold), 0 6px 14px rgba(0, 0, 0, .45); }
 #hand .card .ord {

@@ -36,6 +36,13 @@ f.onload = () => {
     if (q.has('players')) w.BridgeDebug.openInfo('players');
     if (q.has('rules')) w.BridgeDebug.openInfo('rules');
     if (q.has('fx')) w.BridgeDebug.openInfo('fx');
+    if (q.has('six')) {   // у руці 6♥, яку можна кинути, і чим її накрити
+      const g = w.BridgeDebug.H.game;
+      g.turn = 0; g.phase = 'play'; g.firstMove = false; g.demand = null;
+      g.discard.push({ r: '10', s: 'H', id: 'top10' }); g.run = { r: '10', n: 1 };
+      g.players[0].hand = [['A','S'],['K','H'],['Q','C'],['J','D'],['9','H'],['8','C'],['6','H'],['7','D']].map(([r,s2],k) => ({ r, s: s2, id: 's' + k }));
+      w.BridgeDebug.hostChanged();
+    }
     if (q.has('look')) w.BridgeDebug.openInfo('look');
     if (q.has('win')) setTimeout(() => {
       const g = w.BridgeDebug.H.game;
