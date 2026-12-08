@@ -49,10 +49,26 @@
     if (!st.feed) st.feed = [];
     e.seq = st.seq = (st.seq || 0) + 1;
     e.round = st.round;
+    e.turnNo = st.turnNo || 0;
     if (e.seat >= 0 && st.players[e.seat]) e.name = st.players[e.seat].name;
     st.feed.push(e);
     if (st.feed.length > 80) st.feed.splice(0, st.feed.length - 80);
     if (text) log(st, text);
+  }
+
+  // добір з колоди: усе, що гравець узяв за один хід, — одним повідомленням
+  function drawEv(st, p, ids) {
+    const f = st.feed || [], last = f[f.length - 1];
+    if (last && last.kind === 'draw' && last.seat === st.turn && last.round === st.round && last.turnNo === (st.turnNo || 0)) {
+      last.ids = last.ids.concat(ids);
+      last.n = last.ids.length;
+      last.seq = st.seq = (st.seq || 0) + 1;   // щоб у всіх оновилось як нове
+      const text = `${p.name} бере з колоди ${last.n} ${cardsWord(last.n)}.`;
+      const k = st.log.length - 1;
+      if (k >= 0 && st.log[k].startsWith(`${p.name} бере з колоди`)) st.log[k] = text; else log(st, text);
+      return;
+    }
+    ev(st, { seat: st.turn, kind: 'draw', n: ids.length, ids }, `${p.name} бере з колоди ${ids.length} ${cardsWord(ids.length)}.`);
   }
 
   // ---------- створення гри / роздачі ----------
@@ -322,7 +338,7 @@
     if (fits()) {
       const c = drawCard(st, st.turn);
       if (!c) return 'Колода порожня — ходіть картою з руки';
-      ev(st, { seat: st.turn, kind: 'draw', n: 1, ids: [c.id] }, `${p.name} бере з колоди 1 карту.`);
+      drawEv(st, p, [c.id]);
       return null;
     }
     const ids = [];
@@ -332,8 +348,7 @@
       ids.push(c.id);
     }
     if (ids.length) {
-      ev(st, { seat: st.turn, kind: 'draw', n: ids.length, ids },
-        `${p.name} бере з колоди ${ids.length} ${cardsWord(ids.length)}.`);
+      drawEv(st, p, ids);
     }
     if (fits()) return null;
     // колода й відбій вичерпано, а ходити нічим — хід переходить далі
@@ -361,7 +376,7 @@
     if (st.phase === 'roundOver' || st.phase === 'matchOver') return null;
     const ids = drawN(st, i, 2);
     ev(st, { seat: i, kind: 'timeout', n: ids.length, ids },
-      `${p.name} не встиг походити за 2 хвилини — бере ${ids.length} ${cardsWord(ids.length)}, хід переходить далі.`);
+      `${p.name} пропускає хід (не встиг за 2 хвилини) і бере ${ids.length} ${cardsWord(ids.length)}.`);
     if (st.turn === i) { st.pending = null; advance(st); }
     return null;
   }

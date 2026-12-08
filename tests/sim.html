@@ -103,6 +103,15 @@ checks['час вийшов: +2 карти, хід далі'] = (() => {
   Engine.timeoutTurn(s5);
   return '+' + (s5.players[me].hand.length - n0) + ', хід перейшов: ' + (s5.turn !== me) + ', ' + s5.log[s5.log.length - 1];
 })();
+checks['3 добори за хід — одне повідомлення'] = (() => {
+  const s6 = NM([{ name: 'A' }, { name: 'B' }], {});
+  const me = s6.turn, top = s6.discard[s6.discard.length - 1];
+  s6.players[me].hand = [{ s: top.s, r: top.r === '9' ? '10' : '9', id: 'fit' }];
+  const f0 = s6.feed.length;
+  for (let k = 0; k < 3; k++) Engine.act(s6, me, { type: 'draw' });
+  const last = s6.feed[s6.feed.length - 1];
+  return (s6.feed.length - f0) + ' подія, n=' + last.n + '; журнал: ' + s6.log[s6.log.length - 1];
+})();
 checks['сусід не бачить, які карти взято'] = !Engine.view(st, o).feed.some(e => e.ids);
 checks['свої взяті карти видно'] = Engine.view(st, t).feed.some(e => e.kind === 'draw' && e.ids && e.ids.length);
 res.avgStepsPerRound = (res.steps / res.rounds).toFixed(1);

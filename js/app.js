@@ -682,7 +682,7 @@
       case 'suit': return `${who} замовляє ${suitHTML(e.suit)} ${E.SUIT_NAME[e.suit]}`;
       case 'pass': return `${who}: нема чим ходити, колода порожня`;
       case 'firstpass': return `${who} не накриває першу карту — хід далі`;
-      case 'timeout': return `${who} не встиг (2 хв) — бере ${e.n} ${E.cardsWord(e.n)}, хід далі`;
+      case 'timeout': return `${who} пропускає хід (не встиг за 2 хв) і бере ${e.n} ${E.cardsWord(e.n)}`;
       case 'skipped': return `${who} пропускає хід`;
       case 'nobridge': return `${who} не каже «Брідж»`;
       case 'end': return e.reason === 'bridge' ? `${who} каже «Брідж!»` : e.reason === 'stuck' ? 'Ніхто не може ходити — кінець роздачі' : `${who}: карти закінчились!`;
