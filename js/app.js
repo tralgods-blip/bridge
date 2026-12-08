@@ -855,7 +855,9 @@
     } else if (kind === 'players') {
       if (App.role !== 'host') { box.classList.add('hidden'); return; }
       const inGame = !!H.game;
-      html += '<h2>Гравці</h2><div class="plist">' + H.seats.map((s, i) => {
+      // спершу люди (хост першим), під ними боти; номери місць лишаються справжні
+      const rows = H.seats.map((s, i) => [s, i]).sort((a, b) => (a[0].kind === 'bot') - (b[0].kind === 'bot') || (b[0].kind === 'host') - (a[0].kind === 'host') || a[1] - b[1]);
+      html += '<h2>Гравці</h2><div class="plist">' + rows.map(([s, i]) => {
         const p = inGame && H.game.players[i];
         const state = s.kind === 'host' ? 'хост (ви)' : s.kind === 'bot' ? 'бот'
           : s.online ? 'у грі' : s.auto ? 'вийшов — грає бот' : 'вийшов з гри';
