@@ -1491,10 +1491,30 @@
     if (e.ids && e.seat === v.seat) return e.ids.map(id => v.hand.find(c => c.id === id)).filter(Boolean);
     return [];
   }
+  // карти в кінці роздачі: від найдорожчих (К♠, королі, дами, валети, тузи) до шісток
+  const SUIT_RANK = { H: 0, D: 1, S: 2, C: 3 };
+  const sortByPoints = (cards, fx) => cards.slice().sort((a, b) =>
+    E.cardPoints(b, fx) - E.cardPoints(a, fx) || E.RANKS.indexOf(b.r) - E.RANKS.indexOf(a.r) || SUIT_RANK[a.s] - SUIT_RANK[b.s]);
   function showPeek(row) {
-    const v = App.view, e = v && v.feed && v.feed[+row.dataset.k];
-    const cards = e ? peekCards(e, v) : [];
+    const v = App.view;
     const pk = $('#peek');
+    if (row.dataset.res != null) {   // рядок результатів: збільшені карти гравця
+      const i = +row.dataset.res, h = v && v.result && v.result.hands[i];
+      if (!h || !h.cards.length) { hidePeek(); return; }
+      pk.innerHTML = `<div class="pk-title">${nickSpan(v, i, esc(v.players[i].name))} — ${h.pts} оч.</div><div class="pk-cards"></div>`;
+      const wrap = pk.querySelector('.pk-cards');
+      sortByPoints(h.cards, v.fx).forEach(c => wrap.appendChild(cardEl(c)));
+      pk.classList.remove('hidden');
+      const r = row.getBoundingClientRect(), pw = pk.offsetWidth, ph = pk.offsetHeight;
+      let y = r.top - ph - 8;
+      if (y < 8) y = r.bottom + 8;
+      pk.style.left = Math.max(8, Math.min(innerWidth - pw - 8, r.left + r.width / 2 - pw / 2)) + 'px';
+      pk.style.top = Math.max(8, Math.min(innerHeight - ph - 8, y)) + 'px';
+      App.peekRow = row;
+      return;
+    }
+    const e = v && v.feed && v.feed[+row.dataset.k];
+    const cards = e ? peekCards(e, v) : [];
     if (!cards.length) { hidePeek(); return; }
     pk.innerHTML = `<div class="pk-title">${feedHTML(e, v)}</div><div class="pk-cards"></div>`;
     pk.querySelector('.pk-title').querySelectorAll('.card').forEach(x => x.remove());
@@ -1601,7 +1621,7 @@
       const p = P[i], h = r.hands[i];
       const cls = (match && r.winners.includes(i) ? 'win' : '') + (p.total >= v.limit ? ' over' : '');
       return `<tr class="${cls}"><td>${esc(p.name)}${i === v.seat ? ' <span class="muted">(ви)</span>' : ''}</td>
-        <td><div class="cards">${h.cards.map(c => cardHTML(c, 'mini')).join('') || '<span class="muted">—</span>'}</div></td>
+        <td><div class="cards${h.cards.length ? ' res-cards' : ''}" data-res="${i}">${sortByPoints(h.cards, v.fx).map(c => cardHTML(c, 'mini')).join('') || '<span class="muted">—</span>'}</div></td>
         <td class="num">+${h.pts}</td><td class="num">${p.total}</td></tr>`;
     }).join('');
     const host = App.role === 'host';
@@ -1784,9 +1804,17 @@
       else if (!row && App.peekRow) hidePeek();
     });
     feedBox.addEventListener('mouseleave', () => { if (canHover()) hidePeek(); });
+    // вікно результатів: наведення на карти гравця — збільшені
+    $('#modal-phase').addEventListener('mouseover', e => {
+      if (!canHover()) return;
+      const row = e.target.closest('.res-cards');
+      if (row && row !== App.peekRow) showPeek(row);
+      else if (!row && App.peekRow && App.peekRow.dataset.res != null) hidePeek();
+    });
+    $('#modal-phase').addEventListener('mouseleave', () => { if (canHover() && App.peekRow && App.peekRow.dataset.res != null) hidePeek(); });
     document.addEventListener('click', e => {
       if (canHover()) return;
-      const row = e.target.closest('#feed .fd.has-cards');
+      const row = e.target.closest('#feed .fd.has-cards, #modal-phase .res-cards');
       if (App.peekRow) {
         const same = row === App.peekRow;
         hidePeek();

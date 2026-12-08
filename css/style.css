@@ -493,6 +493,14 @@ body.has-winner #modal-phase .modal { max-height: calc(100vh - var(--wb-h, 30vh)
 .res-table th { color: var(--muted); font-weight: 500; font-size: 13px; }
 .res-table td.num { text-align: right; font-weight: 600; white-space: nowrap; }
 .res-table .cards { display: flex; flex-wrap: wrap; gap: 3px; }
+.res-table .res-cards { cursor: zoom-in; }
+@media (max-width: 600px) {
+  /* телефон: карти внахлест, як у руці */
+  .res-table .cards { flex-wrap: nowrap; gap: 0; }
+  .res-table .cards .card.mini { --cw: 30px; }
+  .res-table .cards .card.mini + .card.mini { margin-left: -20px; }
+  .res-table .cards .card.mini { box-shadow: -1px 0 3px rgba(0, 0, 0, .35); }
+}
 .res-table tr.win td { color: var(--gold); }
 .res-table tr.over td.num:last-child { color: #ff8a80; }
 .big-msg { font-size: 22px; text-align: center; margin: 4px 0 10px; }

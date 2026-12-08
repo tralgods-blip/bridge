@@ -48,7 +48,8 @@ f.onload = () => {
       const g = w.BridgeDebug.H.game;
       g.players.forEach((p, i) => { p.total = i === 0 ? 85 : 210 + i * 15; });
       g.phase = 'matchOver';
-      g.result = { reason: q.get('win') === 'bridge' ? 'bridge' : 'out', by: 1, last: { r: 'K', s: 'S', id: 'lk' }, winners: [0], hands: g.players.map(p => ({ cards: p.hand.slice(0, 3), pts: 20 })) };
+      g.result = { reason: q.get('win') === 'bridge' ? 'bridge' : 'out', by: 1, last: { r: 'K', s: 'S', id: 'lk' }, winners: [0], hands: g.players.map((p, k) => ({ cards: k === 0 ? [['6','H'],['K','H'],['A','S'],['K','S'],['10','D'],['J','C'],['Q','D'],['8','S']].map(([r, s2], j) => ({ r, s: s2, id: 'w' + j })) : p.hand.slice(0, 3), pts: 20 })) };
+      if (q.has('peek')) setTimeout(() => { const el = d.querySelector('.res-cards'); if (el) w.BridgeDebug.showPeek(el); }, 800);
       w.BridgeDebug.hostChanged();
     }, 1500);
     if (q.has('cd')) { setTimeout(() => w.BridgeDebug.hostCountdown(5000), 1500); setTimeout(() => { const n = d.querySelector('#countdown .cd-n'); dbg('відлік: «' + (n && n.textContent) + '», opacity ' + (n && w.getComputedStyle(n).opacity)); }, 3000); }
