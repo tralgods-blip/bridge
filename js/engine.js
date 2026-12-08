@@ -7,12 +7,48 @@
   const SUITS = ['S', 'C', 'D', 'H'];
   const RANKS = ['6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
   const SUIT_SYM = { S: '♠', C: '♣', D: '♦', H: '♥' };
-  const SUIT_NAME = { S: 'піки', C: 'трефи', D: 'бубни', H: 'черви' };
+  const SUIT_NAME = { S: 'піки', C: 'хрести', D: 'бубни', H: 'черви' };
   const RANK_SHORT = { 6: '6', 7: '7', 8: '8', 9: '9', 10: '10', J: 'В', Q: 'Д', K: 'К', A: 'Т' };
   const MIN_PLAYERS = 2, MAX_PLAYERS = 12;
 
   function decksFor(n) { return n <= 3 ? 1 : n <= 6 ? 2 : n <= 9 ? 3 : 4; }
   // скільки однакових карт підряд потрібно для «Брідж»: 1–2 колоди — 4, 3 колоди — 6, 4 колоди — 8
+  // ---------- штрафи карт (хост може змінити; це — стандарт) ----------
+  // take — скільки карт бере наступний (за кожну карту), skip — пропускає хід, cover — сам накриваєш,
+  // suit — замовляєш масть, multi — кілька карт разом: 'one' одному за всі, 'spread' по черзі наступним, 'choose' на вибір
+  const FX_KEYS = ['6', '7', '8', '9', '10', 'J', 'Q', 'K', 'KS', 'A'];
+  const NO_FX = { take: 0, skip: false, cover: false, suit: false, multi: 'one' };
+  const DEFAULT_FX = {
+    '6': { ...NO_FX, cover: true },
+    '7': { ...NO_FX, take: 1 },
+    '8': { ...NO_FX, take: 2, skip: true, multi: 'choose' },
+    '9': { ...NO_FX }, '10': { ...NO_FX },
+    'J': { ...NO_FX, suit: true },
+    'Q': { ...NO_FX }, 'K': { ...NO_FX },
+    'KS': { ...NO_FX, take: 4, skip: true },
+    'A': { ...NO_FX, skip: true, multi: 'spread' },
+  };
+  function normFx(fx) {
+    const out = {};
+    for (const k of FX_KEYS) {
+      const d = DEFAULT_FX[k], x = (fx && fx[k]) || {};
+      out[k] = {
+        take: Math.max(0, Math.min(8, Math.round(+(x.take ?? d.take)) || 0)),
+        skip: !!(x.skip ?? d.skip), cover: !!(x.cover ?? d.cover), suit: !!(x.suit ?? d.suit),
+        multi: ['one', 'spread', 'choose'].includes(x.multi) ? x.multi : d.multi,
+      };
+      if (out[k].cover) out[k].suit = false;   // або накриваєш сам, або замовляєш масть
+    }
+    return out;
+  }
+  // штраф для кинутого: король пік зверху — свій рядок
+  function pdFx(st, pd) {
+    const fx = st.fx || DEFAULT_FX;
+    if (pd.r === 'K' && pd.ks) return { f: fx.KS, n: pd.ks };
+    return { f: fx[pd.r] || NO_FX, n: pd.n };
+  }
+  const needsChoice = (f, n) => n > 1 && f.multi === 'choose' && (f.take > 0 || f.skip);
+
   const TURN_MS = 120000;   // 2 хвилини на хід
   function bridgeNeedFor(decks) { return decks >= 4 ? 8 : decks === 3 ? 6 : 4; }
 
@@ -79,6 +115,7 @@
       limit: Math.max(10, Math.round(+((opts && opts.limit) || 200))),
       round: 0, log: [], feed: [], seq: 0, deck: [], discard: [], phase: 'idle', turn: 0, starter: 0,
       demand: null, run: null, pending: null, result: null, stuck: 0,
+      fx: normFx(opts && opts.fx),
     };
     startRound(st);
     return st;
@@ -116,7 +153,7 @@
 
   function canStart(st, c) {
     const t = top(st);
-    if (st.phase === 'cover') return c.s === t.s || c.r === '6';
+    if (st.phase === 'cover') return c.s === t.s || c.r === t.r || c.r === 'J';
     // перший хід роздачі: відкриту карту можна накрити лише картою того ж номіналу
     if (st.firstMove && st.phase === 'play') return c.r === t.r;
     if (st.demand) return c.s === st.demand || c.r === 'J';
@@ -178,46 +215,41 @@
 
   // ---------- ефекти карт ----------
 
+  // mode: 'one' — один наступний отримує за всі карти, 'spread' — по карті наступним гравцям по черзі
   function applyEffects(st, mode) {
     const pd = st.pending;
     st.pending = null;
     if (!pd) return;
-    const vs = others(st), P = st.players;
-    // спершу збираємо, хто скільки бере і скільки ходів пропускає, — потім один запис на гравця
-    const acc = new Map();
-    const add = (i, cards, skips) => {
-      const a = acc.get(i) || { cards: 0, skips: 0 };
-      a.cards += cards; a.skips += skips;
-      acc.set(i, a);
-    };
-    switch (pd.r) {
-      case '7': add(vs[0], pd.n, 0); break;
-      case '8':
-        if (mode === 'spread') for (let k = 0; k < pd.n; k++) add(vs[k % vs.length], 2, 1);
-        else add(vs[0], 2 * pd.n, 1);
-        break;
-      case 'K': if (pd.ks) add(vs[0], 4 * pd.ks, pd.ks); break;
-      case 'A': for (let k = 0; k < pd.n; k++) add(vs[k % vs.length], 0, 1); break;
-    }
-    for (const [i, a] of acc) {
-      const ids = a.cards ? drawN(st, i, a.cards) : [];
+    const { f, n } = pdFx(st, pd);
+    if (!f.take && !f.skip) return;
+    if (!mode) mode = f.multi === 'spread' ? 'spread' : 'one';
+    const vs = others(st), P = st.players, sk = f.skip ? 1 : 0;
+    const hits = [];
+    if (mode === 'spread') for (let k = 0; k < n; k++) hits.push([vs[k % vs.length], f.take, sk]);
+    else hits.push([vs[0], f.take * n, sk]);
+    // по черзі, як і відбувається: «спершу пропускає Б, потім В, потім ще раз Б»
+    const seen = new Set();
+    for (const [i, cards, skip] of hits) {
+      const ids = cards ? drawN(st, i, cards) : [];
       const got = ids.length;
-      P[i].skip += a.skips;
+      P[i].skip += skip;
+      const again = seen.has(i);
+      seen.add(i);
       const parts = [];
       if (got) parts.push(`бере ${got} ${cardsWord(got)}`);
-      else if (a.cards) parts.push('нема чого брати — колода порожня');
-      if (a.skips === 1) parts.push('пропускає хід');
-      else if (a.skips > 1) parts.push(`пропускає ${a.skips} ходи`);
-      ev(st, { seat: i, kind: 'hit', n: got, skip: a.skips, ids }, `${P[i].name} ${parts.join(' і ')}.`);
+      else if (cards) parts.push('нема чого брати — колода порожня');
+      if (skip) parts.push(again ? 'ще раз пропускає хід' : 'пропускає хід');
+      ev(st, { seat: i, kind: 'hit', n: got, skip, again, ids }, `${P[i].name} ${parts.join(' і ')}.`);
     }
   }
 
   // що відбувається після того, як гравець кинув карти
   function afterPlay(st) {
     const p = st.players[st.turn], pd = st.pending;
-    if (!p.hand.length && pd.r !== '6') {
-      if (pd.r === '8' && pd.n > 1) { st.phase = 'eight'; return; }
-      applyEffects(st, 'one');
+    const { f, n } = pdFx(st, pd);
+    if (!p.hand.length && !f.cover) {
+      if (needsChoice(f, n)) { st.phase = 'eight'; return; }
+      applyEffects(st);
       endRound(st, 'out');
       return;
     }
@@ -227,15 +259,16 @@
 
   function resolvePending(st) {
     const pd = st.pending, p = st.players[st.turn];
-    if (pd.r === '6') {
+    const { f, n } = pdFx(st, pd);
+    if (f.cover) {
       st.pending = null;
       st.phase = 'cover';
-      log(st, `${p.name} має накрити шістку (${SUIT_NAME[top(st).s]}).`);
+      log(st, `${p.name} має накрити ${RANK_SHORT[top(st).r]} (${SUIT_NAME[top(st).s]}).`);
       return;
     }
-    if (pd.r === 'J') { st.phase = 'suit'; return; }
-    if (pd.r === '8' && pd.n > 1) { st.phase = 'eight'; return; }
-    applyEffects(st, 'one');
+    if (f.suit) { st.phase = 'suit'; return; }   // штраф (якщо є) — після вибору масті
+    if (needsChoice(f, n)) { st.phase = 'eight'; return; }
+    applyEffects(st);
     advance(st);
   }
 
@@ -280,8 +313,12 @@
         if (st.phase !== 'suit') return 'Зараз не треба вибирати масть';
         if (!SUITS.includes(a.suit)) return 'Невідома масть';
         st.demand = a.suit;
-        st.pending = null;
         ev(st, { seat: seat, kind: 'suit', suit: a.suit }, `${p.name} замовляє ${SUIT_NAME[a.suit]} ${SUIT_SYM[a.suit]}.`);
+        if (st.pending) {
+          const { f, n } = pdFx(st, st.pending);
+          if (needsChoice(f, n)) { st.phase = 'eight'; return null; }
+          applyEffects(st);
+        }
         advance(st);
         return null;
       case 'eight':
@@ -430,7 +467,8 @@
       seat, round: st.round, limit: st.limit, phase: st.phase, turn: st.turn,
       demand: st.demand, run: st.run, turnNo: st.turnNo || 0, bridgeNeed: bridgeNeedFor(st.decks || decksFor(st.players.length)),
       spectator: seat < 0,
-      pending: st.pending ? { r: st.pending.r, n: st.pending.n } : null,
+      pending: st.pending ? { r: st.pending.r, n: st.pending.n, ks: st.pending.ks || 0 } : null,
+      fx: st.fx || DEFAULT_FX,
       deckCount: st.deck.length, discardCount: st.discard.length,
       top: st.discard.slice(-4),
       players: st.players.map(p => ({
@@ -453,7 +491,7 @@
 
   const Engine = {
     SUITS, RANKS, SUIT_SYM, SUIT_NAME, RANK_SHORT, MIN_PLAYERS, MAX_PLAYERS,
-    decksFor, bridgeNeedFor, cardPoints, handPoints, cardName, cardsWord,
+    decksFor, bridgeNeedFor, FX_KEYS, DEFAULT_FX, normFx, cardPoints, handPoints, cardName, cardsWord,
     newMatch, startRound, nextRound, act, view, removePlayer, timeoutTurn, TURN_MS,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;

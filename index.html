@@ -8,7 +8,7 @@
 <link rel="icon" href="img/icon-tab-32.png?v=3" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/icon-180.png?v=2">
 <meta name="theme-color" content="#0b4a2c">
-<link rel="stylesheet" href="css/style.css?v=28">
+<link rel="stylesheet" href="css/style.css?v=29">
 </head>
 <body>
 
@@ -66,6 +66,7 @@
         </div>
       </div>
       <div id="l-decks" class="muted small"></div>
+      <button class="btn" data-open="fx">Штрафи карт</button>
     </div>
 
     <div class="lobby-actions">
@@ -182,24 +183,9 @@
   </ul>
 
   <h3>Спецкарти</h3>
-  <table class="rules-table">
-    <tr><td class="rk"><span class="rc" data-c="6H"></span></td>
-      <td><b>Шістка</b>: ти мусиш сам її накрити — картою тієї ж масті або іншою шісткою. Нема — береш з колоди, доки не накриєш.</td></tr>
-    <tr><td class="rk"><span class="rc" data-c="7C"></span></td>
-      <td><b>Сімка</b>: наступний бере 1 карту (за кожну кинуту сімку).</td></tr>
-    <tr><td class="rk"><span class="rc" data-c="8D"></span></td>
-      <td><b>Вісімка</b>: наступний бере 2 карти і пропускає хід. Кілька вісімок — вибираєш:
-        <i>один гравець</i> бере по 2 за кожну, або <i>стільки гравців, скільки вісімок</i>, беруть по 2 і пропускають хід.</td></tr>
-    <tr><td class="rk"><span class="rc" data-c="JS"></span></td>
-      <td><b>Валет</b>: кладеться на будь-яку карту; замовляєш масть — наступний мусить кинути її (або валета).</td></tr>
-    <tr><td class="rk"><span class="rc" data-c="KS"></span></td>
-      <td><b>Король пік</b>: наступний бере 4 карти і пропускає хід. Діє, лише коли лежить <b>зверху</b>:
-        якщо ти кинув кілька королів і король пік опинився під іншим королем — ніхто нічого не бере.</td></tr>
-    <tr><td class="rk"><span class="rc" data-c="AH"></span></td>
-      <td><b>Туз</b>: наступний пропускає хід. Кілька тузів — пропускає стільки гравців по черзі.</td></tr>
-    <tr><td class="rk"><span class="rc" data-c="QD"></span><span class="rc" data-c="KH"></span></td>
-      <td>Дами, інші королі, 9 і 10 — звичайні карти без ефекту.</td></tr>
-  </table>
+  <p class="muted small">Так діють карти в цій грі (хост може змінити штрафи в лобі — кнопка «Штрафи карт»).
+     Дами, королі (крім пікового), 9 і 10 за стандартом — звичайні карти.</p>
+  <table class="rules-table" id="rules-fx"></table>
 
   <h3>«Брідж»</h3>
   <p>Коли на столі <b>підряд</b> лежать карти одного номіналу (їх можуть класти різні гравці):
@@ -231,9 +217,9 @@
 </template>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/engine.js?v=28"></script>
-<script src="js/bot.js?v=28"></script>
-<script src="js/net.js?v=28"></script>
-<script src="js/app.js?v=28"></script>
+<script src="js/engine.js?v=29"></script>
+<script src="js/bot.js?v=29"></script>
+<script src="js/net.js?v=29"></script>
+<script src="js/app.js?v=29"></script>
 </body>
 </html>

@@ -20,6 +20,7 @@ f.onload = () => {
     d.getElementById('in-name').value = 'Я';
     d.getElementById('btn-create').click();
     for (let i = 0; i < (+q.get('bots') || 5); i++) w.BridgeDebug.hostAddBot();
+    if (q.has('auto')) w.BridgeDebug.H.seats[0].auto = true;   // ?auto — за мене теж грає бот
     if (!q.has('lobby')) w.BridgeDebug.hostStart();
     if (q.has('combo')) {
       // ?combo — мій хід, на столі 9♥, у руці дві дев'ятки й валет: вибираємо першу 9
@@ -34,6 +35,7 @@ f.onload = () => {
     }
     if (q.has('players')) w.BridgeDebug.openInfo('players');
     if (q.has('rules')) w.BridgeDebug.openInfo('rules');
+    if (q.has('fx')) w.BridgeDebug.openInfo('fx');
   } catch (e) { dbg('EXC ' + e.message + '\n' + e.stack); }
   if (q.has('peek')) setTimeout(() => {
     if (q.has('open')) d.body.classList.add('moves-open');
@@ -41,6 +43,10 @@ f.onload = () => {
     if (rows.length && !q.has('log')) w.BridgeDebug.showPeek(rows[rows.length - 1]);
     if (q.has('log')) w.BridgeDebug.openInfo('log');
   }, +q.get('peek') || 6000);
+  // скільки карт літало (перевірка анімацій)
+  let maxFly = 0, bubbles = 0;
+  setInterval(() => { maxFly = Math.max(maxFly, d.querySelectorAll('.flyer').length); bubbles = Math.max(bubbles, d.querySelectorAll('.fly-bubble').length); }, 50);
+  setTimeout(() => dbg('літало карт одночасно (макс.): ' + maxFly + ', бульбашок: ' + bubbles), +q.get('flycheck') || 15000);
   setTimeout(() => {
     const A = w.BridgeDebug.App;
     dbg('role=' + A.role + ' view=' + !!A.view + ' phase=' + (A.view && A.view.phase));

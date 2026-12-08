@@ -330,6 +330,20 @@ body.is-host .client-only { display: none !important; }
 .rules-table .rk { white-space: nowrap; }
 .rule-ex { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0 4px; }
 .rule-ex .arr { color: var(--gold); font-weight: 700; }
+/* штрафи карт */
+.fx-wrap { overflow-x: auto; }
+.fx-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.fx-table th { text-align: left; font-weight: 600; color: var(--muted); padding: 4px 6px; white-space: nowrap; }
+.fx-table td { padding: 4px 6px; border-bottom: 1px solid rgba(255, 255, 255, .08); vertical-align: middle; }
+.fx-table select { background: rgba(0, 0, 0, .3); color: var(--ink); border: 1px solid rgba(255, 255, 255, .2); border-radius: 6px; padding: 3px 4px; font: inherit; }
+.fx-table .chk { white-space: nowrap; }
+/* анімації: карти в польоті */
+.flyer { position: fixed !important; z-index: 80; pointer-events: none; margin: 0 !important; box-shadow: 0 10px 24px rgba(0, 0, 0, .5); }
+.fly-bubble {
+  position: fixed; z-index: 85; pointer-events: none; padding: 4px 12px; border-radius: 16px; white-space: nowrap;
+  font: 800 20px/1.2 system-ui, sans-serif; color: #fff; background: #c0392b; box-shadow: 0 4px 14px rgba(0, 0, 0, .5);
+}
+.fly-bubble.skip { background: #3a6ea5; font-size: 15px; }
 /* таймер ходу */
 #g-timer { font-size: 13px; color: #dfe9e3; padding: 2px 10px; border-radius: 10px; background: rgba(0, 0, 0, .25); }
 #g-timer.hidden { display: none; }

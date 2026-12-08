@@ -122,6 +122,35 @@ checks['8 на відкриту 8 — дві вісімки, вибір'] = (() 
   Engine.act(f, me, { type: 'eight', mode: 'one' });
   return 'фаза ' + ph + ', вісімок ' + n + ', наступний бере +' + (f.players[nx].hand.length - b0);
 })();
+checks['3 тузи на 3 гравців — пропуски по черзі'] = (() => {
+  const s7 = NM([{ name: 'A' }, { name: 'B' }, { name: 'C' }], {});
+  const me = s7.turn;
+  s7.players[me].hand = [{ s: 'S', r: 'A', id: 'a1' }, { s: 'H', r: 'A', id: 'a2' }, { s: 'C', r: 'A', id: 'a3' }, { s: 'D', r: '9', id: 'z' }];
+  s7.discard.push({ s: 'S', r: '9', id: 't9' }); s7.run = { r: '9', n: 1 };
+  const k0 = s7.log.length;
+  Engine.act(s7, me, { type: 'play', cards: ['a1', 'a2', 'a3'] });
+  return s7.log.slice(k0 + 1).join(' | ') + ' → хід у ' + s7.players[s7.turn].name;
+})();
+checks['валет накриває шістку'] = (() => {
+  const s8 = NM([{ name: 'A' }, { name: 'B' }], {});
+  const me = s8.turn;
+  s8.players[me].hand = [{ s: 'H', r: '6', id: 'six' }, { s: 'S', r: 'J', id: 'jack' }, { s: 'C', r: '9', id: 'z' }];
+  s8.discard.push({ s: 'H', r: '10', id: 't' }); s8.run = { r: '10', n: 1 };
+  Engine.act(s8, me, { type: 'play', cards: ['six'] });
+  const ph = s8.phase, pl = Engine.view(s8, me).playable.join(',');
+  const e = Engine.act(s8, me, { type: 'play', cards: ['jack'] });
+  return 'після 6: ' + ph + ', можна: ' + pl + '; валет → ' + (e || 'ok') + ', фаза ' + s8.phase;
+})();
+checks['свій штраф: 9 = +3 і пропуск'] = (() => {
+  const s9 = Engine.newMatch([{ name: 'A' }, { name: 'B' }, { name: 'C' }], { fx: { 9: { take: 3, skip: true } } });
+  s9.firstMove = false;
+  const me = s9.turn, nx = (me + 1) % 3;
+  s9.players[me].hand = [{ s: 'S', r: '9', id: 'n9' }, { s: 'D', r: '7', id: 'z' }];
+  s9.discard.push({ s: 'S', r: '10', id: 't' }); s9.run = { r: '10', n: 1 };
+  const b = s9.players[nx].hand.length;
+  Engine.act(s9, me, { type: 'play', cards: ['n9'] });
+  return '+' + (s9.players[nx].hand.length - b) + ', хід перестрибнув на третього: ' + (s9.turn === (me + 2) % 3) + ', 7 за стандартом: take ' + s9.fx['7'].take;
+})();
 checks['сусід не бачить, які карти взято'] = !Engine.view(st, o).feed.some(e => e.ids);
 checks['свої взяті карти видно'] = Engine.view(st, t).feed.some(e => e.kind === 'draw' && e.ids && e.ids.length);
 res.avgStepsPerRound = (res.steps / res.rounds).toFixed(1);
