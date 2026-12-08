@@ -439,6 +439,10 @@ body.paused #actions, body.paused #hand { opacity: .55; pointer-events: none; }
 .lk-back.back { --cw: 46px; display: block; }
 .lk-plus { display: grid; place-items: center; width: 100%; height: 58px; border-radius: 8px; border: 2px dashed rgba(255, 255, 255, .35); font-size: 26px; color: var(--muted); }
 .lk-grid.backs .lk-plus { width: 46px; height: 65px; }
+/* заголовок результатів */
+.res-head { color: var(--gold); }
+.res-card { display: inline-block; vertical-align: middle; margin: 0 2px; }
+.res-card .card.mini { --cw: 30px; display: inline-flex; vertical-align: middle; }
 /* перемога */
 #confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 96; pointer-events: none; }
 #winner-banner {

@@ -1591,10 +1591,12 @@
   function resultHTML(v) {
     const r = v.result, P = v.players, match = v.phase === 'matchOver';
     let title;
-    if (match) title = `🏆 ${r.winners.length > 1 ? 'Переможці' : 'Переможець'}: ${r.winners.map(i => esc(P[i].name)).join(', ')}!`;
-    else if (!P[r.by]) title = 'Роздачу завершено';
-    else if (r.reason === 'bridge') title = `«Брідж!» — сказав ${esc(P[r.by].name)}`;
-    else title = `${esc(P[r.by].name)} — карти закінчились!`;
+    // як саме закінчилось: у кого закінчились карти / хто кинув що й сказав «Брідж» / ніхто не може ходити
+    const who = P[r.by] ? nickSpan(v, r.by, esc(P[r.by].name)) : '';
+    const how = !P[r.by] || r.reason === 'stuck' ? 'ніхто не може походити, а колода порожня'
+      : r.reason === 'bridge' ? `${who} кинув${r.last ? ` <span class="res-card">${cardHTML(r.last, 'mini')}</span>` : ''} і сказав «Брідж!»`
+      : `у ${who} закінчились карти`;
+    title = `<span class="res-head">${match ? 'Гра закінчилась' : `Роздача ${v.round} закінчилась`}:</span> ${how}`;
     const rows = P.map((p, i) => i).sort((a, b) => P[b].total - P[a].total).map(i => {
       const p = P[i], h = r.hands[i];
       const cls = (match && r.winners.includes(i) ? 'win' : '') + (p.total >= v.limit ? ' over' : '');

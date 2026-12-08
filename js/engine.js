@@ -305,7 +305,8 @@
     const hands = P.map(p => ({ cards: p.hand.slice(), pts: handPoints(p.hand, st.fx) }));
     hands.forEach((h, i) => { P[i].total += h.pts; });
     st.pending = null;
-    st.result = { reason, by: st.turn, hands, totals: P.map(p => p.total) };
+    const lastC = st.discard[st.discard.length - 1];
+    st.result = { reason, by: st.turn, hands, totals: P.map(p => p.total), last: lastC ? { ...lastC } : null };
     ev(st, { seat: st.turn, kind: 'end', reason }, reason === 'bridge'
       ? `«Брідж!» — ${P[st.turn].name}. Усі відкривають карти.`
       : reason === 'stuck'
