@@ -10,6 +10,7 @@
   --panel: rgba(0, 0, 0, .28);
   --cw: 66px;
   --radius: 10px;
+  --back: repeating-linear-gradient(45deg, #7b1e2b 0 6px, #9a2a3a 6px 12px);
 }
 * { box-sizing: border-box; }
 
@@ -213,7 +214,7 @@ body.is-host .client-only { display: none !important; }
 .opp .o-cards { display: flex; height: 46px; align-items: center; }
 .mini-back {
   width: 30px; height: 43px; border-radius: 4px; margin-left: -21px; border: 1px solid rgba(255, 255, 255, .7);
-  background: repeating-linear-gradient(45deg, #7b1e2b 0 3px, #9a2a3a 3px 6px);
+  background: var(--back);
   box-shadow: 0 1px 2px rgba(0, 0, 0, .4);
 }
 .mini-back:first-child { margin-left: 0; }
@@ -253,7 +254,7 @@ body.is-host .client-only { display: none !important; }
 }
 .back {
   border: 3px solid #fff;
-  background: repeating-linear-gradient(45deg, #7b1e2b 0 6px, #9a2a3a 6px 12px);
+  background: var(--back);
 }
 .pile .back { position: absolute; }
 .pile .back:nth-child(2) { transform: translate(2px, -2px); }
@@ -419,6 +420,36 @@ body.paused #actions, body.paused #hand { opacity: .55; pointer-events: none; }
 #countdown .cd-n { font: 900 120px/1.05 Georgia, serif; color: var(--gold, #e0b84a); text-shadow: 0 4px 20px rgba(0, 0, 0, .6); }
 #countdown .cd-s { font-size: 13px; color: #d9e8dd; }
 @media (max-width: 520px) { #countdown .cd-n { font-size: 84px; } }
+/* вигляд столу */
+.start-links { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; }
+.lk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin: 8px 0 6px; }
+.lk-grid.backs { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+.lk-tile {
+  display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px; border-radius: 12px; cursor: pointer;
+  background: rgba(255, 255, 255, .05); border: 2px solid rgba(255, 255, 255, .12); color: var(--ink); font: inherit;
+}
+.lk-tile:hover { border-color: rgba(242, 193, 78, .6); }
+.lk-tile.on { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(242, 193, 78, .35); }
+.lk-tile small { font-size: 12px; text-align: center; line-height: 1.2; }
+.lk-table { display: block; width: 100%; height: 58px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .15); }
+.lk-back.back { --cw: 46px; display: block; }
+.lk-plus { display: grid; place-items: center; width: 100%; height: 58px; border-radius: 8px; border: 2px dashed rgba(255, 255, 255, .35); font-size: 26px; color: var(--muted); }
+.lk-grid.backs .lk-plus { width: 46px; height: 65px; }
+/* перемога */
+#confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 96; pointer-events: none; }
+#winner-banner {
+  position: fixed; left: 50%; top: 1.5vh; z-index: 95; pointer-events: none; text-align: center; white-space: nowrap;
+  transform: translateX(-50%); animation: winPulse 1.1s ease-in-out infinite;
+}
+#winner-banner .wb-t { font: 900 clamp(24px, 7.2vw, 96px)/1 Georgia, serif; letter-spacing: 1px; text-transform: uppercase;
+  background: linear-gradient(180deg, #fff3b0, #f2c14e 45%, #c98a16); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 4px 0 #6b4300) drop-shadow(0 10px 26px rgba(0, 0, 0, .7)); }
+#winner-banner .wb-n { font: 800 clamp(22px, 5.5vw, 56px)/1.15 system-ui, sans-serif; margin-top: 6px; text-shadow: 0 3px 14px rgba(0, 0, 0, .85); }
+#winner-banner .wb-n .me-nick { font-size: inherit; }
+#winner-banner .wb-me { font: 700 clamp(18px, 3vw, 28px) system-ui, sans-serif; color: #fff; text-shadow: 0 2px 10px rgba(0, 0, 0, .8); }
+@keyframes winPulse { 0%, 100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.09); } }
+body.has-winner #modal-phase { align-items: flex-start; padding-top: var(--wb-h, 30vh); }
+body.has-winner #modal-phase .modal { max-height: calc(100vh - var(--wb-h, 30vh) - 16px); overflow: auto; }
 /* анімації: карти в польоті */
 .flyer { position: fixed !important; z-index: 80; pointer-events: none; margin: 0 !important; box-shadow: 0 10px 24px rgba(0, 0, 0, .5); }
 .fly-bubble {

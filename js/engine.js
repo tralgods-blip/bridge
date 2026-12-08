@@ -315,7 +315,7 @@
       const min = Math.min(...P.map(p => p.total));
       st.result.winners = P.map((p, i) => (p.total === min ? i : -1)).filter(i => i >= 0);
       st.phase = 'matchOver';
-      log(st, `Гру завершено. Переміг: ${st.result.winners.map(i => P[i].name).join(', ')}.`);
+      log(st, `Гру завершено. ${st.result.winners.length > 1 ? 'Переможці' : 'Переможець'}: ${st.result.winners.map(i => P[i].name).join(', ')}.`);
     } else {
       st.phase = 'roundOver';
     }

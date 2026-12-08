@@ -36,6 +36,14 @@ f.onload = () => {
     if (q.has('players')) w.BridgeDebug.openInfo('players');
     if (q.has('rules')) w.BridgeDebug.openInfo('rules');
     if (q.has('fx')) w.BridgeDebug.openInfo('fx');
+    if (q.has('look')) w.BridgeDebug.openInfo('look');
+    if (q.has('win')) setTimeout(() => {
+      const g = w.BridgeDebug.H.game;
+      g.players.forEach((p, i) => { p.total = i === 0 ? 85 : 210 + i * 15; });
+      g.phase = 'matchOver';
+      g.result = { reason: 'out', by: 0, winners: [0], hands: g.players.map(p => ({ cards: p.hand.slice(0, 3), pts: 20 })) };
+      w.BridgeDebug.hostChanged();
+    }, 1500);
     if (q.has('cd')) { setTimeout(() => w.BridgeDebug.hostCountdown(5000), 1500); setTimeout(() => { const n = d.querySelector('#countdown .cd-n'); dbg('відлік: «' + (n && n.textContent) + '», opacity ' + (n && w.getComputedStyle(n).opacity)); }, 3000); }
     if (q.has('resume')) {   // сейв → вихід → повернення: 5 с відліку, потім гра йде сама
       setTimeout(() => {

@@ -771,6 +771,7 @@
     $('#modal-info').classList.add('hidden');
     document.body.classList.remove('is-host');
     renderPause(null);
+    renderWinner(null);
     history.replaceState(null, '', location.pathname);
     renderResume();
     renderAll();
@@ -838,6 +839,121 @@
   // ---------- звук «ваш хід» і екран, що не гасне ----------
   App.sound = localStorage.getItem('bridge.sound') !== '0';
   let actx = null;
+  // =====================================================================
+  //          ВИГЛЯД: фон столу й сорочка карт (у кожного свій, лише локально)
+  // =====================================================================
+  const LS_LOOK = 'bridge.look', LS_LOOK_TABLE = 'bridge.look.tableImg', LS_LOOK_BACK = 'bridge.look.backImg';
+  const vignette = 'radial-gradient(ellipse at 50% 40%, transparent 45%, rgba(0, 0, 0, .55))';
+  const TABLES = [
+    ['green', 'Зелене сукно', 'radial-gradient(ellipse at 50% 35%, #16683f, #0f5132 55%, #0a3a24)'],
+    ['blue', 'Синє сукно', 'radial-gradient(ellipse at 50% 35%, #1f65a3, #134270 55%, #0a2742)'],
+    ['wine', 'Бордо', 'radial-gradient(ellipse at 50% 35%, #8e2539, #5e1424 55%, #370a14)'],
+    ['purple', 'Фіолетове', 'radial-gradient(ellipse at 50% 35%, #63349a, #3d1e66 55%, #220f3d)'],
+    ['graphite', 'Графіт', 'radial-gradient(ellipse at 50% 35%, #50565f, #2e3238 55%, #16181c)'],
+    ['wood', 'Дерево', `${vignette}, repeating-linear-gradient(90deg, rgba(255, 255, 255, .035) 0 2px, transparent 2px 11px), repeating-linear-gradient(90deg, #6e4122 0 46px, #7d4a27 46px 84px, #603719 84px 130px)`],
+    ['diamond', 'Ромби', `${vignette}, conic-gradient(from 45deg, #0f5132 25%, #13603c 0 50%, #0f5132 0 75%, #13603c 0) 0 0 / 46px 46px`],
+    ['night', 'Зоряне небо', 'radial-gradient(1.5px 1.5px at 30px 40px, #fff, transparent) 0 0 / 230px 230px, radial-gradient(1px 1px at 140px 90px, rgba(255, 255, 255, .8), transparent) 0 0 / 230px 230px, radial-gradient(2px 2px at 190px 180px, #ffe9a8, transparent) 0 0 / 230px 230px, radial-gradient(1px 1px at 70px 200px, #fff, transparent) 0 0 / 170px 170px, radial-gradient(ellipse at 50% 30%, #23306b, #101838 60%, #060a1c)'],
+    ['sunset', 'Захід сонця', 'linear-gradient(160deg, #ff8a5c 0%, #d9466f 40%, #5b2a86 75%, #261845 100%)'],
+    ['ice', 'Крига', `${vignette}, linear-gradient(135deg, #5fa8c9, #2d6f96 50%, #17425f)`],
+  ];
+  const BACKS = [
+    ['red', 'Бордо', 'repeating-linear-gradient(45deg, #7b1e2b 0 6px, #9a2a3a 6px 12px)'],
+    ['blue', 'Синя', 'repeating-linear-gradient(45deg, #1e3f7b 0 6px, #2a559a 6px 12px)'],
+    ['green', 'Зелена', 'repeating-linear-gradient(45deg, #1d5a34 0 6px, #2a7a48 6px 12px)'],
+    ['gold', 'Чорне золото', 'repeating-linear-gradient(45deg, transparent 0 7px, rgba(242, 193, 78, .6) 7px 8px), repeating-linear-gradient(-45deg, transparent 0 7px, rgba(242, 193, 78, .6) 7px 8px), #17171c'],
+    ['check', 'Клітинка', 'conic-gradient(#c0392b 25%, #f7efe2 0 50%, #c0392b 0 75%, #f7efe2 0) 0 0 / 12px 12px'],
+    ['dots', 'Горошок', 'radial-gradient(circle, #f2c14e 2.2px, transparent 2.8px) 0 0 / 11px 11px, #4a2370'],
+    ['rainbow', 'Веселка', 'linear-gradient(135deg, #e74c3c, #f39c12, #f1c40f, #2ecc71, #3498db, #9b59b6)'],
+    ['night', 'Нічна', 'radial-gradient(1.5px 1.5px at 6px 8px, #fff, transparent) 0 0 / 17px 17px, radial-gradient(1px 1px at 12px 3px, #ffe9a8, transparent) 0 0 / 13px 13px, linear-gradient(#1b2a66, #0b1233)'],
+  ];
+  const loadLook = () => ({ table: 'green', back: 'red', ...(loadJSON(LS_LOOK) || {}) });
+  function lookTableBg(key) {
+    if (key === 'custom') {
+      const img = localStorage.getItem(LS_LOOK_TABLE);
+      if (img) return `linear-gradient(rgba(0, 0, 0, .28), rgba(0, 0, 0, .38)), url("${img}") center / cover no-repeat`;
+    }
+    return (TABLES.find(t => t[0] === key) || TABLES[0])[2];
+  }
+  function lookBackBg(key) {
+    if (key === 'custom') {
+      const img = localStorage.getItem(LS_LOOK_BACK);
+      if (img) return `url("${img}") center / cover no-repeat`;
+    }
+    return (BACKS.find(t => t[0] === key) || BACKS[0])[2];
+  }
+  function applyLook() {
+    const L = loadLook();
+    document.body.style.background = lookTableBg(L.table);
+    document.body.style.backgroundAttachment = 'fixed';
+    document.documentElement.style.setProperty('--back', lookBackBg(L.back));
+  }
+  function setLook(patch) {
+    try { localStorage.setItem(LS_LOOK, JSON.stringify({ ...loadLook(), ...patch })); } catch (e) { /* ignore */ }
+    applyLook();
+    if (App.infoKind === 'look') openInfo('look');
+  }
+  // своя картинка: зменшуємо в браузері, щоб влізла в пам'ять
+  function readImage(file, maxW, maxH, crop) {
+    return new Promise((ok, bad) => {
+      const fr = new FileReader();
+      fr.onerror = bad;
+      fr.onload = () => {
+        const im = new Image();
+        im.onerror = bad;
+        im.onload = () => {
+          const c = document.createElement('canvas');
+          let sx = 0, sy = 0, sw = im.width, sh = im.height, w, h;
+          if (crop) {   // сорочка: обрізаємо під пропорцію карти
+            const r = maxW / maxH;
+            if (sw / sh > r) { sw = sh * r; sx = (im.width - sw) / 2; } else { sh = sw / r; sy = (im.height - sh) / 2; }
+            w = maxW; h = maxH;
+          } else {
+            const k = Math.min(1, maxW / sw, maxH / sh);
+            w = Math.round(sw * k); h = Math.round(sh * k);
+          }
+          c.width = w; c.height = h;
+          c.getContext('2d').drawImage(im, sx, sy, sw, sh, 0, 0, w, h);
+          ok(c.toDataURL('image/jpeg', 0.82));
+        };
+        im.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+  async function uploadLook(which, file) {
+    if (!file || !/^image\//.test(file.type)) { toast('Це не картинка'); return; }
+    try {
+      const data = which === 'table' ? await readImage(file, 1920, 1200, false) : await readImage(file, 300, 426, true);
+      localStorage.setItem(which === 'table' ? LS_LOOK_TABLE : LS_LOOK_BACK, data);
+      setLook({ [which]: 'custom' });
+    } catch (e) {
+      toast('Не вдалося зберегти картинку — спробуйте меншу', 4000);
+    }
+  }
+  function lookHTML() {
+    const L = loadLook();
+    const hasT = !!localStorage.getItem(LS_LOOK_TABLE), hasB = !!localStorage.getItem(LS_LOOK_BACK);
+    const tile = (which, key, name, on) => `<button class="lk-tile${on ? ' on' : ''}" data-look="${which}" data-key="${key}">
+        <span class="${which === 'table' ? 'lk-table' : 'lk-back back'}" data-bg="${which}:${key}"></span><small>${name}</small></button>`;
+    const upload = (which, has, on) => `<label class="lk-tile lk-up${on ? ' on' : ''}">
+        ${has ? `<span class="${which === 'table' ? 'lk-table' : 'lk-back back'}" data-bg="${which}:custom"></span>` : '<span class="lk-plus">＋</span>'}
+        <small>${has ? 'Своя картинка' : 'Завантажити'}</small><input type="file" accept="image/*" data-upload="${which}" hidden></label>`;
+    return `<h2>Вигляд столу</h2>
+      <p class="muted small">Лише для вас — інші гравці бачать свій вигляд.</p>
+      <h3>Фон столу</h3><div class="lk-grid">${TABLES.map(t => tile('table', t[0], t[1], L.table === t[0])).join('')}${upload('table', hasT, L.table === 'custom')}</div>
+      ${hasT ? '<button class="btn link small" data-look-del="table">прибрати свою картинку столу</button>' : ''}
+      <h3>Сорочка карт</h3><div class="lk-grid backs">${BACKS.map(t => tile('back', t[0], t[1], L.back === t[0])).join('')}${upload('back', hasB, L.back === 'custom')}</div>
+      ${hasB ? '<button class="btn link small" data-look-del="back">прибрати свою картинку сорочки</button>' : ''}`;
+  }
+  function paintLookTiles(root) {
+    root.querySelectorAll('[data-bg]').forEach(el => {
+      const [which, key] = el.dataset.bg.split(':');
+      if (which === 'table') el.style.background = lookTableBg(key);
+      else el.style.setProperty('--back', lookBackBg(key));
+    });
+  }
+  applyLook();
+
   function audio() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
@@ -992,8 +1108,107 @@
       ? '<b>⏸ Пауза</b><span>Гра стоїть, час ходу не йде</span><button class="btn small primary" data-pause>▶ Продовжити</button>'
       : '<b>⏸ Пауза</b><span>Хост зупинив гру — зачекайте</span>';
   }
+  // ---------- кінець гри: фанфари, конфеті, великий напис ----------
+  function fanfare() {
+    if (navigator.vibrate) try { navigator.vibrate([100, 60, 100, 60, 250]); } catch (e) { /* ignore */ }
+    if (!App.sound) return;
+    const a = audio();
+    if (!a) return;
+    const t = a.currentTime;
+    const notes = [[523.3, 0, .14], [659.3, .14, .14], [784, .28, .14], [1046.5, .42, .32], [784, .78, .12], [1046.5, .92, .9]];
+    notes.forEach(([f, d, len]) => {
+      [['triangle', .32], ['square', .05]].forEach(([type, vol]) => {
+        const o = a.createOscillator(), g = a.createGain();
+        o.type = type;
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t + d);
+        g.gain.exponentialRampToValueAtTime(vol, t + d + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + d + len + 0.25);
+        o.connect(g).connect(a.destination);
+        o.start(t + d);
+        o.stop(t + d + len + 0.3);
+      });
+    });
+    // фінальний акорд
+    [523.3, 659.3, 784].forEach(f => {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + .92);
+      g.gain.exponentialRampToValueAtTime(0.12, t + .95);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
+      o.connect(g).connect(a.destination);
+      o.start(t + .92); o.stop(t + 2.3);
+    });
+  }
+  function confetti(ms) {
+    const cv = document.createElement('canvas');
+    cv.id = 'confetti';
+    document.body.appendChild(cv);
+    const ctx = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
+    const size = () => { cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; };
+    size();
+    const COLORS = ['#f2c14e', '#e74c3c', '#3ddc84', '#4aa3ff', '#ff7ad9', '#ffffff', '#ff9f43'];
+    const parts = [];
+    const burst = (x, y, n, dir) => {
+      for (let k = 0; k < n; k++) {
+        const ang = dir + (Math.random() - .5) * 1.3, sp = 6 + Math.random() * 11;
+        parts.push({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, w: 6 + Math.random() * 7, h: 9 + Math.random() * 9,
+          r: Math.random() * 6, vr: (Math.random() - .5) * .35, c: COLORS[k % COLORS.length], round: Math.random() < .25 });
+      }
+    };
+    const W = () => cv.width / dpr, Hh = () => cv.height / dpr;
+    burst(0, Hh() * .8, 120, -Math.PI / 3);
+    burst(W(), Hh() * .8, 120, -Math.PI * 2 / 3);
+    const t0 = performance.now();
+    let rain = 0;
+    const step = now => {
+      const el = now - t0;
+      if (el < ms - 1500 && now - rain > 60) {   // дощ зверху по всьому екрану
+        rain = now;
+        for (let k = 0; k < 6; k++) parts.push({ x: Math.random() * W(), y: -20, vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3,
+          w: 6 + Math.random() * 7, h: 9 + Math.random() * 9, r: Math.random() * 6, vr: (Math.random() - .5) * .3,
+          c: COLORS[Math.floor(Math.random() * COLORS.length)], round: Math.random() < .25 });
+      }
+      if (Math.abs(el - 1200) < 20 || Math.abs(el - 2600) < 20) burst(W() / 2, Hh() * .35, 90, -Math.PI / 2);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W(), Hh());
+      const fade = el > ms - 1200 ? Math.max(0, (ms - el) / 1200) : 1;
+      for (let k = parts.length - 1; k >= 0; k--) {
+        const p = parts[k];
+        p.vx *= .985; p.vy = p.vy * .985 + .22; p.x += p.vx + Math.sin((el + k * 50) / 300) * .6; p.y += p.vy; p.r += p.vr;
+        if (p.y > Hh() + 30) { parts.splice(k, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.translate(p.x, p.y); ctx.rotate(p.r);
+        ctx.fillStyle = p.c;
+        if (p.round) { ctx.beginPath(); ctx.arc(0, 0, p.w / 2, 0, Math.PI * 2); ctx.fill(); }
+        else ctx.fillRect(-p.w / 2, -p.h / 2 * Math.abs(Math.cos(p.r * 2)), p.w, p.h * Math.abs(Math.cos(p.r * 2)) + 1);
+        ctx.restore();
+      }
+      if (el < ms) requestAnimationFrame(step); else cv.remove();
+    };
+    requestAnimationFrame(step);
+  }
+  function renderWinner(v) {
+    let o = document.getElementById('winner-banner');
+    const r = v && v.phase === 'matchOver' && v.result;
+    document.body.classList.toggle('has-winner', !!(r && r.winners && r.winners.length));
+    if (!r || !r.winners || !r.winners.length) { if (o) o.remove(); return; }
+    const key = App.code + ':' + v.round;
+    if (!o) {
+      o = document.createElement('div');
+      o.id = 'winner-banner';
+      document.body.appendChild(o);
+    }
+    const names = r.winners.map(i => nickSpan(v, i, esc(v.players[i].name))).join(', ');
+    const me = r.winners.includes(v.seat);
+    o.innerHTML = `<div class="wb-t">🏆 ${r.winners.length > 1 ? 'Переможці' : 'Переможець'}</div><div class="wb-n">${names}</div>${me ? '<div class="wb-me">Це ви! 🎉</div>' : ''}`;
+    document.documentElement.style.setProperty('--wb-h', (o.offsetTop + o.offsetHeight * 1.1 + 10) + 'px');
+    if (App.winKey !== key) { App.winKey = key; fanfare(); confetti(9000); }
+  }
   function renderGame(v) {
     renderPause(v);
+    renderWinner(v);
     // де були мої карти до перемальовки — звідти вони полетять на стіл
     const prevRects = new Map();
     document.querySelectorAll('#hand .card').forEach(el => prevRects.set(el.dataset.id, el.getBoundingClientRect()));
@@ -1364,7 +1579,7 @@
   function resultHTML(v) {
     const r = v.result, P = v.players, match = v.phase === 'matchOver';
     let title;
-    if (match) title = `🏆 Переміг ${r.winners.map(i => esc(P[i].name)).join(', ')}!`;
+    if (match) title = `🏆 ${r.winners.length > 1 ? 'Переможці' : 'Переможець'}: ${r.winners.map(i => esc(P[i].name)).join(', ')}!`;
     else if (!P[r.by]) title = 'Роздачу завершено';
     else if (r.reason === 'bridge') title = `«Брідж!» — сказав ${esc(P[r.by].name)}`;
     else title = `${esc(P[r.by].name)} — карти закінчились!`;
@@ -1397,6 +1612,8 @@
         + order.map((o, k) => `<tr><td>${k + 1}</td><td>${o.p.isBot ? '🤖 ' : ''}${esc(o.p.name)}${o.i === v.seat ? ' <span class="muted">(ви)</span>' : ''}</td>
           <td class="num">${o.p.count}</td><td class="num">${o.p.total}</td></tr>`).join('')
         + `</table><p class="muted small">Гра до ${v.limit} очок. Роздача ${v.round}.</p>`;
+    } else if (kind === 'look') {
+      html += lookHTML();
     } else if (kind === 'fx') {
       const host = App.role === 'host', editable = host && !H.game;
       const fx = (App.view && App.view.fx) || (host ? H.fx : App.lobby && App.lobby.fx) || E.DEFAULT_FX;
@@ -1444,6 +1661,7 @@
       const host = App.role === 'host';
       html += `<h2>Меню</h2><div class="choice">
         <button class="btn" data-open="rules"><b>Правила гри</b>Як ходити, спецкарти, очки.</button>
+        <button class="btn" data-open="look"><b>Вигляд столу</b>Фон столу й сорочка карт — лише для вас.</button>
         <button class="btn" data-open="fx"><b>Штрафи карт</b>Що робить кожна карта в цій грі.</button>
         <button class="btn" data-menu="leave"><b>Вийти на головний екран</b>${host ? 'Гра збережеться — продовжити можна кнопкою «Продовжити як хост».' : 'Повернутися можна з головного екрана.'}</button>
         ${host && H.game ? '<button class="btn" data-menu="lobby"><b>Завершити гру → у лобі</b>Рахунок обнулиться, гравці залишаться в кімнаті.</button>' : ''}
@@ -1451,7 +1669,8 @@
     } else return;
     App.infoKind = kind;
     m.innerHTML = html;
-    m.classList.toggle('wide', kind === 'rules' || kind === 'players' || kind === 'fx');
+    m.classList.toggle('wide', kind === 'rules' || kind === 'players' || kind === 'fx' || kind === 'look');
+    if (kind === 'look') paintLookTiles(m);
     box.classList.remove('hidden');
     const lv = m.querySelector('.logview');
     if (lv) lv.scrollTop = lv.scrollHeight;
@@ -1603,6 +1822,15 @@
         if (p.sel.length) hostSetSuits(p.k, p.gi, p.sel);
         openInfo('fx'); return;
       }
+      const lk = e.target.closest('[data-look]');
+      if (lk) { setLook({ [lk.dataset.look]: lk.dataset.key }); return; }
+      const ld = e.target.closest('[data-look-del]');
+      if (ld) {
+        const w = ld.dataset.lookDel;
+        localStorage.removeItem(w === 'table' ? LS_LOOK_TABLE : LS_LOOK_BACK);
+        setLook({ [w]: w === 'table' ? 'green' : 'red' });
+        return;
+      }
       if (e.target.closest('[data-pause]') && App.role === 'host') { hostTogglePause(); return; }
       if (e.target.closest('[data-savegame]') && App.role === 'host') { hostSaveGame(); return; }
       const bb = e.target.closest('[data-tobot]');
@@ -1620,6 +1848,8 @@
       if (e.target.closest('#pause-banner [data-pause]') && App.role === 'host') hostTogglePause();
     });
     $('#modal-info').addEventListener('change', e => {
+      const up = e.target.closest('[data-upload]');
+      if (up) { uploadLook(up.dataset.upload, up.files && up.files[0]); return; }
       const x = e.target.closest('[data-k][data-f]');
       if (!x || App.role !== 'host' || H.game) return;
       const k = x.dataset.k, gi = +x.dataset.gi, f = x.dataset.f;
@@ -1658,5 +1888,5 @@
   bindEvents();
   renderAll();
   // для тестів (tests/e2e.html) і налагодження з консолі
-  window.BridgeDebug = { App, H, act, hostAddBot, hostStart, hostNextRound, hostChanged, hostKick, hostTransfer, openInfo, showPeek, leave, upsertRoom, hostTogglePause, hostSaveGame, hostResume, hostCountdown };
+  window.BridgeDebug = { App, H, act, hostAddBot, hostStart, hostNextRound, hostChanged, hostKick, hostTransfer, openInfo, showPeek, leave, upsertRoom, hostTogglePause, hostSaveGame, hostResume, hostCountdown, renderWinner, confetti };
 })();
