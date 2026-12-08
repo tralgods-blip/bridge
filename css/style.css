@@ -405,14 +405,14 @@ body.paused #actions, body.paused #hand { opacity: .55; pointer-events: none; }
 /* очки під картою в руці */
 #hand { padding-bottom: 26px; min-height: calc(var(--cw) * 1.42 + 58px); }
 #hand .card .pts-tag {
-  position: absolute; left: 2px; bottom: -22px; z-index: 2; min-width: 24px; height: 18px; padding: 0 6px; box-sizing: border-box;
-  border-radius: 9px; font: 800 11px/18px system-ui, sans-serif; text-align: center; letter-spacing: .3px;
-  background: rgba(0, 0, 0, .35); color: rgba(255, 255, 255, .45); border: 1px solid rgba(255, 255, 255, .15);
+  position: absolute; left: 0; bottom: -24px; z-index: 2; width: calc(var(--cw) * .65); text-align: center;
+  font: 900 16px/20px system-ui, sans-serif; color: rgba(255, 255, 255, .35); text-shadow: 0 1px 3px rgba(0, 0, 0, .7);
 }
-#hand .card .pts-tag.p-mid { background: linear-gradient(#5b7fa6, #3d5d82); color: #fff; border-color: #9cc3ef; }
-#hand .card .pts-tag.p-hi { background: linear-gradient(#f3cf6a, #c99a2e); color: #2a1e00; border-color: #ffe7a3; box-shadow: 0 2px 6px rgba(0, 0, 0, .4); }
-#hand .card .pts-tag.p-max { background: linear-gradient(#ff6b5a, #b8281b); color: #fff; border-color: #ffb3a8; box-shadow: 0 0 8px rgba(255, 90, 70, .55); }
-#hand.active .card:not(.ok):not(.sel) .pts-tag { filter: brightness(2.2) saturate(1.4); }
+#hand.many .card .pts-tag { width: calc(var(--cw) * .45); }
+#hand .card:last-child .pts-tag { width: 100%; }
+#hand .card .pts-tag.p-mid { color: #8cc4ff; }
+#hand .card .pts-tag.p-hi { color: #f2c14e; }
+#hand .card .pts-tag.p-max { color: #ff5a48; text-shadow: 0 0 8px rgba(255, 90, 70, .6), 0 1px 3px rgba(0, 0, 0, .7); }
 /* відлік перед продовженням гри */
 #countdown { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; pointer-events: none; background: radial-gradient(circle, rgba(0, 0, 0, .15), rgba(0, 0, 0, .45)); }
 #countdown .cd-box { text-align: center; padding: 18px 34px; border-radius: 22px; background: rgba(10, 30, 20, .55); border: 2px solid rgba(224, 184, 74, .7); box-shadow: 0 10px 40px rgba(0, 0, 0, .5); }
