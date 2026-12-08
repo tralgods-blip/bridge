@@ -92,6 +92,7 @@
       case 'cover': {
         const ids = bestPlay(v);
         if (ids) return { type: 'play', cards: ids };
+        if (v.canPass) return { type: 'pass' };
         return v.canDraw ? { type: 'draw' } : null;
       }
     }

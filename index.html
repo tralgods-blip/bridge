@@ -8,7 +8,7 @@
 <link rel="icon" href="img/icon-tab-32.png?v=3" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/icon-180.png?v=2">
 <meta name="theme-color" content="#0b4a2c">
-<link rel="stylesheet" href="css/style.css?v=24">
+<link rel="stylesheet" href="css/style.css?v=25">
 </head>
 <body>
 
@@ -84,6 +84,7 @@
     <span class="bar-code"><span class="bar-label">Кімната </span><b id="g-code"></b></span>
     <span id="g-round" class="muted"></span>
     <span class="grow"></span>
+    <button id="btn-sound" class="btn small icon" title="Звук"></button>
     <button class="btn small host-only" data-open="players">Гравці</button>
     <button class="btn small" data-open="score">Рахунок</button>
     <button class="btn small" data-open="log">Журнал</button>
@@ -147,6 +148,8 @@
         2–3 гравці — 1 колода, 4–6 — 2, 7–9 — 3, 10–12 — 4 колоди.</li>
     <li>Кожен отримує 5 карт. Той, хто починає (випадковий гравець), — 4, а його п'ята лягає відкритою на стіл.
         Ця перша карта ефекту <b>не має</b>.</li>
+    <li><b>Перший хід:</b> відкриту карту можна накрити лише картою <b>того ж номіналу</b> (масть і валет тут не годяться),
+        або не накривати — кнопка «Пропустити», і хід переходить далі. Брати з колоди на першому ході не можна.</li>
     <li>Решта — колода для добору. Коли вона закінчується, відбій (крім верхньої карти) перемішується в нову колоду.</li>
   </ul>
 
@@ -226,9 +229,9 @@
 </template>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/engine.js?v=24"></script>
-<script src="js/bot.js?v=24"></script>
-<script src="js/net.js?v=24"></script>
-<script src="js/app.js?v=24"></script>
+<script src="js/engine.js?v=25"></script>
+<script src="js/bot.js?v=25"></script>
+<script src="js/net.js?v=25"></script>
+<script src="js/app.js?v=25"></script>
 </body>
 </html>

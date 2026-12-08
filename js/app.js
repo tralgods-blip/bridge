@@ -535,6 +535,7 @@
   //                             МАЛЮВАННЯ
   // =====================================================================
   function renderAll() {
+    keepAwake(!!(App.role && App.view));
     if (!App.role) { show('start'); return; }
     if (App.view) { show('game'); renderGame(App.view); }
     else { show('lobby'); renderLobby(App.lobby); $('#modal-phase').classList.add('hidden'); App.phaseKey = ''; }
@@ -570,6 +571,7 @@
     switch (v.phase) {
       case 'play':
         if (!mine) return `Ходить <b>${esc(cur.name)}</b>…`;
+        if (v.firstMove) return `${MYTURN} <span class="st-sub">перший хід: накрити можна лише ${E.RANK_SHORT[topCard.r]} (той самий номінал) — або пропустіть</span>`;
         if (v.mustDraw) return `${MYTURN} <span class="st-sub">нема чим ходити — беріть з колоди</span>`;
         if (v.demand) return `${MYTURN} <span class="st-sub">потрібна масть ${suitHTML(v.demand)} (або валет)</span>`;
         return MYTURN;
@@ -587,12 +589,68 @@
   }
 
   // ---------- хто що зробив ----------
-  const MOVE_KINDS = ['play', 'draw', 'hit', 'suit', 'pass', 'skipped', 'start', 'timeout'];
+  // ---------- звук «ваш хід» і екран, що не гасне ----------
+  App.sound = localStorage.getItem('bridge.sound') !== '0';
+  let actx = null;
+  function audio() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!actx) actx = new AC();
+    if (actx.state === 'suspended') actx.resume();
+    return actx;
+  }
+  // браузери дозволяють звук лише після першого натиску — «розблоковуємо» на будь-якому дотику
+  ['pointerdown', 'keydown', 'touchstart'].forEach(t => document.addEventListener(t, () => audio(), { passive: true }));
+  function ding() {
+    if (navigator.vibrate) try { navigator.vibrate(120); } catch (e) { /* ignore */ }
+    if (!App.sound) return;
+    const a = audio();
+    if (!a) return;
+    const t = a.currentTime;
+    [[880, 0], [1318.5, 0.13]].forEach(([f, d]) => {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = 'sine';
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + d);
+      g.gain.exponentialRampToValueAtTime(0.4, t + d + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.7);
+      o.connect(g).connect(a.destination);
+      o.start(t + d);
+      o.stop(t + d + 0.75);
+    });
+  }
+  const ICON_SOUND = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>';
+  const ICON_MUTE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>';
+  function renderSoundBtn() {
+    const b = document.getElementById('btn-sound');
+    if (!b) return;
+    b.innerHTML = App.sound ? ICON_SOUND : ICON_MUTE;
+    b.title = App.sound ? 'Звук увімкнено — вимкнути' : 'Звук вимкнено — увімкнути';
+    b.classList.toggle('off', !App.sound);
+  }
+  // екран не гасне, поки відкрито стіл
+  let wakeLock = null;
+  async function keepAwake(on) {
+    try {
+      if (on && !wakeLock && 'wakeLock' in navigator && document.visibilityState === 'visible') {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release', () => { wakeLock = null; });
+      } else if (!on && wakeLock) { const w = wakeLock; wakeLock = null; await w.release(); }
+    } catch (e) { /* не підтримується або заборонено */ }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && App.view) keepAwake(true); });
+
+  const MOVE_KINDS = ['play', 'draw', 'hit', 'suit', 'pass', 'skipped', 'start', 'timeout', 'firstpass'];
 
   // вигляд від хоста: залишок часу ходу перераховуємо у свій годинник
   function setView(v) {
     App.view = v;
     App.deadline = v && v.turnLeft != null ? Date.now() + v.turnLeft : 0;
+    // дзинь — коли настав мій хід (один раз на хід)
+    if (v && v.seat >= 0 && v.turn === v.seat && LIVE.includes(v.phase)) {
+      const key = v.round + ':' + v.turnNo;
+      if (App.dingKey !== key) { App.dingKey = key; ding(); }
+    }
     tickTimer();
   }
   function tickTimer() {
@@ -623,6 +681,7 @@
       }
       case 'suit': return `${who} замовляє ${suitHTML(e.suit)} ${E.SUIT_NAME[e.suit]}`;
       case 'pass': return `${who}: нема чим ходити, колода порожня`;
+      case 'firstpass': return `${who} не накриває першу карту — хід далі`;
       case 'timeout': return `${who} не встиг (2 хв) — бере ${e.n} ${E.cardsWord(e.n)}, хід далі`;
       case 'skipped': return `${who} пропускає хід`;
       case 'nobridge': return `${who} не каже «Брідж»`;
@@ -759,8 +818,10 @@
     pb.textContent = App.sel.length > 1 ? `Кинути (${App.sel.length})` : 'Кинути';
     // зелена — є чим ходити, але можна взяти; червона — нема чим ходити, треба брати
     const db = $('#btn-draw');
-    db.disabled = !v.canDraw;
-    db.classList.toggle('go', !!v.canDraw && !v.mustDraw);
+    // перший хід роздачі: замість добору — «Пропустити» (не накривати відкриту карту)
+    db.textContent = v.canPass ? 'Пропустити' : 'Взяти з колоди';
+    db.disabled = !v.canDraw && !v.canPass;
+    db.classList.toggle('go', (!!v.canDraw && !v.mustDraw) || (!!v.canPass && !v.playable.length));
     db.classList.toggle('must', !!v.mustDraw);
 
     renderPhaseModal(v);
@@ -996,7 +1057,14 @@
       if (t) hostTransfer(+t.dataset.tohost);
     });
     $('#btn-play').onclick = playSel;
-    $('#btn-draw').onclick = () => act({ type: 'draw' });
+    $('#btn-draw').onclick = () => act({ type: App.view && App.view.canPass ? 'pass' : 'draw' });
+    renderSoundBtn();
+    $('#btn-sound').onclick = () => {
+      App.sound = !App.sound;
+      localStorage.setItem('bridge.sound', App.sound ? '1' : '0');
+      renderSoundBtn();
+      if (App.sound) ding();
+    };
     $('#deck').onclick = () => { if (App.view && App.view.canDraw) act({ type: 'draw' }); };
     $('#btn-menu').onclick = () => openInfo('menu');
     // «Ходи» на телефоні — шторка справа

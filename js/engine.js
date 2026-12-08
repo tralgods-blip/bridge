@@ -81,7 +81,7 @@
     const first = deck.pop();
     Object.assign(st, {
       deck, discard: [first], turn: starter, starter, phase: 'play', demand: null,
-      run: { r: first.r, n: 1 }, pending: null, result: null, stuck: 0,
+      run: { r: first.r, n: 1 }, pending: null, result: null, stuck: 0, firstMove: true,
     });
     ev(st, { seat: starter, kind: 'start', cards: [first] },
       `— Роздача ${st.round}. Починає ${st.players[starter].name}, на столі ${cardName(first)}.`);
@@ -101,6 +101,8 @@
   function canStart(st, c) {
     const t = top(st);
     if (st.phase === 'cover') return c.s === t.s || c.r === '6';
+    // перший хід роздачі: відкриту карту можна накрити лише картою того ж номіналу
+    if (st.firstMove && st.phase === 'play') return c.r === t.r;
     if (st.demand) return c.s === st.demand || c.r === 'J';
     return c.r === 'J' || c.s === t.s || c.r === t.r;
   }
@@ -110,6 +112,7 @@
   // брати з колоди можна завжди у свій хід: нема чим ходити — до першої підходящої, є — по одній
   function canDraw(st) {
     if (st.phase !== 'play' && st.phase !== 'cover') return false;
+    if (st.firstMove) return false;   // на першому ході не беруть — або накрити, або пропустити
     return !hasPlay(st) || available(st) > 0;
   }
 
@@ -153,6 +156,7 @@
     }
     st.turn = i;
     st.phase = 'play';
+    st.firstMove = false;
     st.turnNo = (st.turnNo || 0) + 1;
   }
 
@@ -250,6 +254,12 @@
     switch (a.type) {
       case 'play': return doPlay(st, p, a.cards);
       case 'draw': return doDraw(st, p);
+      case 'pass':
+        // лише на першому ході: не накривати відкриту карту
+        if (!st.firstMove || st.phase !== 'play') return 'Невідома дія';
+        ev(st, { seat: seat, kind: 'firstpass' }, `${p.name} не накриває першу карту — хід далі.`);
+        advance(st);
+        return null;
       case 'suit':
         if (st.phase !== 'suit') return 'Зараз не треба вибирати масть';
         if (!SUITS.includes(a.suit)) return 'Невідома масть';
@@ -294,6 +304,7 @@
     }
     st.demand = null;
     st.stuck = 0;
+    st.firstMove = false;
     ev(st, { seat: st.turn, kind: 'play', cards }, `${p.name}: ${cards.map(cardName).join(' ')}`);
     // король пік діє, лише коли лежить зверху: рахуємо королів пік підряд від верхньої карти
     let ks = 0;
@@ -410,7 +421,9 @@
       hand: me ? me.hand.slice() : [],
       playable: playableIds(st, seat),
       canDraw: seat === st.turn && canDraw(st),
-      mustDraw: seat === st.turn && (st.phase === 'play' || st.phase === 'cover') && !hasPlay(st),
+      mustDraw: seat === st.turn && (st.phase === 'play' || st.phase === 'cover') && !st.firstMove && !hasPlay(st),
+      canPass: seat === st.turn && st.phase === 'play' && !!st.firstMove,
+      firstMove: !!st.firstMove,
       result: reveal ? st.result : null,
       log: st.log.slice(-60),
       // події поточної роздачі; які саме карти взяв інший гравець — не показуємо

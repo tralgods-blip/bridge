@@ -60,6 +60,8 @@ body {
 #actions .btn.must, .btn.must { background: #c0392b; border-color: #ff6b5a; color: #fff; font-weight: 600; animation: must 1.4s ease-in-out infinite; }
 .btn.must:hover:not(:disabled) { background: #d84636; }
 @keyframes must { 50% { box-shadow: 0 0 0 4px rgba(255, 107, 90, .35); } }
+.btn.icon { display: inline-flex; align-items: center; justify-content: center; padding: 4px 8px; line-height: 0; }
+.btn.icon.off { color: #ff8a7a; }
 .btn.danger { background: #8e2424; border-color: #b33; }
 
 input {
@@ -288,7 +290,7 @@ body.is-host .client-only { display: none !important; }
 #hand.many .card:first-child { margin-left: 0; }
 #hand .card.ok { cursor: pointer; }
 #hand .card.ok:hover { transform: translateY(-8px); }
-#hand.active .card:not(.ok):not(.sel) { filter: brightness(.72); }
+#hand.active .card:not(.ok):not(.sel) { filter: brightness(.42) saturate(.6); }
 #hand .card.drawn { box-shadow: 0 0 0 2px #7fd3ff, 0 0 14px rgba(127, 211, 255, .7); }
 #hand .card.combo { box-shadow: 0 0 0 3px #3ddc84, 0 0 14px rgba(61, 220, 132, .75); }
 #hand .card.sel { transform: translateY(-16px); box-shadow: 0 0 0 3px var(--gold), 0 6px 14px rgba(0, 0, 0, .45); }

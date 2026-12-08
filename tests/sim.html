@@ -41,11 +41,25 @@ try {
   }
 } catch (e) { res.errors.push(String(e && e.stack || e)); }
 
-// ручні перевірки помилок
-const st = Engine.newMatch([{ name: 'A' }, { name: 'B' }], {});
+let checks0;
+// ручні перевірки помилок (не перший хід роздачі)
+const NM = (...a) => { const s = Engine.newMatch(...a); s.firstMove = false; return s; };
+checks0 = (() => {
+  const f = Engine.newMatch([{ name: 'A' }, { name: 'B' }, { name: 'C' }], {});
+  const me = f.turn, top = f.discard[f.discard.length - 1];
+  const other = ['S', 'C', 'D', 'H'].find(x => x !== top.s), otherR = top.r === '9' ? '10' : '9';
+  f.players[me].hand = [{ s: top.s, r: otherR, id: 'samesuit' }, { s: other, r: top.r, id: 'samerank' }, { s: other, r: 'J', id: 'jack' }];
+  const v = Engine.view(f, me);
+  const r = 'можна: ' + v.playable.join(',') + '; брати: ' + v.canDraw + '; пропустити: ' + v.canPass;
+  const e = Engine.act(f, me, { type: 'play', cards: ['samesuit'] });
+  Engine.act(f, me, { type: 'pass' });
+  return r + '; та сама масть → ' + e + '; після пропуску хід у іншого: ' + (f.turn !== me) + ', він може масть: ' + !Engine.view(f, f.turn).firstMove;
+})();
+const st = NM([{ name: 'A' }, { name: 'B' }], {});
 const t = st.turn, o = 1 - t;
 const v0 = Engine.view(st, t);
 const checks = {
+  'перший хід — лише той самий номінал': checks0,
   'чужий хід': Engine.act(st, o, { type: 'draw' }),
   'пасу більше немає': Engine.act(st, t, { type: 'pass' }),
   'добір, коли є чим ходити (має бути null, +1 карта)': v0.playable.length
@@ -56,7 +70,7 @@ st.players[t].hand = st.players[t].hand.filter(c => !Engine.view(st, t).playable
 checks['добір до потрібної'] = Engine.act(st, t, { type: 'draw' });
 checks['після добору є хід'] = Engine.view(st, t).playable.length > 0;
 checks['пропуск без дублів'] = (() => {
-  const s2 = Engine.newMatch([{ name: 'A' }, { name: 'B' }, { name: 'C' }], {});
+  const s2 = NM([{ name: 'A' }, { name: 'B' }, { name: 'C' }], {});
   const me = s2.turn, P = s2.players[me];
   P.hand = [{ s: 'S', r: 'A', id: 'a1' }, { s: 'H', r: 'A', id: 'a2' }, { s: 'D', r: '9', id: 'z' }];
   s2.discard.push({ s: 'S', r: '9', id: 't9' }); s2.run = { r: '9', n: 1 };
@@ -65,7 +79,7 @@ checks['пропуск без дублів'] = (() => {
   return skipTexts.length + ' записів: ' + skipTexts.join(' | ') + ' → хід у ' + s2.players[s2.turn].name;
 })();
 checks['кік: карти в колоду, хід далі'] = (() => {
-  const s3 = Engine.newMatch([{ name: 'A' }, { name: 'B' }, { name: 'C' }, { name: 'D' }], {});
+  const s3 = NM([{ name: 'A' }, { name: 'B' }, { name: 'C' }, { name: 'D' }], {});
   const cnt = () => s3.deck.length + s3.discard.length + s3.players.reduce((n, p) => n + p.hand.length, 0);
   const t = s3.turn, before = cnt(), name = s3.players[t].name, next = s3.players[(t + 1) % 4].name;
   Engine.removePlayer(s3, t);
@@ -73,7 +87,7 @@ checks['кік: карти в колоду, хід далі'] = (() => {
 })();
 checks['К♠ під іншим королем — ніхто не бере; зверху — бере 4'] = (() => {
   const run = order => {
-    const s4 = Engine.newMatch([{ name: 'A' }, { name: 'B' }, { name: 'C' }], {});
+    const s4 = NM([{ name: 'A' }, { name: 'B' }, { name: 'C' }], {});
     const me = s4.turn, nx = (me + 1) % 3;
     s4.players[me].hand = [{ s: 'S', r: 'K', id: 'ks' }, { s: 'H', r: 'K', id: 'kh' }, { s: 'D', r: '9', id: 'z' }];
     s4.discard.push({ s: 'C', r: 'K', id: 't' }); s4.run = { r: 'K', n: 1 }; s4.demand = null; s4.phase = 'play';
@@ -84,7 +98,7 @@ checks['К♠ під іншим королем — ніхто не бере; з�
   return 'К♠ під К♥: +' + run(['ks', 'kh']) + ', К♥ під К♠: +' + run(['kh', 'ks']);
 })();
 checks['час вийшов: +2 карти, хід далі'] = (() => {
-  const s5 = Engine.newMatch([{ name: 'A' }, { name: 'B' }, { name: 'C' }], {});
+  const s5 = NM([{ name: 'A' }, { name: 'B' }, { name: 'C' }], {});
   const me = s5.turn, n0 = s5.players[me].hand.length;
   Engine.timeoutTurn(s5);
   return '+' + (s5.players[me].hand.length - n0) + ', хід перейшов: ' + (s5.turn !== me) + ', ' + s5.log[s5.log.length - 1];
