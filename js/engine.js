@@ -164,6 +164,8 @@
     });
     ev(st, { seat: starter, kind: 'start', cards: [first] },
       `— Роздача ${st.round}. Починає ${st.players[starter].name}, на столі ${cardName(first)}.`);
+    // на столі валет — той, хто починає, одразу замовляє масть (валет вважається його)
+    if (first.r === 'J') { st.phase = 'suit'; st.firstMove = false; }
   }
 
   function nextRound(st) {

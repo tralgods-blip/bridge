@@ -177,6 +177,14 @@ checks['перший хід: є чим накрити — пропуск заб�
   sc.players[me].hand = [{ s: top.s === 'H' ? 'S' : 'H', r: top.r, id: 'same' }, { s: 'D', r: top.r === '9' ? '10' : '9', id: 'z' }];
   return Engine.act(sc, me, { type: 'pass' }) + '; canPass=' + Engine.view(sc, me).canPass;
 })();
+checks['на столі валет — той, хто починає, замовляє масть'] = (() => {
+  let sj = null;
+  for (let k = 0; k < 400 && !sj; k++) { const t = Engine.newMatch([{ name: 'A' }, { name: 'B' }, { name: 'C' }], {}); if (t.discard[0].r === 'J') sj = t; }
+  if (!sj) return 'не випало';
+  const st0 = sj.turn, ph = sj.phase;
+  const e1 = Engine.act(sj, st0, { type: 'suit', suit: 'H' });
+  return 'фаза ' + ph + '; ' + (e1 || 'ok') + '; замовлено ' + sj.demand + ', хід у наступного: ' + (sj.turn === (st0 + 1) % 3);
+})();
 checks['сусід не бачить, які карти взято'] = !Engine.view(st, o).feed.some(e => e.ids);
 checks['свої взяті карти видно'] = Engine.view(st, t).feed.some(e => e.kind === 'draw' && e.ids && e.ids.length);
 res.avgStepsPerRound = (res.steps / res.rounds).toFixed(1);

@@ -36,6 +36,16 @@ f.onload = () => {
     if (q.has('players')) w.BridgeDebug.openInfo('players');
     if (q.has('rules')) w.BridgeDebug.openInfo('rules');
     if (q.has('fx')) w.BridgeDebug.openInfo('fx');
+    if (q.has('cd')) { setTimeout(() => w.BridgeDebug.hostCountdown(5000), 1500); setTimeout(() => { const n = d.querySelector('#countdown .cd-n'); dbg('відлік: «' + (n && n.textContent) + '», opacity ' + (n && w.getComputedStyle(n).opacity)); }, 3000); }
+    if (q.has('resume')) {   // сейв → вихід → повернення: 5 с відліку, потім гра йде сама
+      setTimeout(() => {
+        w.BridgeDebug.hostSaveGame(); w.BridgeDebug.leave();
+        const r = JSON.parse(w.localStorage.getItem('bridge.rooms.v1'))[0];
+        w.BridgeDebug.hostResume(r.state);
+        setTimeout(() => dbg('через 2 с: пауза=' + w.BridgeDebug.H.paused + ', відлік на екрані=' + !!d.getElementById('countdown')), 2000);
+        setTimeout(() => dbg('через 6 с: пауза=' + w.BridgeDebug.H.paused + ', відлік на екрані=' + !!d.getElementById('countdown')), 6000);
+      }, 1500);
+    }
     if (q.has('pause')) {   // пауза: боти й таймер стоять
       w.BridgeDebug.H.seats[0].auto = true; w.BridgeDebug.hostChanged();
       setTimeout(() => {

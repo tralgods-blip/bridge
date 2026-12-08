@@ -289,10 +289,14 @@
     H.game = saved.game || null;
     H.savedAt = saved.savedAt || 0;
     // збережену гру відкриваємо на паузі — поки всі не повернуться
-    H.paused = !!H.game && (!!saved.paused || !!saved.savedAt);
+    H.paused = !!H.game;
     H.pausedLeft = saved.pausedLeft != null ? saved.pausedLeft : null;
     H.turnKey = H.paused && H.game ? H.game.round + ':' + (H.game.turnNo || 0) : null;
+    H.cdUntil = 0;
     hostOpen(false);
+    // повернулись до гри — 5 секунд, щоб роздивитися стіл і свої карти, далі гра йде сама
+    if (H.game && LIVE.includes(H.game.phase)) hostCountdown(5000);
+    else H.paused = false;
   }
 
   function hostOpen(fresh) {
@@ -451,11 +455,24 @@
       hostChanged();
     }, ms);
   }
+  function hostCountdown(ms) {
+    clearTimeout(H.cdTimer);
+    H.paused = true;
+    H.cdUntil = Date.now() + ms;
+    hostChanged();
+    H.cdTimer = setTimeout(() => {
+      if (!H.cdUntil) return;
+      H.cdUntil = 0;
+      H.paused = false;
+      hostChanged();
+      if (App.infoKind === 'players' && !$('#modal-info').classList.contains('hidden')) openInfo('players');
+    }, ms);
+  }
   function hostTogglePause() {
     if (!H.game) return;
-    H.paused = !H.paused;
-    toast(H.paused ? '⏸ Гру поставлено на паузу' : '▶ Гру продовжено');
-    hostChanged();
+    if (H.cdUntil) { clearTimeout(H.cdTimer); H.cdUntil = 0; hostChanged(); }   // під час відліку — лишаємо паузу
+    else if (H.paused) { $('#modal-info').classList.add('hidden'); hostCountdown(3000); return; }
+    else { H.paused = true; toast('⏸ Гру поставлено на паузу'); hostChanged(); }
     if (App.infoKind === 'players') openInfo('players');
   }
   function hostSaveGame() {
@@ -514,6 +531,7 @@
     const v = E.view(H.game, i);
     v.turnLeft = H.paused ? H.pausedLeft : H.deadline ? Math.max(0, H.deadline - Date.now()) : null;
     v.paused = !!H.paused;
+    v.countdown = H.cdUntil ? Math.max(0, H.cdUntil - Date.now()) : 0;
     v.saved = !!H.savedAt;
     v.specs = H.specs.map(x => x.name);
     v.seats = H.seats.map(s => ({ kind: s.kind, auto: !!s.auto }));
@@ -847,6 +865,26 @@
       o.stop(t + d + 0.75);
     });
   }
+  // «час спливає»: 20 с — два короткі «тік», 10 с — три тривожніші
+  function warnSound(sec) {
+    if (navigator.vibrate) try { navigator.vibrate(sec <= 10 ? [80, 60, 80, 60, 80] : [60, 80, 60]); } catch (e) { /* ignore */ }
+    if (!App.sound) return;
+    const a = audio();
+    if (!a) return;
+    const t = a.currentTime;
+    const beeps = sec <= 10 ? [[740, 0], [740, 0.18], [988, 0.36]] : [[523, 0], [523, 0.22]];
+    beeps.forEach(([f, d]) => {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = 'square';
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + d);
+      g.gain.exponentialRampToValueAtTime(sec <= 10 ? 0.18 : 0.12, t + d + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.12);
+      o.connect(g).connect(a.destination);
+      o.start(t + d);
+      o.stop(t + d + 0.14);
+    });
+  }
   const ICON_SOUND = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>';
   const ICON_MUTE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>';
   function renderSoundBtn() {
@@ -874,6 +912,7 @@
   function setView(v) {
     App.view = v;
     App.deadline = v && v.turnLeft != null && !v.paused ? Date.now() + v.turnLeft : 0;
+    App.cdUntil = v && v.countdown ? Date.now() + v.countdown : 0;
     // дзинь — коли настав мій хід (один раз на хід)
     if (v && v.seat >= 0 && v.turn === v.seat && LIVE.includes(v.phase)) {
       const key = v.round + ':' + v.turnNo;
@@ -887,6 +926,11 @@
     const frozen = v && v.paused && v.turnLeft != null;
     const live = v && (App.deadline || frozen) && LIVE.includes(v.phase);
     const left = !live ? 0 : frozen ? v.turnLeft : Math.max(0, App.deadline - Date.now());
+    if (live && !frozen && v.turn === v.seat && v.seat >= 0) {
+      const k = v.round + ':' + v.turnNo;
+      if (left <= 10000 && left > 0 && App.warnKey !== k + ':10') { App.warnKey = k + ':10'; warnSound(10); }
+      else if (left <= 20000 && left > 10000 && App.warnKey !== k + ':20' && App.warnKey !== k + ':10') { App.warnKey = k + ':20'; warnSound(20); }
+    }
     const txt = live ? `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}` : '';
     const mine = live && v.turn === v.seat;
     el.className = !live ? 'hidden' : (mine ? 'mine' : '') + (left < 30000 ? ' warn' : '');
@@ -919,9 +963,28 @@
     return '';
   }
 
+  function renderCountdown() {
+    let o = document.getElementById('countdown');
+    const left = App.cdUntil && App.view ? App.cdUntil - Date.now() : 0;
+    if (left <= 0) { if (o) o.remove(); return; }
+    const n = Math.ceil(left / 1000);
+    if (!o) {
+      o = document.createElement('div');
+      o.id = 'countdown';
+      o.innerHTML = '<div class="cd-box"><div class="cd-t">Гра продовжується через</div><div class="cd-n"></div><div class="cd-s">роздивіться стіл і свої карти</div></div>';
+      document.body.appendChild(o);
+    }
+    const el = o.querySelector('.cd-n');
+    if (el.textContent !== String(n)) {
+      el.textContent = n;
+      el.animate([{ transform: 'scale(1.6)' }, { transform: 'scale(1)' }], { duration: 350, easing: 'cubic-bezier(.2,.8,.3,1.2)' });
+    }
+  }
+  setInterval(renderCountdown, 150);
   function renderPause(v) {
+    renderCountdown();
     let b = document.getElementById('pause-banner');
-    const on = !!(v && v.paused && App.role);
+    const on = !!(v && v.paused && App.role && !(App.cdUntil > Date.now()));
     document.body.classList.toggle('paused', on);
     if (!on) { if (b) b.remove(); return; }
     if (!b) { b = document.createElement('div'); b.id = 'pause-banner'; document.body.appendChild(b); }
@@ -1047,6 +1110,8 @@
       const combo = active && first && si < 0 && c.r === first.r;
       const el = cardEl(c, (selectable(c) ? 'ok' : '') + (si >= 0 ? ' sel' : '') + (combo ? ' combo' : '') + (drawn.has(c.id) ? ' drawn' : ''));
       if (si >= 0 && App.sel.length > 1) el.insertAdjacentHTML('beforeend', `<span class="ord">${si + 1}</span>`);
+      const cp = E.cardPoints(c, v.fx);
+      el.insertAdjacentHTML('beforeend', `<span class="pts-tag ${cp >= 40 ? 'p-max' : cp >= 20 ? 'p-hi' : cp > 0 ? 'p-mid' : 'p-zero'}">${cp}</span>`);
       el.onclick = () => toggleSel(c);
       el.ondblclick = () => {
         if (!active) return;
@@ -1593,5 +1658,5 @@
   bindEvents();
   renderAll();
   // для тестів (tests/e2e.html) і налагодження з консолі
-  window.BridgeDebug = { App, H, act, hostAddBot, hostStart, hostNextRound, hostChanged, hostKick, hostTransfer, openInfo, showPeek, leave, upsertRoom, hostTogglePause, hostSaveGame };
+  window.BridgeDebug = { App, H, act, hostAddBot, hostStart, hostNextRound, hostChanged, hostKick, hostTransfer, openInfo, showPeek, leave, upsertRoom, hostTogglePause, hostSaveGame, hostResume, hostCountdown };
 })();
