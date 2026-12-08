@@ -337,8 +337,38 @@ body.is-host .client-only { display: none !important; }
 .fx-table td { padding: 4px 6px; border-bottom: 1px solid rgba(255, 255, 255, .08); vertical-align: middle; }
 .fx-table select { background: rgba(0, 0, 0, .3); color: var(--ink); border: 1px solid rgba(255, 255, 255, .2); border-radius: 6px; padding: 3px 4px; font: inherit; }
 .fx-table .chk { white-space: nowrap; }
-.resume-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.fx-suits { font-size: 12px; text-align: center; min-height: 0; }
+.resume-row { position: relative; display: flex; align-items: stretch; }
+.resume-row .rr-main { flex: 1; border-top-right-radius: 0; border-bottom-right-radius: 0; text-align: left; -webkit-touch-callout: none; user-select: none; }
+.resume-row .rr-x { flex: 0 0 auto; width: 44px; padding: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 1px solid rgba(255, 255, 255, .15); font-size: 16px; opacity: .8; }
+.resume-row .rr-x:hover { background: #8e2b22; opacity: 1; }
+.room-pop {
+  position: absolute; left: 0; top: calc(100% + 4px); z-index: 40; min-width: 220px; max-width: 320px; padding: 10px 12px;
+  background: #143d2b; border: 1px solid rgba(255, 255, 255, .25); border-radius: 10px; box-shadow: 0 10px 28px rgba(0, 0, 0, .6); text-align: left;
+}
+.room-pop .rp-h { font-weight: 700; margin-bottom: 4px; color: var(--gold, #e0b84a); }
+.room-pop ul { list-style: none; margin: 0 0 6px; padding: 0; }
+.room-pop li { padding: 2px 0; }
+/* вибір масті після валета: карти кожної масті */
+.suit-pick { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.sp-row-btn {
+  position: relative; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 12px; cursor: pointer; text-align: left;
+  background: rgba(255, 255, 255, .06); border: 2px solid rgba(255, 255, 255, .15); color: var(--ink); font: inherit;
+}
+.sp-row-btn:hover { border-color: var(--gold, #e0b84a); background: rgba(255, 255, 255, .12); }
+.sp-row-btn.best { border-color: rgba(224, 184, 74, .7); box-shadow: 0 0 14px rgba(224, 184, 74, .3); }
+.sp-sym { flex: 0 0 auto; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 10px; background: #f4f1e8; color: #111; font-size: 30px; }
+.sp-row-btn.red .sp-sym { color: #c0392b; }
+.sp-info { flex: 0 0 96px; display: flex; flex-direction: column; }
+.sp-info small { color: var(--muted); font-size: 12px; }
+.sp-cards { flex: 1; display: flex; flex-wrap: wrap; gap: 3px; }
+.sp-cards .card.mini { --cw: 34px; }
+.sp-best { position: absolute; top: -9px; right: 10px; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 8px; background: var(--gold, #e0b84a); color: #222; }
+@media (max-width: 520px) { .sp-info { flex-basis: 74px; } .sp-cards .card.mini { --cw: 28px; } .sp-sym { width: 38px; height: 38px; font-size: 24px; } }
+.fx-suits { display: flex; gap: 2px; justify-content: center; margin-top: 3px; }
+.fx-s { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; background: #f4f1e8; color: #111; font-size: 16px; line-height: 1; }
+.fx-s.red { color: #c0392b; }
+.modal .fx-table .card.rcard { --cw: 50px; }
+.modal .rules-table .card.rcard { --cw: 40px; }
 .fx-cardcell { position: relative; }
 .fx-cardbtn { background: none; border: 0; padding: 0; cursor: pointer; border-radius: 6px; }
 .fx-cardbtn:not(:disabled):hover { outline: 2px solid var(--gold, #e0b84a); }

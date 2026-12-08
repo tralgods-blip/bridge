@@ -36,6 +36,18 @@ f.onload = () => {
     if (q.has('players')) w.BridgeDebug.openInfo('players');
     if (q.has('rules')) w.BridgeDebug.openInfo('rules');
     if (q.has('fx')) w.BridgeDebug.openInfo('fx');
+    if (q.has('suitpick')) {   // вікно вибору масті після валета
+      const g = w.BridgeDebug.H.game, me = 0;
+      g.turn = me; g.phase = 'suit'; g.firstMove = false;
+      g.players[me].hand = [['K','S'],['Q','S'],['9','S'],['A','H'],['7','H'],['Q','D'],['10','D'],['8','D'],['6','C'],['J','C']].map(([r,s2],k) => ({ r, s: s2, id: 'p' + k }));
+      w.BridgeDebug.hostChanged();
+    }
+    if (q.has('rooms')) {   // кілька збережених кімнат на головному екрані
+      w.BridgeDebug.hostChanged();
+      w.BridgeDebug.upsertRoom('QWERT', { role: 'client', name: 'Я', token: 't1', round: 3, players: [{ name: 'Остап', kind: 'host' }, { name: 'Я', kind: 'human' }, { name: 'Марта', kind: 'bot' }] });
+      w.BridgeDebug.leave();
+      setTimeout(() => d.querySelector('.rr-main').dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' })), 300);
+    }
     if (q.has('pop')) {   // розділити 7 на ♥♦ / ♠♣ і відкрити віконце мастей у 8
       const A = w.BridgeDebug.App;
       A.fxPop = { k: '7', gi: 0, sel: ['H', 'D'] }; w.BridgeDebug.openInfo('fx');

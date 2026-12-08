@@ -6,7 +6,7 @@
   const E = window.Engine, Bot = window.Bot, Net = window.Net;
   const $ = s => document.querySelector(s);
 
-  const LS_HOST = 'bridge.host.v1', LS_CLIENT = 'bridge.client.v1', LS_NAME = 'bridge.name';
+  const LS_HOST = 'bridge.host.v1', LS_CLIENT = 'bridge.client.v1', LS_NAME = 'bridge.name', LS_ROOMS = 'bridge.rooms.v1';
   const BOT_NAMES = ['Остап', 'Марта', 'Тарас', 'Ліна', 'Богдан', 'Ярина', 'Назар', 'Олеся', 'Степан', 'Зоряна', 'Данило', 'Соломія', 'Мирон'];
 
   // спільний стан сторінки
@@ -47,7 +47,7 @@
 
   const FX_LABEL = { 6: '6', 7: '7', 8: '8', 9: '9', 10: '10', J: 'В', Q: 'Д', K: 'К', A: 'Т' };
   const SUIT_ORDER_UI = ['H', 'D', 'S', 'C'];
-  const suitsLabel = suits => suits.length === 4 ? '' : suits.split('').map(c => suitHTML(c)).join('');
+  const suitsLabel = suits => suits.length === 4 ? '' : suits.split('').map(c => `<span class="fx-s${isRed(c) ? ' red' : ''}">${E.SUIT_SYM[c]}</span>`).join('');
   const fxCard = (k, suits, extra) => cardHTML({ r: k, s: suits[0] || 'H', id: 'fx-' + k + suits }, 'rcard' + (extra ? ' ' + extra : ''));
   const fxName = (k, g) => FX_LABEL[k] + (g.suits.length === 4 ? '' : ' ' + suitsLabel(g.suits));
   function fxText(k, f, split) {
@@ -160,37 +160,99 @@
     return n;
   }
 
+  // ---------- останні кімнати (кілька, щоб тест чи нова гра не стирали попередню) ----------
+  const ROOMS_MAX = 6;
+  function loadRooms() {
+    let rooms = loadJSON(LS_ROOMS);
+    if (!Array.isArray(rooms)) {   // перехід зі старого формату (одна кімната хоста + одна гравця)
+      rooms = [];
+      const h = loadJSON(LS_HOST), c = loadJSON(LS_CLIENT);
+      if (h && h.code) rooms.push({ code: h.code, role: 'host', ts: h.ts || 0, state: h, round: h.game ? h.game.round : 0, players: (h.seats || []).map(x => ({ name: x.name, kind: x.kind })) });
+      if (c && c.code && !rooms.some(r => r.code === c.code)) rooms.push({ code: c.code, role: 'client', name: c.name, token: c.token, ts: 1 });
+    }
+    return rooms;
+  }
+  function saveRooms(rooms) {
+    rooms.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    try { localStorage.setItem(LS_ROOMS, JSON.stringify(rooms.slice(0, ROOMS_MAX))); }
+    catch (e) {   // переповнене сховище — лишаємо менше збережених ігор
+      try { localStorage.setItem(LS_ROOMS, JSON.stringify(rooms.slice(0, 2))); } catch (e2) { /* ignore */ }
+    }
+  }
+  function upsertRoom(code, patch) {
+    if (!code) return;
+    const rooms = loadRooms();
+    const k = rooms.findIndex(r => r.code === code);
+    const cur = k >= 0 ? rooms[k] : { code };
+    let next = { ...cur, ...patch, code, ts: Date.now() };
+    if (next.role === 'client') delete next.state;   // гравцем — гри хоста в нас більше нема
+    if (k >= 0) rooms[k] = next; else rooms.push(next);
+    saveRooms(rooms);
+  }
+  function removeRoom(code) {
+    saveRooms(loadRooms().filter(r => r.code !== code));
+    const h = loadJSON(LS_HOST), c = loadJSON(LS_CLIENT);
+    if (h && h.code === code) localStorage.removeItem(LS_HOST);
+    if (c && c.code === code) localStorage.removeItem(LS_CLIENT);
+  }
+  const roomPlayers = list => (list || []).map(x => ({ name: x.name, kind: x.kind }));
+
+  function showRoomPop(row, r) {
+    hideRoomPop();
+    const myName = r.role === 'host' ? ((r.players || []).find(x => x.kind === 'host') || {}).name : r.name;
+    const list = (r.players || []).map(x =>
+      `<li>${x.kind === 'bot' ? '🤖' : x.kind === 'host' ? '👑' : '👤'} ${esc(x.name)}${x.name === myName ? ' <span class="muted">(ви)</span>' : ''}</li>`).join('');
+    const p = document.createElement('div');
+    p.className = 'room-pop';
+    p.innerHTML = `<div class="rp-h">Кімната ${esc(r.code)}${r.round ? ` · роздача ${r.round}` : ''}</div>`
+      + (list ? `<ul>${list}</ul>` : '<div class="muted small">Хто в кімнаті — ще невідомо (з’явиться після підключення).</div>')
+      + `<div class="muted small">${new Date(r.ts || 0).toLocaleString('uk-UA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>`;
+    row.appendChild(p);
+  }
+  function hideRoomPop() { document.querySelectorAll('.room-pop').forEach(x => x.remove()); }
+
   function renderResume() {
     const box = $('#resume');
     box.innerHTML = '';
-    const h = loadJSON(LS_HOST), c = loadJSON(LS_CLIENT);
-    if (h && h.code) {
+    const rooms = loadRooms().filter(r => r.role === 'client' || (r.state && r.state.code));
+    for (const r of rooms) {
+      const row = document.createElement('div');
+      row.className = 'resume-row';
       const b = document.createElement('button');
-      b.className = 'btn';
-      b.textContent = `Продовжити як хост — кімната ${h.code}` + (h.game ? ` (роздача ${h.game.round})` : '');
-      b.onclick = () => hostResume(h);
-      const f = document.createElement('button');
-      f.className = 'btn link small';
-      f.textContent = '✕ Видалити кімнату';
-      f.title = 'Прибрати цю кімнату зі списку (гра хоста зітреться)';
-      f.onclick = () => { localStorage.removeItem(LS_HOST); renderResume(); };
-      const r = document.createElement('div'); r.className = 'resume-row'; r.append(b, f);
-      box.append(r);
-    }
-    if (c && c.code && (!h || h.code !== c.code)) {
-      const b = document.createElement('button');
-      b.className = 'btn';
-      b.textContent = `Повернутися в кімнату ${c.code}`;
-      b.onclick = () => clientJoin(c.code, cleanName($('#in-name').value) || c.name);
-      const f = document.createElement('button');
-      f.className = 'btn link small';
-      f.textContent = '✕ Видалити кімнату';
-      f.onclick = () => { localStorage.removeItem(LS_CLIENT); renderResume(); };
-      const r = document.createElement('div'); r.className = 'resume-row'; r.append(b, f);
-      box.append(r);
+      b.className = 'btn rr-main';
+      b.innerHTML = (r.role === 'host' ? `<b>Продовжити як хост</b> — кімната ${esc(r.code)}` : `<b>Повернутися</b> в кімнату ${esc(r.code)}`)
+        + (r.round ? ` <span class="muted">(роздача ${r.round})</span>` : '');
+      const x = document.createElement('button');
+      x.className = 'btn rr-x';
+      x.textContent = '✕';
+      x.title = 'Видалити кімнату зі списку';
+      x.onclick = () => { removeRoom(r.code); renderResume(); };
+      // хто в кімнаті: ПК — наведення, телефон — затиснути
+      let pressT = 0, longShown = false;
+      b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showRoomPop(row, r); });
+      b.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideRoomPop(); });
+      b.addEventListener('pointerdown', e => {
+        if (e.pointerType === 'mouse') return;
+        longShown = false;
+        pressT = setTimeout(() => { longShown = true; showRoomPop(row, r); if (navigator.vibrate) navigator.vibrate(15); }, 450);
+      });
+      ['pointerup', 'pointercancel'].forEach(t => b.addEventListener(t, () => clearTimeout(pressT)));
+      b.addEventListener('contextmenu', e => e.preventDefault());
+      b.onclick = e => {
+        if (longShown) { e.preventDefault(); longShown = false; return; }   // затиснули — лише показали, хто там
+        hideRoomPop();
+        if (r.role === 'host') hostResume(r.state);
+        else {
+          localStorage.setItem(LS_CLIENT, JSON.stringify({ code: r.code, name: r.name, token: r.token }));
+          clientJoin(r.code, cleanName($('#in-name').value) || r.name);
+        }
+      };
+      row.append(b, x);
+      box.append(row);
     }
     box.classList.toggle('hidden', !box.children.length);
   }
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('.resume-row')) hideRoomPop(); });
 
   // =====================================================================
   //                               ХОСТ
@@ -393,12 +455,12 @@
   }
 
   function hostSave() {
-    try {
-      localStorage.setItem(LS_HOST, JSON.stringify({
-        code: App.code, limit: H.limit, fx: H.fx, game: H.game, ts: Date.now(),
-        seats: H.seats.map(({ conn, ...s }) => s),
-      }));
-    } catch (e) { /* переповнене сховище — не критично */ }
+    const state = {
+      code: App.code, limit: H.limit, fx: H.fx, game: H.game, ts: Date.now(),
+      seats: H.seats.map(({ conn, ...s }) => s),
+    };
+    try { localStorage.setItem(LS_HOST, JSON.stringify(state)); } catch (e) { /* переповнене сховище — не критично */ }
+    upsertRoom(App.code, { role: 'host', state, round: H.game ? H.game.round : 0, players: roomPlayers(H.seats) });
   }
 
   function lobbyPayload() {
@@ -587,9 +649,10 @@
     App.lobby = null;
     if (!keepView) App.view = null;
     document.body.classList.remove('is-host');
-    const saved = loadJSON(LS_CLIENT);
-    const token = saved && saved.code === code && saved.token ? saved.token : rid();
+    const saved = loadJSON(LS_CLIENT), known = loadRooms().find(r => r.code === code && r.token);
+    const token = saved && saved.code === code && saved.token ? saved.token : known ? known.token : rid();
     localStorage.setItem(LS_CLIENT, JSON.stringify({ code, name, token }));
+    upsertRoom(code, { role: 'client', name, token });
     App.netState = 'Підключення…';
     if (App.client) App.client.close();
     App.client = Net.join(code, {
@@ -607,12 +670,19 @@
     renderAll();
   }
 
+  // гравець запам'ятовує, хто в кімнаті (для підказки на головному екрані), не частіше ніж раз на 5 с
+  function noteClientRoom(list, round) {
+    const key = (list || []).map(x => x.name + '/' + x.kind).join('|') + '#' + round;
+    if (key === App.roomNoteKey && Date.now() - (App.roomNoteTs || 0) < 5000) return;
+    App.roomNoteKey = key; App.roomNoteTs = Date.now();
+    upsertRoom(App.code, { role: 'client', players: roomPlayers(list), round });
+  }
   function clientOnData(d) {
     if (!d || typeof d !== 'object') return;
-    if (d.t === 'lobby') { App.lobby = d.lobby; App.view = null; renderAll(); }
-    else if (d.t === 'view') { setView(d.v); renderAll(); }
+    if (d.t === 'lobby') { App.lobby = d.lobby; App.view = null; noteClientRoom(d.lobby.seats, 0); renderAll(); }
+    else if (d.t === 'view') { setView(d.v); noteClientRoom(d.v.players, d.v.round); renderAll(); }
     else if (d.t === 'err') { toast(d.msg, 4000); if (d.fatal) leave(); }
-    else if (d.t === 'kicked') { toast('Хост прибрав вас з гри', 4000); leave(); }
+    else if (d.t === 'kicked') { toast('Хост прибрав вас з гри', 4000); removeRoom(App.code); leave(); }
     else if (d.t === 'take-host' && d.state) hostTakeover(d.state);
     else if (d.t === 'host-moving') toast(`Хоста передано: ${d.name}. Перепідключення…`, 4000);
   }
@@ -1126,8 +1196,21 @@
     let html = '';
 
     if (mine && v.phase === 'suit') {
-      html = `<h2>Яку масть замовити?</h2><div class="suits">` + E.SUITS.map(s =>
-        `<button data-suit="${s}" class="${isRed(s) ? 'red' : ''}">${E.SUIT_SYM[s]}<small>${E.SUIT_NAME[s]} · у вас ${v.hand.filter(c => c.s === s).length}</small></button>`).join('') + '</div>';
+      // показуємо, які саме карти кожної масті в руці (найдорожчі — першими), щоб скинути більші очки
+      const byS = s => v.hand.filter(c => c.s === s && c.r !== 'J')
+        .sort((a, b) => E.cardPoints(b, v.fx) - E.cardPoints(a, v.fx) || E.RANKS.indexOf(b.r) - E.RANKS.indexOf(a.r));
+      const pts = s => byS(s).reduce((a, c) => a + E.cardPoints(c, v.fx), 0);
+      const best = Math.max(...E.SUITS.map(pts));
+      const jacks = v.hand.filter(c => c.r === 'J');
+      html = `<h2>Яку масть замовити?</h2><div class="suit-pick">` + ['H', 'D', 'S', 'C'].map(s => {
+        const cs = byS(s), p = pts(s);
+        return `<button data-suit="${s}" class="sp-row-btn${isRed(s) ? ' red' : ''}${p && p === best ? ' best' : ''}">
+          <span class="sp-sym">${E.SUIT_SYM[s]}</span>
+          <span class="sp-info"><b>${E.SUIT_NAME[s]}</b><small>${cs.length ? (cs.length === 1 ? '1 карта' : cs.length + ' ' + E.cardsWord(cs.length)) + (p ? ' · ' + p + ' оч.' : '') : 'немає'}</small></span>
+          <span class="sp-cards">${cs.map(c => cardHTML(c, 'mini')).join('')}</span>
+          ${p && p === best ? '<span class="sp-best">найбільше очок</span>' : ''}</button>`;
+      }).join('') + '</div>'
+        + (jacks.length ? `<p class="muted small">Ще ${jacks.length} ${jacks.length === 1 ? 'валет' : 'валети'} у руці — кладеться на будь-яку масть.</p>` : '');
     } else if (mine && v.phase === 'eight') {
       const pd = v.pending || { r: '8', n: 2, g: 0 };
       const fx = E.normFx(v.fx), g = fx[pd.r][pd.g] || fx[pd.r][0], f = g, n = pd.n;
@@ -1439,5 +1522,5 @@
   bindEvents();
   renderAll();
   // для тестів (tests/e2e.html) і налагодження з консолі
-  window.BridgeDebug = { App, H, act, hostAddBot, hostStart, hostNextRound, hostChanged, hostKick, hostTransfer, openInfo, showPeek };
+  window.BridgeDebug = { App, H, act, hostAddBot, hostStart, hostNextRound, hostChanged, hostKick, hostTransfer, openInfo, showPeek, leave, upsertRoom };
 })();
