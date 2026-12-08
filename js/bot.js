@@ -56,7 +56,7 @@
     }
     // шанс на «Брідж»
     const runN = v.run && v.run.r === r ? v.run.n + n : n;
-    if (runN >= 4) s += wantBridge({ ...v, hand: rem }) ? 40 : 4;
+    if (runN >= (v.bridgeNeed || 4)) s += wantBridge({ ...v, hand: rem }) ? 40 : 4;
     return s;
   }
 

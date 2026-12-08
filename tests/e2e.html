@@ -98,7 +98,22 @@ async function until(fn, ms, what) {
     const g = b.BridgeDebug.H.game;
     log('після кіку гравців: ' + g.players.length + ' (' + g.players.map(p => p.name).join(', ') + '), карт ' + total + ' → ' + cards(g)
       + ', хід у: ' + g.players[g.turn].name);
-    log(m2 > 0 && cards(g) === total && g.players.length === 2 ? 'OK' : 'ЩОСЬ НЕ ТАК');
+    const kickOk = m2 > 0 && cards(g) === total && g.players.length === 2;
+
+    // ---- глядач: кікнутий заходить знову під час гри → дивиться → після роздачі сідає замість бота ----
+    a.localStorage.removeItem('bridge.client.v1');
+    a.document.getElementById('in-name').value = 'Новенький';
+    a.document.getElementById('in-code').value = code;
+    a.document.getElementById('btn-join').click();
+    await until(() => a.BridgeDebug.App.view && a.BridgeDebug.App.view.spectator, 60000, 'глядач отримав стіл');
+    log('глядач бачить стіл: seat=' + a.BridgeDebug.App.view.seat + ', кнопки ходу сховані: '
+      + a.document.getElementById('actions').classList.contains('hidden'));
+    g.phase = 'roundOver';
+    b.BridgeDebug.hostNextRound();
+    await until(() => a.BridgeDebug.App.view && !a.BridgeDebug.App.view.spectator, 20000, 'глядач сів за стіл');
+    const av = a.BridgeDebug.App.view;
+    log('після роздачі: ' + b.BridgeDebug.H.seats.map(s => s.name + '/' + s.kind).join(', ') + '; у новенького ' + av.hand.length + ' карт');
+    log(kickOk && av.seat >= 0 && !b.BridgeDebug.H.seats.some(s => s.kind === 'bot') ? 'OK' : 'ЩОСЬ НЕ ТАК');
   } catch (e) {
     log('ПОМИЛКА ' + e.message);
     for (const [k, w] of [['A', A()], ['B', B()]]) {

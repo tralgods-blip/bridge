@@ -107,6 +107,8 @@
   // моє місце як хоста (після передачі хоста це вже не обов'язково 0)
   const meIdx = () => H.seats.findIndex(s => s.kind === 'host');
 
+  H.specs = [];   // глядачі: прийшли під час гри, заходять замість бота після роздачі
+
   function hostCreate(name) {
     const prev = loadJSON(LS_HOST);
     App.code = Net.makeCode();
@@ -196,8 +198,15 @@
         return;
       }
       if (H.game) {
-        send(conn, { t: 'err', msg: 'Гра вже йде. Попросіть хоста почати нову.', fatal: true });
-        setTimeout(() => conn.close(), 800);
+        // гра вже йде — спершу дивиться, після роздачі заходить замість бота
+        const sp = H.specs.find(x => x.token === token);
+        if (sp) { if (sp.conn && sp.conn !== conn) try { sp.conn.close(); } catch (e) { /* ignore */ } sp.conn = conn; }
+        else {
+          if (H.specs.length >= 12) { send(conn, { t: 'err', msg: 'Забагато глядачів.', fatal: true }); setTimeout(() => conn.close(), 800); return; }
+          H.specs.push({ token, name, conn });
+          toast(`${name} дивиться гру — зайде замість бота після роздачі`, 4000);
+        }
+        hostChanged();
         return;
       }
       if (H.seats.length >= E.MAX_PLAYERS) {
@@ -217,6 +226,8 @@
   }
 
   function hostOnClose(conn) {
+    const si = H.specs.findIndex(x => x.conn === conn);
+    if (si >= 0) { H.specs.splice(si, 1); hostChanged(); return; }
     const i = H.seats.findIndex(s => s.conn === conn);
     if (i < 0) return;
     const s = H.seats[i];
@@ -269,6 +280,7 @@
 
   function gameView(i) {
     const v = E.view(H.game, i);
+    v.specs = H.specs.map(x => x.name);
     v.seats = H.seats.map(s => ({ kind: s.kind, auto: !!s.auto }));
     return v;
   }
@@ -281,6 +293,7 @@
       App.view = null;
     } else {
       H.seats.forEach((s, i) => { if (s.kind === 'human' && s.conn) send(s.conn, { t: 'view', v: gameView(i) }); });
+      if (H.specs.length) { const sv = gameView(-1); H.specs.forEach(x => send(x.conn, { t: 'view', v: sv })); }
       App.view = gameView(meIdx());
     }
     renderAll();
@@ -334,11 +347,34 @@
     App.sel = [];
     hostChanged();
   }
-  function hostNextRound() { if (H.game && !E.nextRound(H.game)) hostChanged(); }
+  function hostNextRound() {
+    if (!H.game) return;
+    seatSpectators();
+    if (!E.nextRound(H.game)) hostChanged();
+  }
+  // глядачі займають місця ботів (з їхнім рахунком)
+  function seatSpectators() {
+    const g = H.game;
+    while (g && H.specs.length) {
+      const i = H.seats.findIndex(s => s.kind === 'bot');
+      if (i < 0) break;
+      const sp = H.specs.shift(), bot = H.seats[i];
+      const name = uniqName(sp.name, i);
+      H.seats[i] = { token: sp.token, name, kind: 'human', conn: sp.conn, online: true };
+      g.players[i].name = name;
+      g.log.push(`${name} заходить у гру замість бота ${bot.name}.`);
+      toast(`${name} заходить у гру замість бота ${bot.name}`, 4000);
+    }
+  }
   function hostToLobby() {
     H.game = null;
     H.seats = H.seats.filter(s => s.kind !== 'human' || s.online);
     H.seats.forEach(s => { s.auto = false; });
+    // глядачі — у лобі звичайними гравцями
+    for (const sp of H.specs.splice(0)) {
+      if (H.seats.length >= E.MAX_PLAYERS) { send(sp.conn, { t: 'err', msg: 'Кімната заповнена (максимум 12).', fatal: true }); continue; }
+      H.seats.push({ token: sp.token, name: uniqName(sp.name), kind: 'human', conn: sp.conn, online: true });
+    }
     hostChanged();
   }
   // кік: у лобі — просто прибрати місце; у грі — гравець вибуває, його карти йдуть у колоду у випадкові місця
@@ -377,6 +413,7 @@
     clearTimeout(H.botTimer);
     send(t.conn, { t: 'take-host', state: { code: App.code, limit: H.limit, game: H.game, seats } });
     H.seats.forEach((x, k) => { if (x.conn && k !== i) send(x.conn, { t: 'host-moving', name: t.name }); });
+    H.specs.forEach(x => send(x.conn, { t: 'host-moving', name: t.name }));
     const code = App.code, name = me.name;
     localStorage.removeItem(LS_HOST);
     localStorage.setItem(LS_CLIENT, JSON.stringify({ code, name, token: myToken }));
@@ -402,6 +439,8 @@
     clearTimeout(H.reopenTimer);
     H.reopenTimer = null;
     H.seats.forEach(s => { if (s.conn) try { s.conn.close(); } catch (e) { /* ignore */ } });
+    H.specs.forEach(x => { try { x.conn.close(); } catch (e) { /* ignore */ } });
+    H.specs = [];
     if (H.net) H.net.close();
     H.net = null;
     H.game = null;
@@ -531,7 +570,8 @@
   // рядок у стрічці подій над рукою
   function feedHTML(e, v) {
     const pl = v.players[e.seat];
-    const who = `<b>${esc(pl ? pl.name : e.name || '?')}</b>${e.seat === v.seat ? ' <span class="muted">(ви)</span>' : ''}`;
+    const mine = v.seat >= 0 && e.seat === v.seat;
+    const who = `<b class="${mine ? 'me-nick' : ''}">${esc(pl ? pl.name : e.name || '?')}</b>`;
     switch (e.kind) {
       case 'start': return `Роздача ${v.round}: починає ${who}, на столі ${e.cards.map(c => cardHTML(c, 'mini')).join('')}`;
       case 'play': return `${who} кидає ${e.cards.map(c => cardHTML(c, 'mini')).join('')}`;
@@ -567,9 +607,10 @@
 
     // суперники сидять навколо столу за годинниковою стрілкою від мене (я — внизу):
     // ліва сторона (знизу вгору) → верх (зліва направо) → права сторона (згори вниз)
-    const order = [];
-    for (let k = 1; k < N; k++) order.push((me + k) % N);
-    const n = order.length, side = n <= 2 ? 0 : Math.floor(n / 3);
+    const spect = me < 0, order = [];
+    if (spect) for (let k = 0; k < N; k++) order.push(k);
+    else for (let k = 1; k < N; k++) order.push((me + k) % N);
+    const n = order.length, side = n <= 2 ? 0 : (n >= 11 && innerWidth <= 600) ? 4 : Math.floor(n / 3);
     const leftSeats = order.slice(0, side).reverse();
     const topSeats = order.slice(side, n - side);
     const rightSeats = order.slice(n - side);
@@ -625,22 +666,26 @@
     let info = '';
     if (v.demand) info += `<div class="chip demand">Замовлено: <span class="s">${suitHTML(v.demand)}</span> ${E.SUIT_NAME[v.demand]}</div>`;
     if (v.run && v.run.n >= 2) {
-      info += `<div class="chip run${v.run.n >= 4 ? ' hot' : ''}">${E.RANK_SHORT[v.run.r]} × ${v.run.n} підряд${v.run.n >= 4 ? ' — брідж!' : ''}</div>`;
+      const need = v.bridgeNeed || 4, hot = v.run.n >= need;
+      info += `<div class="chip run${hot ? ' hot' : ''}">${E.RANK_SHORT[v.run.r]} × ${v.run.n} підряд${hot ? ' — брідж!' : need > 4 ? ` (брідж — ${need})` : ''}</div>`;
     }
     $('#t-info').innerHTML = info;
 
     $('#status').innerHTML = statusText(v);
 
-    // я
+    // я (або глядач)
     const meP = v.players[me];
     $('#me').classList.toggle('turn', mine && !over);
-    $('#me-line').innerHTML = `<b>${esc(meP.name)}</b><span>${v.hand.length} ${E.cardsWord(v.hand.length)}</span>`
+    $('#actions').classList.toggle('hidden', spect);
+    if (spect) $('#me-line').innerHTML = '<span class="spect">👁 Ви дивитесь гру. Після роздачі зайдете замість бота (якщо він є), інакше — з наступної гри.</span>';
+    else $('#me-line').innerHTML = `<b class="me-nick">${esc(meP.name)}</b><span>${v.hand.length} ${E.cardsWord(v.hand.length)}</span>`
       + `<span>у руці: ${E.handPoints(v.hand)} оч.</span><span>всього: ${meP.total}</span>`
       + (meP.skip ? '<span class="badge skip">пропускаєте хід</span>' : '');
 
     // рука
+    const SUIT_ORDER = ['H', 'D', 'S', 'C'];
     const hand = v.hand.slice().sort((a, b) =>
-      E.SUITS.indexOf(a.s) - E.SUITS.indexOf(b.s) || E.RANKS.indexOf(a.r) - E.RANKS.indexOf(b.r));
+      E.RANKS.indexOf(b.r) - E.RANKS.indexOf(a.r) || SUIT_ORDER.indexOf(a.s) - SUIT_ORDER.indexOf(b.s));
     App.sel = App.sel.filter(id => v.hand.some(c => c.id === id));
     if (!active || (App.sel.length && !v.playable.includes(App.sel[0]))) App.sel = [];
     const first = App.sel.length ? v.hand.find(c => c.id === App.sel[0]) : null;
@@ -824,10 +869,17 @@
           <div class="pl-who"><span class="ico">${s.kind === 'host' ? '👑' : s.kind === 'bot' || s.auto ? '🤖' : '👤'}</span>
             <b>${esc(s.name)}</b><span class="muted small">${state}${p ? ` · ${p.hand.length} ${E.cardsWord(p.hand.length)}` : ''}</span></div>
           <div class="pl-btns">${btns}</div></div>`;
-      }).join('') + `</div><p class="muted small">«Кікнути» — гравець вибуває, його карти замішуються в колоду.
+      }).join('') + H.specs.map(x => `<div class="pl-row"><div class="pl-who"><span class="ico">👁</span><b>${esc(x.name)}</b>
+          <span class="muted small">глядач — зайде замість бота після роздачі</span></div>
+          <div class="pl-btns"><button class="btn small danger" data-kickspec="${esc(x.token)}">Кікнути</button></div></div>`).join('')
+        + `</div><p class="muted small">«Кікнути» — гравець вибуває, його карти замішуються в колоду.
         «Передати боту» — лише за того, хто вийшов з гри; коли він повернеться, місце знову його.</p>`;
     } else if (kind === 'log' && v) {
-      html += '<h2>Журнал</h2><div class="logview">' + v.log.map(l => `<div class="${l.startsWith('—') ? 'sep' : ''}">${esc(l)}</div>`).join('') + '</div>';
+      const myName = v.players[v.seat] && v.players[v.seat].name;
+      const safe = myName ? esc(myName).replace(/[.*+?^$()|[\]\\{}]/g, '\\$&') : '';
+      const re = myName ? new RegExp('(?<![\\p{L}\\d])' + safe + '(?![\\p{L}\\d])', 'gu') : null;
+      html += '<h2>Журнал</h2><div class="logview">' + v.log.map(l =>
+        `<div class="${l.startsWith('—') ? 'sep' : ''}">${re ? esc(l).replace(re, m => `<span class="me-nick">${m}</span>`) : esc(l)}</div>`).join('') + '</div>';
     } else if (kind === 'menu') {
       const host = App.role === 'host';
       html += `<h2>Меню</h2><div class="choice">
@@ -899,6 +951,8 @@
       if (open) { const f = $('#feed'); f.scrollTop = f.scrollHeight; }
     };
     $('#moves-tab').onclick = () => setMoves(!App.movesOpen);
+    // на телефоні розкладка гравців залежить від ширини
+    addEventListener('resize', () => { if (App.view && !$('#game').classList.contains('hidden')) renderGame(App.view); });
     const feedBox = $('#feed');
     feedBox.addEventListener('scroll', () => {
       if (App.unread && feedBox.scrollHeight - feedBox.scrollTop - feedBox.clientHeight < 40) { App.unread = 0; updateUnread(); }
@@ -937,6 +991,12 @@
         // два натиски — щоб не кікнути випадково
         if (!kb.dataset.armed) { kb.dataset.armed = '1'; kb.textContent = 'Точно кікнути?'; return; }
         hostKick(+kb.dataset.kick); return;
+      }
+      const ks = e.target.closest('[data-kickspec]');
+      if (ks) {
+        const k = H.specs.findIndex(x => x.token === ks.dataset.kickspec);
+        if (k >= 0) { const sp = H.specs.splice(k, 1)[0]; send(sp.conn, { t: 'kicked' }); setTimeout(() => { try { sp.conn.close(); } catch (e) { /* ignore */ } }, 500); hostChanged(); }
+        return;
       }
       const bb = e.target.closest('[data-tobot]');
       if (bb) { hostGiveBot(+bb.dataset.tobot); return; }

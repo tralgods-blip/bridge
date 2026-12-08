@@ -12,6 +12,8 @@
   const MIN_PLAYERS = 2, MAX_PLAYERS = 12;
 
   function decksFor(n) { return n <= 3 ? 1 : n <= 6 ? 2 : n <= 9 ? 3 : 4; }
+  // скільки однакових карт підряд потрібно для «Брідж»: 1–2 колоди — 4, 3 колоди — 6, 4 колоди — 8
+  function bridgeNeedFor(decks) { return decks >= 4 ? 8 : decks === 3 ? 6 : 4; }
 
   function cardPoints(c) {
     if (c.r === 'K') return c.s === 'S' ? 40 : 20;
@@ -68,6 +70,7 @@
   function startRound(st) {
     st.round++;
     const n = st.players.length, nd = decksFor(n);
+    st.decks = nd;
     const deck = [];
     for (let d = 0; d < nd; d++) for (const s of SUITS) for (const r of RANKS) deck.push({ s, r, id: d + s + r });
     shuffle(deck);
@@ -195,7 +198,7 @@
       endRound(st, 'out');
       return;
     }
-    if (st.run.n >= 4) { st.phase = 'bridge'; return; }
+    if (st.run.n >= bridgeNeedFor(st.decks || decksFor(st.players.length))) { st.phase = 'bridge'; return; }
     resolvePending(st);
   }
 
@@ -369,7 +372,8 @@
     const reveal = st.phase === 'roundOver' || st.phase === 'matchOver';
     return {
       seat, round: st.round, limit: st.limit, phase: st.phase, turn: st.turn,
-      demand: st.demand, run: st.run,
+      demand: st.demand, run: st.run, bridgeNeed: bridgeNeedFor(st.decks || decksFor(st.players.length)),
+      spectator: seat < 0,
       pending: st.pending ? { r: st.pending.r, n: st.pending.n } : null,
       deckCount: st.deck.length, discardCount: st.discard.length,
       top: st.discard.slice(-4),
@@ -391,7 +395,7 @@
 
   const Engine = {
     SUITS, RANKS, SUIT_SYM, SUIT_NAME, RANK_SHORT, MIN_PLAYERS, MAX_PLAYERS,
-    decksFor, cardPoints, handPoints, cardName, cardsWord,
+    decksFor, bridgeNeedFor, cardPoints, handPoints, cardName, cardsWord,
     newMatch, startRound, nextRound, act, view, removePlayer,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
