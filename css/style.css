@@ -383,6 +383,24 @@ body.is-host .client-only { display: none !important; }
 .sp-s.red { color: #c0392b; }
 .sp-s.on { opacity: 1; border-color: var(--gold, #e0b84a); box-shadow: 0 0 0 2px rgba(224, 184, 74, .4); }
 .suit-pop .sp-row { display: flex; gap: 6px; justify-content: flex-end; margin-bottom: 4px; }
+/* пауза / сейв */
+.pl-tools { float: right; display: flex; gap: 6px; margin-right: 8px; }
+.icon-btn { width: 36px; height: 32px; padding: 0; display: inline-grid; place-items: center; font-size: 16px; }
+.icon-btn.on { background: #e0b84a; color: #222; }
+.icon-btn.saved { background: #2f6fb5; border-color: #6fa8ff; color: #fff; }
+.pl-paused { color: var(--gold, #e0b84a); font-weight: 700; margin: 0 0 6px; }
+#pause-banner {
+  position: fixed; top: 54px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 12px;
+  padding: 8px 16px; border-radius: 14px; background: rgba(20, 40, 70, .92); border: 2px solid #6fa8ff; box-shadow: 0 8px 24px rgba(0, 0, 0, .5);
+  animation: pausePulse 2s ease-in-out infinite;
+}
+#pause-banner b { font-size: 18px; }
+#pause-banner span { color: #cfe0ff; font-size: 13px; }
+@keyframes pausePulse { 50% { box-shadow: 0 0 22px rgba(111, 168, 255, .55); } }
+body.paused #actions, body.paused #hand { opacity: .55; pointer-events: none; }
+.resume-row.saved .rr-main, .resume-row.saved .rr-x { background: #1f4f86; border-color: #6fa8ff; }
+.resume-row.saved .rr-main { box-shadow: inset 4px 0 0 #6fa8ff; }
+.rr-saved { display: block; font-size: 12px; color: #cfe0ff; margin-top: 2px; }
 /* анімації: карти в польоті */
 .flyer { position: fixed !important; z-index: 80; pointer-events: none; margin: 0 !important; box-shadow: 0 10px 24px rgba(0, 0, 0, .5); }
 .fly-bubble {

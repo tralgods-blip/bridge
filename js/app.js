@@ -174,7 +174,10 @@
   }
   function saveRooms(rooms) {
     rooms.sort((a, b) => (b.ts || 0) - (a.ts || 0));
-    try { localStorage.setItem(LS_ROOMS, JSON.stringify(rooms.slice(0, ROOMS_MAX))); }
+    // збережені (💾) лишаються завжди, решта — останні ROOMS_MAX
+    let free = ROOMS_MAX;
+    rooms = rooms.filter(r => r.saved || free-- > 0);
+    try { localStorage.setItem(LS_ROOMS, JSON.stringify(rooms)); }
     catch (e) {   // переповнене сховище — лишаємо менше збережених ігор
       try { localStorage.setItem(LS_ROOMS, JSON.stringify(rooms.slice(0, 2))); } catch (e2) { /* ignore */ }
     }
@@ -217,11 +220,12 @@
     const rooms = loadRooms().filter(r => r.role === 'client' || (r.state && r.state.code));
     for (const r of rooms) {
       const row = document.createElement('div');
-      row.className = 'resume-row';
+      row.className = 'resume-row' + (r.saved ? ' saved' : '');
       const b = document.createElement('button');
       b.className = 'btn rr-main';
       b.innerHTML = (r.role === 'host' ? `<b>Продовжити як хост</b> — кімната ${esc(r.code)}` : `<b>Повернутися</b> в кімнату ${esc(r.code)}`)
-        + (r.round ? ` <span class="muted">(роздача ${r.round})</span>` : '');
+        + (r.round ? ` <span class="muted">(роздача ${r.round})</span>` : '')
+        + (r.saved ? `<span class="rr-saved">💾 збережено ${new Date(r.savedAt || r.ts || 0).toLocaleString('uk-UA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>` : '');
       const x = document.createElement('button');
       x.className = 'btn rr-x';
       x.textContent = '✕';
@@ -268,6 +272,7 @@
     App.code = Net.makeCode();
     H.seats = [{ token: 'host', name, kind: 'host', online: true }];
     H.game = null;
+    H.paused = false; H.pausedLeft = null; H.savedAt = 0;
     H.limit = (prev && prev.limit) || 200;
     H.fx = E.normFx(prev && prev.fx);
     hostOpen(true);
@@ -282,6 +287,11 @@
     const hs = H.seats[meIdx()];
     if (hs) hs.name = cleanName($('#in-name').value) || hs.name;
     H.game = saved.game || null;
+    H.savedAt = saved.savedAt || 0;
+    // збережену гру відкриваємо на паузі — поки всі не повернуться
+    H.paused = !!H.game && (!!saved.paused || !!saved.savedAt);
+    H.pausedLeft = saved.pausedLeft != null ? saved.pausedLeft : null;
+    H.turnKey = H.paused && H.game ? H.game.round + ':' + (H.game.turnNo || 0) : null;
     hostOpen(false);
   }
 
@@ -398,6 +408,11 @@
 
   function hostAct(i, a) {
     if (!H.game || H.moving) return;
+    if (H.paused) {
+      const msg = 'Гра на паузі — чекаємо, поки хост продовжить';
+      if (H.seats[i].kind === 'host') toast(msg); else send(H.seats[i].conn, { t: 'err', msg });
+      return;
+    }
     const err = E.act(H.game, i, a);
     if (err) {
       if (H.seats[i].kind === 'host') toast(err);
@@ -413,21 +428,48 @@
     const g = H.game;
     if (!g || H.moving || !LIVE.includes(g.phase)) { clearTimeout(H.turnTimer); H.turnKey = null; H.deadline = 0; return; }
     const key = g.round + ':' + (g.turnNo || 0);
-    if (key === H.turnKey) return;
+    if (H.paused) {   // пауза: час ходу замерзає
+      if (key !== H.turnKey) { H.turnKey = key; H.pausedLeft = E.TURN_MS; }
+      else if (H.deadline) H.pausedLeft = Math.max(0, H.deadline - Date.now());
+      if (H.pausedLeft == null) H.pausedLeft = E.TURN_MS;
+      H.deadline = 0;
+      clearTimeout(H.turnTimer);
+      return;
+    }
+    let ms = E.TURN_MS;
+    if (key === H.turnKey) {
+      if (H.pausedLeft == null) return;
+      ms = Math.max(3000, H.pausedLeft);   // зняли паузу — дограємо залишок часу
+    }
+    H.pausedLeft = null;
     H.turnKey = key;
-    H.deadline = Date.now() + E.TURN_MS;
+    H.deadline = Date.now() + ms;
     clearTimeout(H.turnTimer);
     H.turnTimer = setTimeout(() => {
-      if (!H.game || H.turnKey !== key || H.moving) return;
+      if (!H.game || H.turnKey !== key || H.moving || H.paused) return;
       E.timeoutTurn(H.game);
       hostChanged();
-    }, E.TURN_MS);
+    }, ms);
+  }
+  function hostTogglePause() {
+    if (!H.game) return;
+    H.paused = !H.paused;
+    toast(H.paused ? '⏸ Гру поставлено на паузу' : '▶ Гру продовжено');
+    hostChanged();
+    if (App.infoKind === 'players') openInfo('players');
+  }
+  function hostSaveGame() {
+    H.savedAt = Date.now();
+    hostSave();
+    hostChanged();
+    toast('💾 Гру збережено — її видно синім на головному екрані', 3500);
+    if (App.infoKind === 'players') openInfo('players');
   }
 
   // перший хід: накрити нічим — через 3 секунди хід переходить сам
   function syncAutoPass() {
     const g = H.game;
-    const key = g && g.firstMove && g.phase === 'play' && !H.moving ? g.round + ':' + (g.turnNo || 0) : null;
+    const key = g && g.firstMove && g.phase === 'play' && !H.moving && !H.paused ? g.round + ':' + (g.turnNo || 0) : null;
     if (key === H.passKey) return;
     clearTimeout(H.passTimer);
     H.passKey = key;
@@ -458,18 +500,21 @@
     const state = {
       code: App.code, limit: H.limit, fx: H.fx, game: H.game, ts: Date.now(),
       seats: H.seats.map(({ conn, ...s }) => s),
+      paused: !!H.paused, pausedLeft: H.paused ? H.pausedLeft : null, savedAt: H.savedAt || 0,
     };
     try { localStorage.setItem(LS_HOST, JSON.stringify(state)); } catch (e) { /* переповнене сховище — не критично */ }
-    upsertRoom(App.code, { role: 'host', state, round: H.game ? H.game.round : 0, players: roomPlayers(H.seats) });
+    upsertRoom(App.code, { role: 'host', state, round: H.game ? H.game.round : 0, players: roomPlayers(H.seats), saved: !!H.savedAt, savedAt: H.savedAt || 0 });
   }
 
   function lobbyPayload() {
-    return { code: App.code, limit: H.limit, fx: H.fx, seats: H.seats.map(s => ({ name: s.name, kind: s.kind, online: s.kind !== 'human' || !!s.online })) };
+    return { code: App.code, limit: H.limit, fx: H.fx, saved: !!H.savedAt, seats: H.seats.map(s => ({ name: s.name, kind: s.kind, online: s.kind !== 'human' || !!s.online })) };
   }
 
   function gameView(i) {
     const v = E.view(H.game, i);
-    v.turnLeft = H.deadline ? Math.max(0, H.deadline - Date.now()) : null;
+    v.turnLeft = H.paused ? H.pausedLeft : H.deadline ? Math.max(0, H.deadline - Date.now()) : null;
+    v.paused = !!H.paused;
+    v.saved = !!H.savedAt;
     v.specs = H.specs.map(x => x.name);
     v.seats = H.seats.map(s => ({ kind: s.kind, auto: !!s.auto }));
     return v;
@@ -493,7 +538,7 @@
     clearTimeout(H.botTimer);
     H.botTimer = null;
     const g = H.game;
-    if (!g || H.moving || g.phase === 'roundOver' || g.phase === 'matchOver') return;
+    if (!g || H.moving || H.paused || g.phase === 'roundOver' || g.phase === 'matchOver') return;
     if (!isBotSeat(H.seats[g.turn])) return;
     // повільно, щоб люди встигали побачити, хто що кинув
     const delay = (g.phase === 'play' || g.phase === 'cover') ? 1700 + Math.random() * 700 : 1100;
@@ -502,7 +547,7 @@
 
   function botStep() {
     const g = H.game;
-    if (!g || H.moving) return;
+    if (!g || H.moving || H.paused) return;
     const i = g.turn;
     if (!isBotSeat(H.seats[i])) return;
     const a = Bot.decide(E.view(g, i));
@@ -620,6 +665,7 @@
     H.limit = st.limit || 200;
     H.fx = E.normFx(st.fx);
     H.game = st.game || null;
+    H.paused = false; H.pausedLeft = null; H.savedAt = 0;
     H.seats = st.seats.map(x => ({ ...x, conn: null, online: x.kind !== 'human' }));
     H.moving = false;
     toast('Тепер ви хост — кнопка «Гравці» вгорі', 4000);
@@ -671,16 +717,16 @@
   }
 
   // гравець запам'ятовує, хто в кімнаті (для підказки на головному екрані), не частіше ніж раз на 5 с
-  function noteClientRoom(list, round) {
-    const key = (list || []).map(x => x.name + '/' + x.kind).join('|') + '#' + round;
+  function noteClientRoom(list, round, saved) {
+    const key = (list || []).map(x => x.name + '/' + x.kind).join('|') + '#' + round + (saved ? 's' : '');
     if (key === App.roomNoteKey && Date.now() - (App.roomNoteTs || 0) < 5000) return;
     App.roomNoteKey = key; App.roomNoteTs = Date.now();
-    upsertRoom(App.code, { role: 'client', players: roomPlayers(list), round });
+    upsertRoom(App.code, { role: 'client', players: roomPlayers(list), round, ...(saved ? { saved: true, savedAt: Date.now() } : {}) });
   }
   function clientOnData(d) {
     if (!d || typeof d !== 'object') return;
-    if (d.t === 'lobby') { App.lobby = d.lobby; App.view = null; noteClientRoom(d.lobby.seats, 0); renderAll(); }
-    else if (d.t === 'view') { setView(d.v); noteClientRoom(d.v.players, d.v.round); renderAll(); }
+    if (d.t === 'lobby') { App.lobby = d.lobby; App.view = null; renderPause(null); noteClientRoom(d.lobby.seats, 0, d.lobby.saved); renderAll(); }
+    else if (d.t === 'view') { setView(d.v); noteClientRoom(d.v.players, d.v.round, d.v.saved); renderAll(); }
     else if (d.t === 'err') { toast(d.msg, 4000); if (d.fatal) leave(); }
     else if (d.t === 'kicked') { toast('Хост прибрав вас з гри', 4000); removeRoom(App.code); leave(); }
     else if (d.t === 'take-host' && d.state) hostTakeover(d.state);
@@ -706,6 +752,7 @@
     $('#modal-phase').classList.add('hidden');
     $('#modal-info').classList.add('hidden');
     document.body.classList.remove('is-host');
+    renderPause(null);
     history.replaceState(null, '', location.pathname);
     renderResume();
     renderAll();
@@ -826,7 +873,7 @@
   // вигляд від хоста: залишок часу ходу перераховуємо у свій годинник
   function setView(v) {
     App.view = v;
-    App.deadline = v && v.turnLeft != null ? Date.now() + v.turnLeft : 0;
+    App.deadline = v && v.turnLeft != null && !v.paused ? Date.now() + v.turnLeft : 0;
     // дзинь — коли настав мій хід (один раз на хід)
     if (v && v.seat >= 0 && v.turn === v.seat && LIVE.includes(v.phase)) {
       const key = v.round + ':' + v.turnNo;
@@ -837,8 +884,9 @@
   function tickTimer() {
     const v = App.view, el = document.getElementById('g-timer');
     if (!el) return;
-    const live = v && App.deadline && LIVE.includes(v.phase);
-    const left = live ? Math.max(0, App.deadline - Date.now()) : 0;
+    const frozen = v && v.paused && v.turnLeft != null;
+    const live = v && (App.deadline || frozen) && LIVE.includes(v.phase);
+    const left = !live ? 0 : frozen ? v.turnLeft : Math.max(0, App.deadline - Date.now());
     const txt = live ? `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}` : '';
     const mine = live && v.turn === v.seat;
     el.className = !live ? 'hidden' : (mine ? 'mine' : '') + (left < 30000 ? ' warn' : '');
@@ -871,7 +919,18 @@
     return '';
   }
 
+  function renderPause(v) {
+    let b = document.getElementById('pause-banner');
+    const on = !!(v && v.paused && App.role);
+    document.body.classList.toggle('paused', on);
+    if (!on) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('div'); b.id = 'pause-banner'; document.body.appendChild(b); }
+    b.innerHTML = App.role === 'host'
+      ? '<b>⏸ Пауза</b><span>Гра стоїть, час ходу не йде</span><button class="btn small primary" data-pause>▶ Продовжити</button>'
+      : '<b>⏸ Пауза</b><span>Хост зупинив гру — зачекайте</span>';
+  }
   function renderGame(v) {
+    renderPause(v);
     // де були мої карти до перемальовки — звідти вони полетять на стіл
     const prevRects = new Map();
     document.querySelectorAll('#hand .card').forEach(el => prevRects.set(el.dataset.id, el.getBoundingClientRect()));
@@ -1282,7 +1341,14 @@
       const inGame = !!H.game;
       // спершу люди (хост першим), під ними боти; номери місць лишаються справжні
       const rows = H.seats.map((s, i) => [s, i]).sort((a, b) => (a[0].kind === 'bot') - (b[0].kind === 'bot') || (b[0].kind === 'host') - (a[0].kind === 'host') || a[1] - b[1]);
-      html += '<h2>Гравці</h2><div class="plist">' + rows.map(([s, i]) => {
+      html += `<div class="pl-tools">
+          ${inGame ? `<button class="btn small icon-btn${H.paused ? ' on' : ''}" data-pause title="${H.paused ? 'Продовжити гру' : 'Пауза — якщо хтось відійшов'}">${H.paused ? '▶' : '⏸'}</button>` : ''}
+          <button class="btn small icon-btn${H.savedAt ? ' saved' : ''}" data-savegame title="Зберегти гру, щоб повернутися пізніше">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3"/><rect x="8" y="13" width="8" height="6" rx="1"/></svg></button>
+        </div>`;
+      html += '<h2>Гравці</h2>' + (H.paused ? '<p class="pl-paused">⏸ Гра на паузі</p>' : '')
+        + (H.savedAt ? `<p class="muted small">💾 Збережено ${new Date(H.savedAt).toLocaleString('uk-UA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>` : '')
+        + '<div class="plist">' + rows.map(([s, i]) => {
         const p = inGame && H.game.players[i];
         const state = s.kind === 'host' ? 'хост (ви)' : s.kind === 'bot' ? 'бот'
           : s.online ? 'у грі' : s.auto ? 'вийшов — грає бот' : 'вийшов з гри';
@@ -1472,6 +1538,8 @@
         if (p.sel.length) hostSetSuits(p.k, p.gi, p.sel);
         openInfo('fx'); return;
       }
+      if (e.target.closest('[data-pause]') && App.role === 'host') { hostTogglePause(); return; }
+      if (e.target.closest('[data-savegame]') && App.role === 'host') { hostSaveGame(); return; }
       const bb = e.target.closest('[data-tobot]');
       if (bb) { hostGiveBot(+bb.dataset.tobot); return; }
       const hb = e.target.closest('[data-tohost]');
@@ -1483,6 +1551,9 @@
       if (mb.dataset.menu === 'lobby') hostToLobby();
     });
     // штрафи карт: хост змінює в лобі
+    document.addEventListener('click', e => {
+      if (e.target.closest('#pause-banner [data-pause]') && App.role === 'host') hostTogglePause();
+    });
     $('#modal-info').addEventListener('change', e => {
       const x = e.target.closest('[data-k][data-f]');
       if (!x || App.role !== 'host' || H.game) return;
@@ -1522,5 +1593,5 @@
   bindEvents();
   renderAll();
   // для тестів (tests/e2e.html) і налагодження з консолі
-  window.BridgeDebug = { App, H, act, hostAddBot, hostStart, hostNextRound, hostChanged, hostKick, hostTransfer, openInfo, showPeek, leave, upsertRoom };
+  window.BridgeDebug = { App, H, act, hostAddBot, hostStart, hostNextRound, hostChanged, hostKick, hostTransfer, openInfo, showPeek, leave, upsertRoom, hostTogglePause, hostSaveGame };
 })();

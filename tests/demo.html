@@ -36,6 +36,20 @@ f.onload = () => {
     if (q.has('players')) w.BridgeDebug.openInfo('players');
     if (q.has('rules')) w.BridgeDebug.openInfo('rules');
     if (q.has('fx')) w.BridgeDebug.openInfo('fx');
+    if (q.has('pause')) {   // пауза: боти й таймер стоять
+      w.BridgeDebug.H.seats[0].auto = true; w.BridgeDebug.hostChanged();
+      setTimeout(() => {
+        w.BridgeDebug.hostTogglePause();
+        const s0 = w.BridgeDebug.H.game.feed.length, t0 = w.BridgeDebug.App.view.turnLeft;
+        setTimeout(() => {
+          dbg('на паузі ходів: ' + (w.BridgeDebug.H.game.feed.length - s0) + ', час ходу стоїть: ' + (w.BridgeDebug.App.view.turnLeft === t0) + ' (' + t0 + ')');
+          if (q.has('open')) w.BridgeDebug.openInfo('players');
+        }, 8000);
+      }, 4000);
+    }
+    if (q.has('saveg')) {
+      setTimeout(() => { w.BridgeDebug.hostSaveGame(); w.BridgeDebug.leave(); }, 1500);
+    }
     if (q.has('suitpick')) {   // вікно вибору масті після валета
       const g = w.BridgeDebug.H.game, me = 0;
       g.turn = me; g.phase = 'suit'; g.firstMove = false;
