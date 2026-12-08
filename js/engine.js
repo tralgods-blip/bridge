@@ -46,6 +46,7 @@
     if (!st.feed) st.feed = [];
     e.seq = st.seq = (st.seq || 0) + 1;
     e.round = st.round;
+    if (e.seat >= 0 && st.players[e.seat]) e.name = st.players[e.seat].name;
     st.feed.push(e);
     if (st.feed.length > 80) st.feed.splice(0, st.feed.length - 80);
     if (text) log(st, text);
@@ -324,6 +325,43 @@
     return null;
   }
 
+  // ---------- кік: гравець вибуває, його карти — у колоду у випадкові місця ----------
+
+  function removePlayer(st, idx) {
+    const P = st.players;
+    if (!(idx >= 0 && idx < P.length)) return 'Нема такого гравця';
+    const p = P[idx], n = p.hand.length;
+    for (const c of p.hand) st.deck.splice(Math.floor(Math.random() * (st.deck.length + 1)), 0, c);
+    p.hand = [];
+    P.splice(idx, 1);
+    // номери місць у подіях і підсумках зсуваються
+    const shift = i => (i === idx ? -1 : i > idx ? i - 1 : i);
+    (st.feed || []).forEach(e => { if (typeof e.seat === 'number') e.seat = shift(e.seat); });
+    if (st.result) {
+      st.result.hands.splice(idx, 1);
+      st.result.totals.splice(idx, 1);
+      st.result.by = shift(st.result.by);
+      if (st.result.winners) st.result.winners = st.result.winners.map(shift).filter(i => i >= 0);
+    }
+    if (st.starter > idx) st.starter--;
+    log(st, `${p.name} вибуває з гри${n ? `, ${n} ${cardsWord(n)} повернуто в колоду` : ''}.`);
+    if (P.length < 2) {
+      st.pending = null;
+      st.phase = 'matchOver';
+      st.result = { reason: 'kick', by: 0, hands: P.map(x => ({ cards: x.hand.slice(), pts: 0 })), totals: P.map(x => x.total), winners: [0] };
+      return null;
+    }
+    const over = st.phase === 'roundOver' || st.phase === 'matchOver';
+    if (st.turn === idx && !over) {
+      // ходив той, кого прибрали: його незавершений вибір скасовується, хід — наступному
+      st.pending = null;
+      st.turn = (idx - 1 + P.length) % P.length;
+      advance(st);
+    } else if (st.turn > idx) st.turn--;
+    else if (st.turn >= P.length) st.turn = 0;
+    return null;
+  }
+
   // ---------- що бачить конкретний гравець ----------
 
   function view(st, seat) {
@@ -354,7 +392,7 @@
   const Engine = {
     SUITS, RANKS, SUIT_SYM, SUIT_NAME, RANK_SHORT, MIN_PLAYERS, MAX_PLAYERS,
     decksFor, cardPoints, handPoints, cardName, cardsWord,
-    newMatch, startRound, nextRound, act, view,
+    newMatch, startRound, nextRound, act, view, removePlayer,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else root.Engine = Engine;

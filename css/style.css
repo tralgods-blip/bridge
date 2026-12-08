@@ -51,9 +51,9 @@ body {
 .btn.small { padding: 4px 10px; font-size: 13px; }
 .btn.link { background: none; border: 0; color: var(--muted); text-decoration: underline; }
 /* «Взяти з колоди»: зелена — можна, але не обов'язково; червона — треба */
-.btn.go { background: #2e9e5b; border-color: #3ddc84; color: #fff; font-weight: 600; }
+#actions .btn.go, .btn.go { background: #2e9e5b; border-color: #3ddc84; color: #fff; font-weight: 600; }
 .btn.go:hover:not(:disabled) { background: #35b469; }
-.btn.must { background: #c0392b; border-color: #ff6b5a; color: #fff; font-weight: 600; animation: must 1.4s ease-in-out infinite; }
+#actions .btn.must, .btn.must { background: #c0392b; border-color: #ff6b5a; color: #fff; font-weight: 600; animation: must 1.4s ease-in-out infinite; }
 .btn.must:hover:not(:disabled) { background: #d84636; }
 @keyframes must { 50% { box-shadow: 0 0 0 4px rgba(255, 107, 90, .35); } }
 .btn.danger { background: #8e2424; border-color: #b33; }
@@ -156,6 +156,33 @@ body.is-host .client-only { display: none !important; }
 #feed .fd.sep { background: none; color: var(--gold); margin-top: 6px; }
 #feed .fd .card.mini { --cw: 24px; }
 #feed .fd.new { animation: feed-in .35s ease-out; }
+#feed .fd.has-cards { cursor: zoom-in; }
+#feed .fd.has-cards:hover { background: rgba(255, 255, 255, .16); }
+/* нові ходи, поки ви гортаєте вгору */
+#feed-new {
+  position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 2;
+  border: 0; border-radius: 16px; padding: 5px 12px 5px 6px; cursor: pointer; white-space: nowrap;
+  background: rgba(244, 193, 79, .95); color: #2a1e00; font: 600 12.5px system-ui, sans-serif;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .4); animation: feed-in .25s ease-out;
+}
+#feed-new .n { display: inline-block; min-width: 20px; padding: 1px 5px; margin-right: 4px; border-radius: 10px; background: #c0392b; color: #fff; text-align: center; }
+#feed-new.hidden { display: none; }
+/* збільшені карти ходу */
+#peek {
+  position: fixed; z-index: 60; --cw: 70px; padding: 10px 12px; border-radius: 12px; max-width: min(92vw, 520px);
+  background: rgba(10, 40, 26, .9); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, .15); box-shadow: 0 8px 24px rgba(0, 0, 0, .5); pointer-events: none;
+}
+#peek.hidden { display: none; }
+#peek .pk-title { font-size: 13px; margin-bottom: 8px; color: #dfe9e3; }
+#peek .pk-cards { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+/* вікно «Гравці» */
+.plist { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.pl-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, .06); }
+.pl-row.off { opacity: .7; }
+.pl-who { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.pl-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 @keyframes feed-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .logview { max-height: 65vh; overflow-y: auto; font-size: 13px; }
 .logview div { padding: 3px 0; border-bottom: 1px solid rgba(255, 255, 255, .06); }
@@ -328,7 +355,9 @@ body.is-host .client-only { display: none !important; }
   .bar { gap: 4px; padding: 6px 6px; }
   .bar #g-round, .bar-label { display: none; }
   .bar .btn.small { padding: 4px 7px; font-size: 12.5px; }
-  #arena { padding: 6px 30px 6px 6px; gap: 6px; }
+  #arena { padding: 6px; gap: 6px; }
+  #me { padding-right: 30px; }
+  body.is-host .bar [data-open="rules"] { display: none; }
   .opp-row, .opp-col { gap: 5px; }
   .opp { width: 68px; padding: 4px 3px; border-radius: 10px; }
   .opp .o-name { font-size: 11.5px; }
@@ -351,7 +380,7 @@ body.is-host .client-only { display: none !important; }
   .suits button { font-size: 32px; }
   /* ходи — шторка, що згортається вправо */
   #moves {
-    position: fixed; top: 50px; bottom: 150px; right: 0; width: min(82vw, 300px); z-index: 40;
+    position: fixed; top: 50px; bottom: 60px; right: 0; width: min(82vw, 300px); z-index: 40;
     background: rgba(10, 40, 26, .86); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
     border-radius: 14px 0 0 14px; box-shadow: -6px 0 20px rgba(0, 0, 0, .35);
     transform: translateX(100%); transition: transform .25s ease;
@@ -360,7 +389,7 @@ body.is-host .client-only { display: none !important; }
   body.moves-open #moves-backdrop { display: block; position: fixed; inset: 0; z-index: 39; background: rgba(0, 0, 0, .15); }
   #moves-tab {
     display: flex; align-items: center; justify-content: center;
-    position: absolute; left: -28px; top: 50%; transform: translateY(-50%); width: 28px; height: 80px;
+    position: absolute; left: -28px; bottom: 0; width: 28px; height: 80px;
     border: 0; border-radius: 10px 0 0 10px; background: rgba(10, 40, 26, .86); color: var(--gold); cursor: pointer;
     box-shadow: -4px 0 10px rgba(0, 0, 0, .3);
   }

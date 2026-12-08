@@ -39,9 +39,11 @@
       conn.on('close', close);
       conn.on('error', close);
     });
-    peer.on('disconnected', () => { if (!peer.destroyed) try { peer.reconnect(); } catch (e) { /* ignore */ } });
-    peer.on('error', e => h.onError && h.onError(e));
-    return { close: () => { try { peer.destroy(); } catch (e) { /* ignore */ } } };
+    // destroy() спершу кидає 'disconnected' — тоді не перепідключаємось, інакше код кімнати лишиться зайнятим
+    let closing = false;
+    peer.on('disconnected', () => { if (!closing && !peer.destroyed) try { peer.reconnect(); } catch (e) { /* ignore */ } });
+    peer.on('error', e => { if (!closing && h.onError) h.onError(e); });
+    return { close: () => { closing = true; try { peer.destroy(); } catch (e) { /* ignore */ } } };
   }
 
   // Гравець: h = { onOpen(), onData(d), onLost(), onError(err) }. Сам перепідключається.

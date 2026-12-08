@@ -5,7 +5,7 @@
 </head>
 <body>
 <!-- Відкриває гру, створює кімнату з 5 ботами й починає — щоб швидко подивитися на стіл.
-     ?w=390 — вигляд телефона, ?bots=9 — кількість ботів, ?lobby — зупинитися в лобі, ?combo — перевірка підсвітки кількох карт, ?debug — показати стан і помилки. -->
+     ?w=390 — вигляд телефона, ?bots=9 — кількість ботів, ?lobby — зупинитися в лобі, ?combo — перевірка підсвітки кількох карт, ?players — вікно «Гравці», ?peek[=мс]&open — збільшені карти ходу, ?debug — показати стан і помилки. -->
 <iframe id="f" src="../index.html"></iframe>
 <pre id="dbg"></pre>
 <script>
@@ -31,7 +31,13 @@ f.onload = () => {
       w.BridgeDebug.hostChanged();
       d.querySelector('#hand .card[data-id="a"]').click();
     }
+    if (q.has('players')) w.BridgeDebug.openInfo('players');
   } catch (e) { dbg('EXC ' + e.message + '\n' + e.stack); }
+  if (q.has('peek')) setTimeout(() => {
+    if (q.has('open')) d.body.classList.add('moves-open');
+    const rows = d.querySelectorAll('#feed .fd.has-cards');
+    if (rows.length) w.BridgeDebug.showPeek(rows[rows.length - 1]);
+  }, +q.get('peek') || 6000);
   setTimeout(() => {
     const A = w.BridgeDebug.App;
     dbg('role=' + A.role + ' view=' + !!A.view + ' phase=' + (A.view && A.view.phase));

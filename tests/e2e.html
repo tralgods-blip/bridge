@@ -63,8 +63,49 @@ async function until(fn, ms, what) {
     log(`ходів людей: ${moves}; роздача у хоста ${hv.round}, у гравця ${cv.round}`);
     log('гравець бачить свою руку: ' + cv.hand.length + ', хост бачить у нього: ' + hv.players[1].count);
     log('гравець НЕ отримує чужих карт: ' + !JSON.stringify(cv).includes(JSON.stringify(hv.hand[0] || {id:'none'}).slice(0, 20)));
-    log(hv.round >= 2 ? 'OK' : 'НЕ ДОГРАЛИ');
-  } catch (e) { log('ПОМИЛКА ' + e.message); }
+    if (hv.round < 2) throw new Error('НЕ ДОГРАЛИ');
+
+    // ---- передача хоста: Хост → Друг ----
+    const cards = g => g.deck.length + g.discard.length + g.players.reduce((n, p) => n + p.hand.length, 0);
+    const before = cards(a.BridgeDebug.H.game);
+    a.BridgeDebug.hostTransfer(1);
+    await until(() => b.BridgeDebug.App.role === 'host' && /відкрита/.test(b.BridgeDebug.App.netState), 60000, 'Друг став хостом');
+    log('Друг тепер хост: ' + b.document.body.classList.contains('is-host') + ', кнопка «Гравці» видна: '
+      + (b.getComputedStyle(b.document.querySelector('[data-open="players"]')).display !== 'none'));
+    await until(() => a.BridgeDebug.App.role === 'client' && b.BridgeDebug.H.seats[0].online && a.BridgeDebug.App.view, 60000, 'старий хост повернувся гравцем');
+    log('старий хост — гравець, місце ' + a.BridgeDebug.App.view.seat + ', кнопки «Гравці» не видно: '
+      + (a.getComputedStyle(a.document.querySelector('[data-open="players"]')).display === 'none'));
+    log('карт до/після передачі: ' + before + ' / ' + cards(b.BridgeDebug.H.game));
+    // кілька ходів у новій ролі
+    let m2 = 0;
+    const t1 = Date.now();
+    while (m2 < 6 && Date.now() - t1 < 40000) {
+      const g = b.BridgeDebug.H.game;
+      if (g.phase === 'roundOver') { b.BridgeDebug.hostNextRound(); await sleep(300); continue; }
+      if (g.phase === 'matchOver') break;
+      for (const w of [a, b]) {
+        const v = w.BridgeDebug.App.view;
+        if (v && v.turn === v.seat && !['roundOver', 'matchOver'].includes(v.phase)) { const x = Bot.decide(v); if (x) { w.BridgeDebug.act(x); m2++; } }
+      }
+      await sleep(300);
+    }
+    log('ходів після передачі: ' + m2);
+
+    // ---- кік: новий хост прибирає старого ----
+    const total = cards(b.BridgeDebug.H.game);
+    b.BridgeDebug.hostKick(0);
+    await until(() => !a.BridgeDebug.App.role, 15000, 'кікнутий вийшов');
+    const g = b.BridgeDebug.H.game;
+    log('після кіку гравців: ' + g.players.length + ' (' + g.players.map(p => p.name).join(', ') + '), карт ' + total + ' → ' + cards(g)
+      + ', хід у: ' + g.players[g.turn].name);
+    log(m2 > 0 && cards(g) === total && g.players.length === 2 ? 'OK' : 'ЩОСЬ НЕ ТАК');
+  } catch (e) {
+    log('ПОМИЛКА ' + e.message);
+    for (const [k, w] of [['A', A()], ['B', B()]]) {
+      const X = w.BridgeDebug;
+      log(k + ': role=' + X.App.role + ' net=' + X.App.netState + ' view=' + !!X.App.view + ' seats=' + JSON.stringify((X.H.seats || []).map(s => [s.name, s.kind, s.online])));
+    }
+  }
   document.title = 'done';
 })();
 </script>

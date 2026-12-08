@@ -64,6 +64,13 @@ checks['пропуск без дублів'] = (() => {
   const skipTexts = s2.log.filter(l => l.includes('пропускає'));
   return skipTexts.length + ' записів: ' + skipTexts.join(' | ') + ' → хід у ' + s2.players[s2.turn].name;
 })();
+checks['кік: карти в колоду, хід далі'] = (() => {
+  const s3 = Engine.newMatch([{ name: 'A' }, { name: 'B' }, { name: 'C' }, { name: 'D' }], {});
+  const cnt = () => s3.deck.length + s3.discard.length + s3.players.reduce((n, p) => n + p.hand.length, 0);
+  const t = s3.turn, before = cnt(), name = s3.players[t].name, next = s3.players[(t + 1) % 4].name;
+  Engine.removePlayer(s3, t);
+  return [before === cnt(), s3.players.length === 3, s3.players[s3.turn].name === next, !s3.players.some(p => p.name === name)].join(',');
+})();
 checks['сусід не бачить, які карти взято'] = !Engine.view(st, o).feed.some(e => e.ids);
 checks['свої взяті карти видно'] = Engine.view(st, t).feed.some(e => e.kind === 'draw' && e.ids && e.ids.length);
 res.avgStepsPerRound = (res.steps / res.rounds).toFixed(1);

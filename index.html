@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Брідж</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♠</text></svg>">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=20">
 </head>
 <body>
 
@@ -81,6 +81,7 @@
     <span class="bar-code"><span class="bar-label">Кімната </span><b id="g-code"></b></span>
     <span id="g-round" class="muted"></span>
     <span class="grow"></span>
+    <button class="btn small host-only" data-open="players">Гравці</button>
     <button class="btn small" data-open="score">Рахунок</button>
     <button class="btn small" data-open="log">Журнал</button>
     <button class="btn small" data-open="rules">Правила</button>
@@ -119,7 +120,9 @@
     <button id="moves-tab" title="Ходи"><span>Ходи</span></button>
     <div class="moves-title">Ходи</div>
     <div id="feed"></div>
+    <button id="feed-new" class="hidden"></button>
   </aside>
+  <div id="peek" class="hidden"></div>
 </section>
 
 <!-- вікна, які відкриває сам гравець -->
@@ -181,9 +184,9 @@
 </template>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/engine.js"></script>
-<script src="js/bot.js"></script>
-<script src="js/net.js"></script>
-<script src="js/app.js"></script>
+<script src="js/engine.js?v=20"></script>
+<script src="js/bot.js?v=20"></script>
+<script src="js/net.js?v=20"></script>
+<script src="js/app.js?v=20"></script>
 </body>
 </html>
