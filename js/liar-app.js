@@ -243,6 +243,7 @@
 
   function hostAct(i, a) {
     if (!H.game) return;
+    if (H.paused) { const m = 'Гра на паузі'; if (H.seats[i] && H.seats[i].kind === 'host') toast(m); else send(H.seats[i] && H.seats[i].conn, { t: 'err', msg: m }); return; }
     const err = E.act(H.game, i, a);
     if (err) {
       if (H.seats[i] && H.seats[i].kind === 'host') toast(err); else send(H.seats[i] && H.seats[i].conn, { t: 'err', msg: err });
@@ -251,6 +252,7 @@
     hostChanged();
   }
   function hostProceed() {
+    if (H.paused) { H.proceedPending = true; return; }   // нова роздача — після паузи
     H.revealTimer = null;
     if (!H.game || H.game.phase !== 'reveal') return;
     E.proceed(H.game);
@@ -263,34 +265,34 @@
     clearTimeout(H.botTimer);
     H.botTimer = null;
     const g = H.game;
-    if (!g || g.phase !== 'play' || !autoSeat(g.turn)) return;
+    if (!g || g.phase !== 'play' || !autoSeat(g.turn) || H.paused) return;
     const delay = 1500 + Math.random() * 1200 + (H.seats[g.turn].kind === 'human' ? 2500 : 0);
     H.botTimer = setTimeout(() => {
       const g2 = H.game;
-      if (!g2 || g2.phase !== 'play' || !autoSeat(g2.turn)) return;
+      if (!g2 || g2.phase !== 'play' || !autoSeat(g2.turn) || H.paused) return;
       const a = Bot.decide(E.view(g2, g2.turn));
       if (!a || E.act(g2, g2.turn, a)) E.timeoutTurn(g2);
       hostChanged();
     }, delay);
   }
-  // хвилина на хід; не встиг — за тебе ходить бот
+  // хвилина на хід; не встиг — стріляєш
   function syncTurnTimer() {
     const g = H.game;
     if (!g || g.phase !== 'play') { clearTimeout(H.turnTimer); H.turnKey = null; H.deadline = 0; return; }
+    if (H.paused) return;   // пауза: час стоїть
     const key = g.round + ':' + g.turnNo;
     if (key === H.turnKey) return;
     H.turnKey = key;
-    H.deadline = Date.now() + E.TURN_MS;
+    const ms = H.resumeLeft || E.TURN_MS;   // після паузи — залишок часу
+    H.resumeLeft = null;
+    H.deadline = Date.now() + ms;
     clearTimeout(H.turnTimer);
     H.turnTimer = setTimeout(() => {
       const g2 = H.game;
       if (!g2 || H.turnKey !== key || g2.phase !== 'play') return;
-      const i = g2.turn;
-      g2.log.push(`${g2.players[i].name} не встиг за хвилину — хід зроблено за нього.`);
-      const a = Bot.decide(E.view(g2, i));
-      if (!a || E.act(g2, i, a)) E.timeoutTurn(g2);
+      E.timeoutShot(g2);   // не встиг — стріляє
       hostChanged();
-    }, E.TURN_MS);
+    }, ms);
   }
 
   function hostSave() {
@@ -304,6 +306,7 @@
   function gameView(i) {
     const v = E.view(H.game, i);
     v.turnLeft = H.deadline ? Math.max(0, H.deadline - Date.now()) : null;
+    if (H.paused) { v.paused = true; v.turnLeft = H.pausedLeft; v.canPlay = v.canCall = v.mustCall = false; }
     v.seats = H.seats.map(s => ({ kind: s.kind, online: s.kind !== 'human' || !!s.online }));
     v.specs = H.specs.map(x => x.name);
     return v;
@@ -339,7 +342,24 @@
     H.game = E.newMatch(H.seats.map(s => ({ name: s.name, isBot: s.kind === 'bot' })));
     hostChanged();
   }
+  // пауза (кнопка в «Гравці»): час ходу стоїть, боти не ходять, нова роздача чекає
+  function hostTogglePause() {
+    if (!H.game) return;
+    if (!H.paused) {
+      H.paused = true;
+      H.pausedLeft = H.deadline ? Math.max(5000, H.deadline - Date.now()) : null;
+      clearTimeout(H.turnTimer); clearTimeout(H.botTimer); H.deadline = 0;
+      toast('⏸ Гру поставлено на паузу');
+    } else {
+      H.paused = false;
+      H.resumeLeft = H.pausedLeft; H.pausedLeft = null; H.turnKey = null;
+      if (H.proceedPending) { H.proceedPending = false; clearTimeout(H.revealTimer); H.revealTimer = setTimeout(hostProceed, 1200); }
+      toast('▶ Гру продовжено');
+    }
+    hostChanged();
+  }
   function hostToLobby() {
+    H.paused = false; H.pausedLeft = H.resumeLeft = null; H.proceedPending = false;
     clearTimeout(H.revealTimer); H.revealTimer = null;
     H.game = null;
     H.seats = H.seats.filter(s => s.kind !== 'gone' && (s.kind !== 'human' || s.online));
@@ -358,6 +378,7 @@
   function stopHost() {
     clearTimeout(H.botTimer); clearTimeout(H.turnTimer); clearTimeout(H.revealTimer); clearTimeout(H.reopenTimer);
     H.revealTimer = null; H.turnKey = null; H.deadline = 0;
+    H.paused = false; H.pausedLeft = H.resumeLeft = null; H.proceedPending = false;
     H.seats.forEach(s => { if (s.conn) try { s.conn.close(); } catch (e) { /* */ } });
     H.specs.forEach(x => { try { x.conn.close(); } catch (e) { /* */ } });
     H.specs = [];
@@ -417,7 +438,7 @@
 
   function setView(v) {
     App.view = v;
-    App.deadline = v && v.turnLeft != null ? Date.now() + v.turnLeft : 0;
+    App.deadline = v && v.turnLeft != null && !v.paused ? Date.now() + v.turnLeft : 0;
     if (v && v.seat >= 0 && v.turn === v.seat && v.phase === 'play') {
       const key = v.round + ':' + v.turnNo;
       if (App.dingKey !== key) { App.dingKey = key; sfx.ding(); }
@@ -483,8 +504,10 @@
   function statusText(v) {
     const me = v.players[v.seat];
     if (v.phase === 'matchOver') return 'Гру завершено';
+    if (v.paused) return '⏸ <b>Гра на паузі</b> <span class="st-sub">' + (App.role === 'host' ? '— продовжити: «Гравці» → ▶ Продовжити гру' : '— чекаємо, поки хост продовжить') + '</span>';
     if (v.phase === 'reveal' && v.reveal) {
       const r = v.reveal;
+      if (r.timeout) return `${nameOf(v, r.loser)} <span class="st-bad">не встиг походити</span> — стріляє`;
       return r.liar ? `${nameOf(v, r.target)} <span class="st-bad">збрехав!</span> Стріляє ${nameOf(v, r.loser)}`
         : `${nameOf(v, r.target)} <span class="st-good">сказав правду!</span> Стріляє ${nameOf(v, r.loser)}`;
     }
@@ -546,7 +569,8 @@
     let html = `<div class="pile-under">${'<div class="back"></div>'.repeat(Math.min(5, Math.ceil(under / 2)))}</div>`;
     if (r) {
       html += `<div class="pile-top reveal">${r.cards.map((c, k) => cardHTML(c, (E.isTrue(c, v.table) ? 'ok-card' : 'bad-card') + ' flip')).join('')}</div>`;
-      html += `<div class="verdict ${r.liar ? 'bad' : 'good'}">${r.liar ? 'БРЕХНЯ!' : 'ПРАВДА'}</div>`;
+      if (!r.timeout) html += `<div class="verdict ${r.liar ? 'bad' : 'good'}">${r.liar ? 'БРЕХНЯ!' : 'ПРАВДА'}</div>`;
+      else html += `<div class="verdict bad">ЧАС ВИЙШОВ</div>`;
     } else if (v.last) {
       html += `<div class="pile-top">${'<div class="back"></div>'.repeat(v.last.n)}</div>`;
     }
@@ -602,7 +626,7 @@
       case 'call': return `${who}: <b class="call-word">«Брехун!»</b> → ${nameOf(v, e.target)}`;
       case 'reveal': return `${who} ${e.liar ? '<span class="st-bad">збрехав</span>' : '<span class="st-good">сказав правду</span>'}: ${e.cards.map(c => cardHTML(c, 'mini')).join('')}`;
       case 'shot': return e.hit ? `💥 ${who} — <b class="st-bad">БАХ!</b> вибуває` : `🔫 ${who} — клац, порожньо (${e.shots}/${E.CHAMBERS})`;
-      case 'timeout': return `${who} не встиг — за нього походив бот`;
+      case 'timeout': return e.shoot ? `⏱ ${who} не встиг за хвилину — стріляє` : `${who} не встиг — за нього походив бот`;
       case 'left': return `${who} виходить з гри`;
       case 'end': return e.seat >= 0 ? `🏆 Переможець — ${who}!` : 'Гру завершено';
       default: return '';
@@ -932,7 +956,8 @@ ${rd}
         return `<div class="pl-row"><span>${s.kind === 'host' ? '👑' : s.kind === 'bot' ? '🤖' : s.kind === 'gone' ? '🚪' : '👤'} <b>${esc(s.name)}</b>
           <span class="muted small">${s.kind === 'human' ? (s.online ? 'онлайн' : 'офлайн — ходить бот') : s.kind === 'bot' ? 'бот' : s.kind === 'gone' ? 'вийшов' : 'хост (ви)'}${p ? (p.alive ? ` · ${p.hand.length} ${E.cardsWordN(p.hand.length)}` : ' · вибув') : ''}</span></span>
           ${s.kind !== 'host' && s.kind !== 'gone' ? `<button class="btn small danger" data-kick="${i}">Кікнути</button>` : ''}</div>`;
-      }).join('') + '</div>' + (H.specs.length ? `<p class="muted small">Дивляться: ${H.specs.map(x => esc(x.name)).join(', ')}</p>` : '');
+      }).join('') + '</div>' + (H.specs.length ? `<p class="muted small">Дивляться: ${H.specs.map(x => esc(x.name)).join(', ')}</p>` : '')
+        + (H.game && H.game.phase !== 'matchOver' ? `<div class="row"><button class="btn ${H.paused ? 'primary' : ''}" data-host="pause">${H.paused ? '▶ Продовжити гру' : '⏸ Пауза'}</button></div>` : '');
     } else return;
     m.innerHTML = html;
     m.classList.toggle('wide', kind === 'rules' || kind === 'look' || kind === 'log');
@@ -987,6 +1012,7 @@ ${rd}
       if (o) { openInfo(o.dataset.open); return; }
       const h = e.target.closest('[data-host]');
       if (h && App.role === 'host' && h.dataset.host === 'lobby') { $('#modal-info').classList.add('hidden'); hostToLobby(); return; }
+      if (h && App.role === 'host' && h.dataset.host === 'pause') { hostTogglePause(); if (H.paused) openInfo('players'); else $('#modal-info').classList.add('hidden'); return; }
       if (e.target.closest('[data-leave]')) { $('#modal-info').classList.add('hidden'); leave(); }
       if (e.target.closest('[data-acct]')) { $('#modal-info').classList.add('hidden'); Account.open(); }
     });
@@ -1025,6 +1051,6 @@ ${rd}
     }
   }
 
-  window.LiarDebug = { App, H, E, act, hostCreate, hostAddBot, hostStart, hostChanged, hostKick, hostProceed, hostToLobby, openInfo, leave, showGun };
+  window.LiarDebug = { App, H, E, act, hostCreate, hostAddBot, hostStart, hostChanged, hostKick, hostProceed, hostToLobby, hostTogglePause, openInfo, leave, showGun };
   init();
 })();

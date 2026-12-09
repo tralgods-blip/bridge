@@ -122,21 +122,36 @@
       ev(st, { kind: 'reveal', seat: L.seat, cards: L.cards, liar, table: st.table },
         liar ? `${st.players[L.seat].name} збрехав: ${L.cards.map(c => RANK_SHORT[c.r]).join(' ')}.`
           : `${st.players[L.seat].name} сказав правду: ${L.cards.map(c => RANK_SHORT[c.r]).join(' ')}.`);
-      // постріл
-      const lp = st.players[loser];
-      lp.shots++;
-      // k-й постріл — у барабані k набоїв, крутять: шанс k/6 (6-й — напевно). force — лише для тестів
-      const hit = lp.force ? lp.force === 'hit' : Math.random() * CHAMBERS < lp.shots;
-      delete lp.force;
-      if (hit) { lp.alive = false; lp.hand = []; }
-      ev(st, { kind: 'shot', seat: loser, hit, shots: lp.shots },
-        hit ? `${lp.name} натискає на курок… БАХ! ${lp.name} вибуває.` : `${lp.name} натискає на курок… клац — порожньо (набоїв було ${lp.shots} з ${CHAMBERS}).`);
-      st.reveal = { caller: seat, target: L.seat, cards: L.cards, liar, loser, hit, shots: lp.shots };
+      const { hit, shots } = shoot(st, loser);
+      st.reveal = { caller: seat, target: L.seat, cards: L.cards, liar, loser, hit, shots };
       st.phase = 'reveal';
       st.turnNo++;
       return null;
     }
     return 'Невідома дія';
+  }
+
+  // постріл: k-й — у барабані k набоїв, крутять: шанс k/6 (6-й — напевно). force — лише для тестів
+  function shoot(st, i) {
+    const lp = st.players[i];
+    lp.shots++;
+    const hit = lp.force ? lp.force === 'hit' : Math.random() * CHAMBERS < lp.shots;
+    delete lp.force;
+    if (hit) { lp.alive = false; lp.hand = []; }
+    ev(st, { kind: 'shot', seat: i, hit, shots: lp.shots },
+      hit ? `${lp.name} натискає на курок… БАХ! ${lp.name} вибуває.` : `${lp.name} натискає на курок… клац — порожньо (набоїв було ${lp.shots} з ${CHAMBERS}).`);
+    return { hit, shots: lp.shots };
+  }
+  // не встиг походити за хвилину — стріляє сам; далі нова роздача
+  function timeoutShot(st) {
+    if (st.phase !== 'play') return 'Зараз не можна';
+    const i = st.turn, p = st.players[i];
+    ev(st, { kind: 'timeout', seat: i, shoot: true }, `${p.name} не встиг за хвилину — стріляє.`);
+    const { hit, shots } = shoot(st, i);
+    st.reveal = { caller: -1, target: -1, cards: [], liar: false, loser: i, hit, shots, timeout: true };
+    st.phase = 'reveal';
+    st.turnNo++;
+    return null;
   }
 
   // після анімації пострілу хост продовжує: нова роздача або кінець гри
@@ -198,7 +213,7 @@
 
   const LiarEngine = {
     TABLE_RANKS, RANK_NAME, RANK_PLURAL, RANK_SHORT, SUIT_SYM, MIN_PLAYERS, MAX_PLAYERS, HAND, CHAMBERS, TURN_MS,
-    deckFor, deckSizeFor, isTrue, cardsWord, cardsWordN, newMatch, startRound, act, proceed, timeoutTurn, removePlayer, view,
+    deckFor, deckSizeFor, isTrue, cardsWord, cardsWordN, newMatch, startRound, act, proceed, timeoutTurn, timeoutShot, removePlayer, view,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = LiarEngine;
   else root.LiarEngine = LiarEngine;

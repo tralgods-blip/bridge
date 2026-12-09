@@ -3,7 +3,7 @@
 <style>html,body{margin:0;height:100%;background:#000}iframe{border:0;width:100%;height:100%}</style></head>
 <body><iframe id="f"></iframe>
 <script>
-// ?n=6 гравців · &w=ширина · &step=кроків ботів · &gun=hit|miss · &shots=2 · &end · &reveal · &spec (я вибув)
+// ?n=6 гравців · &w=ширина · &step=кроків ботів · &gun=hit|miss · &timeout · &pause · &shots=2 · &end · &reveal · &spec (я вибув)
 const q = new URLSearchParams(location.search), n = +(q.get('n') || 6);
 localStorage.setItem('bridge.name', 'Я');
 localStorage.removeItem('liar.host.v1');
@@ -26,6 +26,8 @@ f.onload = () => {
   if (q.has('spec')) { g.players[0].alive = false; g.players[0].hand = []; g.players[0].shots = 4; }
   g.players.forEach((p, i) => { if (i % 3 === 2 && i !== g.turn) { p.alive = false; p.hand = []; p.shots = 3; } else if (i) p.shots = i % 4; });
   if (q.has('end')) { g.players.forEach((p, i) => { if (i !== 1) p.alive = false; }); g.phase = 'reveal'; g.reveal = { loser: 2, hit: true }; E.proceed(g); }
+  if (q.has('timeout')) { w.LiarDebug.App.animReady = true; if (q.get('timeout') === 'hit') g.players[g.turn].force = 'hit'; E.timeoutShot(g); }   // не встиг — стріляє
+  if (q.has('pause')) w.LiarDebug.H.paused = true;
   if (q.has('reveal') || q.has('gun')) {
     if (!g.last) { const t = g.turn; E.act(g, t, { type: 'play', cards: [g.players[t].hand[0].id, g.players[t].hand[1].id] }); }
     const lp = g.players[g.turn];

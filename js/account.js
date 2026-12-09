@@ -231,4 +231,20 @@
     });
   }
   root.Account = Account;
+
+  // GitHub Pages віддає сторінку з кешу до 10 хв — після оновлення гри браузер міг показати стару версію.
+  // Перевіряємо свіжу сторінку: версія скриптів інша — перезавантажуємо (лише раз і не посеред гри).
+  (function freshCheck() {
+    if (!/\.github\.io$/.test(location.hostname)) return;
+    const me = document.currentScript && document.currentScript.src.match(/account\.js\?v=(\d+)/);
+    if (!me) return;
+    fetch(location.pathname + '?fresh=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
+      const m = t.match(/account\.js\?v=(\d+)/);
+      if (!m || m[1] === me[1]) return;
+      let done = ''; try { done = sessionStorage.getItem('cards.reloadedFor') || ''; } catch (e) { /* ignore */ }
+      if (done === m[1] || Account.isBusy()) return;
+      try { sessionStorage.setItem('cards.reloadedFor', m[1]); } catch (e) { /* ignore */ }
+      location.reload();
+    }).catch(() => { /* ignore */ });
+  })();
 })(window);

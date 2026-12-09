@@ -1,0 +1,34 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><pre id="o"></pre><iframe id="f" src="../liar.html" style="width:1000px;height:700px"></iframe>
+<script>
+/* «Брехун»: пауза зупиняє ботів і час; не встиг — стріляє */
+const log = s => { document.getElementById('o').textContent += s + '\n'; fetch('/__e2e?' + encodeURIComponent(s)).catch(() => {}); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+document.getElementById('f').onload = async () => {
+  try {
+    const w = document.getElementById('f').contentWindow, D = w.LiarDebug;
+    w.Account.set('host', '1111', false);
+    D.hostCreate('Хост'); D.hostAddBot(); D.hostAddBot(); D.hostStart();
+    await sleep(300);
+    const g = D.H.game;
+    // хід переводимо на бота, ставимо паузу — бот не ходить
+    while (g.turn === 0 && g.phase === 'play') { D.act({ type: 'play', cards: [g.players[0].hand[0].id] }); await sleep(100); }
+    const no0 = g.turnNo;
+    D.hostTogglePause();
+    const st = w.document.getElementById('status').textContent;
+    await sleep(6000);
+    log('пауза: ходів за 6 с — ' + (g.turnNo - no0) + ', статус «' + st.slice(0, 20) + '», таймер схований: ' + w.document.getElementById('g-timer').classList.contains('hidden'));
+    const res = D.act({ type: 'call' });
+    D.hostTogglePause();
+    await sleep(6000);
+    log('після паузи боти ходять: ' + (g.turnNo > no0 || g.phase !== 'play'));
+    // таймаут: чекаємо свого ходу, підкручуємо таймер
+    D.H.game.phase === 'reveal' && D.hostProceed();
+    for (let k = 0; k < 40 && !(D.H.game.phase === 'play' && D.H.game.turn === 0); k++) await sleep(500);
+    const shots0 = D.H.game.players[0].shots;
+    D.E.timeoutShot(D.H.game); D.hostChanged();
+    const r = D.H.game.reveal;
+    log('не встиг: фаза ' + D.H.game.phase + ', стріляв ' + (r && r.loser === 0) + ', набоїв ' + shots0 + '→' + D.H.game.players[0].shots + ', статус «' + w.document.getElementById('status').textContent.slice(0, 40) + '»');
+    log('РЕЗУЛЬТАТ: OK');
+  } catch (e) { log('ПОМИЛКА: ' + e.message + ' ' + e.stack); }
+};
+</script></body></html>
