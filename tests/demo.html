@@ -22,6 +22,17 @@ f.onload = () => {
     for (let i = 0; i < (+q.get('bots') || 5); i++) w.BridgeDebug.hostAddBot();
     if (q.has('auto')) w.BridgeDebug.H.seats[0].auto = true;   // ?auto — за мене теж грає бот
     if (!q.has('lobby')) w.BridgeDebug.hostStart();
+    // ?ccw — хід проти годинникової; ?rev — мій хід, кидаю 9♠ (розворот з анімацією)
+    if (q.has('ccw')) { w.BridgeDebug.H.game.dir = -1; w.BridgeDebug.hostChanged(); }
+    if (q.has('rev')) {
+      const g = w.BridgeDebug.H.game;
+      g.turn = 0; g.phase = 'play'; g.demand = null; g.firstMove = false; g.pending = null;
+      g.discard.push({ s: 'S', r: '10', id: 'x10' }); g.run = { r: '10', n: 1 };
+      g.players[0].hand.push({ s: 'S', r: '9', id: 'r9' });
+      clearTimeout(w.BridgeDebug.H.botTimer);
+      w.BridgeDebug.hostChanged();
+      setTimeout(() => { w.BridgeDebug.App.animReady = true; w.BridgeDebug.act({ type: 'play', cards: ['r9'] }); }, 400);
+    }
     if (q.has('combo')) {
       // ?combo — мій хід, на столі 9♥, у руці дві дев'ятки й валет: вибираємо першу 9
       const g = w.BridgeDebug.H.game;

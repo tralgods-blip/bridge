@@ -1127,6 +1127,34 @@
       o.start(t + d); o.stop(t + d + len + .05);
     });
   }
+  // кільце напрямку — під справжній розмір столу (щоб стрілки не сплющувались)
+  function drawRing(ring) {
+    const W = Math.round(ring.clientWidth), Hh = Math.round(ring.clientHeight);
+    if (!W || !Hh || ring.dataset.size === W + 'x' + Hh) return;
+    ring.dataset.size = W + 'x' + Hh;
+    const m = 12, cx = W / 2, cy = Hh / 2, rx = cx - m, ry = cy - m, a = W < 500 ? 9 : 12;
+    // стрілки за годинниковою: зверху →, справа ↓, знизу ←, зліва ↑
+    const tri = (x, y, dx, dy) => `${x + dx * a},${y + dy * a} ${x - dx * a - dy * a * .75},${y - dy * a + dx * a * .75} ${x - dx * a + dy * a * .75},${y - dy * a - dx * a * .75}`;
+    ring.innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}">
+      <path class="dr-path" d="M${cx - rx},${cy} A${rx},${ry} 0 0 1 ${cx + rx},${cy} A${rx},${ry} 0 0 1 ${cx - rx},${cy}"/>
+      <g class="dr-arrows"><polygon points="${tri(cx, cy - ry, 1, 0)}"/><polygon points="${tri(cx + rx, cy, 0, 1)}"/>
+      <polygon points="${tri(cx, cy + ry, -1, 0)}"/><polygon points="${tri(cx - rx, cy, 0, -1)}"/></g></svg>`;
+  }
+  // розворот: кільце перевертається, у центрі — напис
+  function showReverse(v) {
+    const ring = $('#dir-ring');
+    ring.classList.remove('flip'); void ring.offsetWidth; ring.classList.add('flip');
+    setTimeout(() => ring.classList.remove('flip'), 1400);
+    const r = $('#table').getBoundingClientRect(), b = document.createElement('div');
+    b.className = 'rev-bubble';
+    b.innerHTML = `⇄ Розворот! <span>${v.dir === -1 ? '↺ проти годинникової' : '↻ за годинниковою'}</span>`;
+    b.style.left = (r.left + r.width / 2) + 'px'; b.style.top = (r.top + r.height / 2) + 'px';
+    document.body.appendChild(b);
+    b.animate([{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.15)', opacity: 1, offset: .2 },
+      { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .8 }, { transform: 'translate(-50%,-70%) scale(.95)', opacity: 0 }], { duration: 2000, fill: 'both' })
+      .finished.then(() => b.remove(), () => b.remove());
+    if (App.sound) { const a = audio(); if (a) { const t = a.currentTime; [[660, 0], [880, .09], [660, .18]].forEach(([f, d]) => { const o = a.createOscillator(), g = a.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.0001, t + d); g.gain.exponentialRampToValueAtTime(.18, t + d + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d + .14); o.connect(g).connect(a.destination); o.start(t + d); o.stop(t + d + .16); }); } }
+  }
   function renderWinner(v) {
     let o = document.getElementById('winner-banner');
     const r = v && v.phase === 'matchOver' && v.result;
@@ -1166,6 +1194,10 @@
     const lastMove = i => { for (let k = feed.length - 1; k >= 0; k--) if (feed[k].seat === i && MOVE_KINDS.includes(feed[k].kind)) return feed[k]; return null; };
     $('#g-code').textContent = App.code;
     $('#g-round').textContent = `Роздача ${v.round} · гра до ${v.limit} · хід ${v.dir === -1 ? '↺' : '↻'}`;
+    const ring = $('#dir-ring');
+    drawRing(ring);
+    ring.classList.toggle('ccw', v.dir === -1);
+    ring.title = v.dir === -1 ? 'Хід іде проти годинникової стрілки' : 'Хід іде за годинниковою стрілкою';
 
     // суперники сидять навколо столу за годинниковою стрілкою від мене (я — внизу):
     // ліва сторона (знизу вгору) → верх (зліва направо) → права сторона (згори вниз)
@@ -1350,6 +1382,7 @@
     a.finished.then(() => b.remove(), () => b.remove());
   }
   function animateEvents(fresh, v, prevRects) {
+    if (fresh.some(e => e.kind === 'reverse')) showReverse(v);
     const deckR = $('#deck').getBoundingClientRect();
     if (!deckR.width) return;
     const handR = $('#hand').getBoundingClientRect();
