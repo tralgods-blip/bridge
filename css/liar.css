@@ -133,3 +133,12 @@ body.liar .modal .log .card.mini { --cw: 22px; display: inline-flex; vertical-al
   .opp .o-gun .chambers i { width: 6px; height: 6px; }
 }
 #table-card .tc-deck { font-size: 11px; color: var(--muted); white-space: nowrap; margin-top: 2px; }
+
+/* спусковий гачок і палець */
+#gun-overlay .trigger { transform-box: fill-box; transform-origin: 50% 0%; }
+#gun-overlay .finger { transform-box: view-box; }
+/* я вибув — чорна віньєтка від країв до центру */
+body.liar-out::after { content: ''; position: fixed; inset: 0; z-index: 30; pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 18%, rgba(0, 0, 0, .55) 52%, rgba(0, 0, 0, .85) 78%, #000 100%);
+  animation: outFade 1.6s ease-out both; }
+@keyframes outFade { from { opacity: 0; } to { opacity: 1; } }

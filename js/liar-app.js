@@ -573,6 +573,7 @@
     Account.live('liar', App.role && App.code ? { role: App.role, code: App.code } : null);
     renderSoundBtn();
     if (!App.view) {
+      document.body.classList.remove('liar-out');
       $('#modal-phase').classList.add('hidden');
       renderWinner(null);
       App.gunId = (App.gunId || 0) + 1;
@@ -701,6 +702,9 @@
     pile.querySelectorAll('.pile-top .card.flip, .pile-top .back').forEach((el, k) => el.style.setProperty('--k', k - ((r ? r.cards.length : v.last ? v.last.n : 1) - 1) / 2));
 
     $('#status').innerHTML = statusText(v);
+    // я вибув — темна віньєтка по краях (після анімації пострілу, не під час неї)
+    { const mp = v.seat >= 0 ? v.players[v.seat] : null, dying = v.phase === 'reveal' && v.reveal && v.reveal.loser === v.seat && v.reveal.hit;
+      document.body.classList.toggle('liar-out', !!mp && !mp.alive && !dying && v.phase !== 'matchOver'); }
 
     // рука
     const myP = v.players[me];
@@ -864,6 +868,12 @@
       <rect x="158" y="98" width="64" height="2" rx="1" fill="#fff" opacity=".35"/>
     </g>
     <!-- спалах і дим -->
+    <!-- палець на спусковому гачку (з'являється, коли зводить курок) -->
+    <g class="finger" opacity="0">
+      <path d="M120 150 Q150 146 178 152 Q190 155 189 164 Q188 172 179 170" fill="none" stroke="#7a4a2c" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M120 150 Q150 146 178 152 Q190 155 189 164 Q188 172 179 170" fill="none" stroke="#e5ad85" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M126 147 Q150 144 172 148" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/>
+      <path d="M183 160 q4 3 2 7" fill="none" stroke="#c98a66" stroke-width="2" stroke-linecap="round"/></g>
     <g class="flash"><circle cx="478" cy="85" r="42" fill="url(#gFlash)"/>
       <path d="M462 85 l52 -30 l-16 24 l44 6 l-44 8 l18 26 l-54 -26 z" fill="#ffd54a"/><circle cx="466" cy="85" r="11" fill="#fffbe0"/></g>
     <g class="smoke"><circle cx="470" cy="80" r="10"/><circle cx="482" cy="72" r="14"/><circle cx="496" cy="62" r="18"/></g>
@@ -922,6 +932,7 @@ ${rd}
       document.body.appendChild(o);
       const g3 = o.querySelector('.gun-3d'), face = o.querySelector('.cyl-face'), who = o.querySelector('.gun-who');
       const hammer = o.querySelector('.hammer'), rot = o.querySelector('.cyl-rot');
+      const trigger = o.querySelector('.trigger'), finger = o.querySelector('.finger');
       const nb = Math.max(1, Math.min(E.CHAMBERS, e.shots || 1)), LOAD = 520, X = (nb - 1) * LOAD;   // скільки набоїв і на скільки довше заряджати
       const REST = 'rotateY(-22deg) rotateX(8deg) rotateZ(-2deg)';
       const FACE0 = 'translate(-50%,-50%) scale(.22) rotate(-90deg)', FACE1 = 'translate(-50%,-50%) translate(62%, 52%) scale(1) rotate(0deg)';
@@ -973,7 +984,15 @@ ${rd}
         who.innerHTML = mine ? '<span class="me-nick">Ви</span> натискаєте на курок…' : `${nameOf(v, e.seat)} натискає на курок…`;
         sfx.cock();
         anim(hammer, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(-28deg)' }], { duration: 220, fill: 'forwards' });
+        // палець лягає на гачок
+        finger.setAttribute('opacity', '1');
+        anim(finger, [{ transform: 'translate(-16px, 4px)', opacity: 0 }, { transform: 'translate(0, 0)', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' });
         o.classList.add('tense');
+      });
+      // 6½) тисне на гачок: гачок і палець — назад, до руків'я
+      at(5120 + X, () => {
+        anim(trigger, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(24deg)' }], { duration: 180, easing: 'ease-in', fill: 'forwards' });
+        anim(finger, [{ transform: 'translate(0, 0)', opacity: 1 }, { transform: 'translate(-10px, 1px)', opacity: 1 }], { duration: 180, easing: 'ease-in', fill: 'forwards' });
       });
       // 7) результат
       at(5300 + X, () => {
