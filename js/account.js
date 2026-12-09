@@ -7,7 +7,9 @@
   'use strict';
   const LS = 'cards.account.v1';
   // спільна база логінів (worker/accounts-worker.js); порожньо — без сервера, унікальність лише в межах кімнати
-  const API = root.ACCOUNTS_API || '';
+  // на сайті — спільна база; локально (тести) — лише якщо задано window.ACCOUNTS_API, щоб не засмічувати базу
+  const API = root.ACCOUNTS_API !== undefined ? root.ACCOUNTS_API
+    : /\.github\.io$/.test(location.hostname) ? 'https://cards-accounts.tralgods.workers.dev' : '';
   const API_ERR = {
     pin: 'Невірний PIN — або цей логін уже зайнятий іншим гравцем.',
     taken: 'Такий логін уже зайнятий іншим гравцем.',
