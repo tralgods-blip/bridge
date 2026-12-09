@@ -8,7 +8,7 @@
 <link rel="icon" href="img/icon-tab-32.png?v=3" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/icon-180.png?v=2">
 <meta name="theme-color" content="#0b4a2c">
-<link rel="stylesheet" href="css/style.css?v=55">
+<link rel="stylesheet" href="css/style.css?v=56">
 </head>
 <body>
 
@@ -19,17 +19,68 @@
     <div class="muted games-sub">Карти з друзями — без реєстрації, просто кодом кімнати</div>
     <div class="games-list">
       <button class="game-tile" id="go-bridge">
-        <span class="gt-ico">♠<span class="red">♥</span></span>
+        <span class="gt-art" id="art-bridge" aria-hidden="true"></span>
         <b>Брідж</b><span class="muted">Скинь усі карти першим. Шістки, вальти, тузи, «Брідж!»</span>
       </button>
       <a class="game-tile" href="liar.html">
-        <span class="gt-ico">★<span class="red">♦</span></span>
+        <span class="gt-art" id="art-liar" aria-hidden="true"></span>
         <b>Брехун</b><span class="muted">Клади карти сорочкою й блефуй. Спіймали — тягни курок</span>
       </a>
     </div>
   </div>
 </section>
 <script>
+  // ілюстрації в меню ігор — з тих самих карт, що й у грі
+  (function () {
+    var SYM = { S: '♠', C: '♣', D: '♦', H: '♥' }, SH = { J: 'В', Q: 'Д', K: 'К', A: 'Т' };
+    function card(r, s, cls, style) {
+      var red = s === 'H' || s === 'D', face = !!SH[r], lbl = SH[r] || r, sym = SYM[s];
+      return '<div class="card' + (red ? ' red' : '') + (face ? ' pic' : '') + (cls ? ' ' + cls : '') + '" style="' + (style || '') + '">'
+        + (face ? '<img class="c-img" src="img/cards/' + r + s + '.png" alt="">' : '<span class="c-mid">' + sym + '</span>')
+        + (!face || r === 'A' ? '<span class="c-tl">' + lbl + '<br>' + sym + '</span><span class="c-br">' + lbl + '<br>' + sym + '</span>' : '')
+        + '</div>';
+    }
+    // Брідж: на столі 6♠ → 9♠ → Д♠ внахлест; у руці віялом В В 8 8 6 6, К♠ вибраний (піднятий)
+    var hand = [['J', 'H'], ['J', 'C'], ['8', 'D'], ['K', 'S'], ['8', 'C'], ['6', 'H'], ['6', 'C']];
+    var fan = hand.map(function (c, i) {
+      var a = (i - 3) * 13;
+      return card(c[0], c[1], i === 3 ? 'gt-sel' : '', 'transform: rotate(' + a + 'deg)' + (i === 3 ? ' translateY(-14px)' : '') + ';');
+    }).join('');
+    var skin = '<defs><linearGradient id="gtSkin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7d2ab"/><stop offset=".6" stop-color="#e2a979"/><stop offset="1" stop-color="#b97a4c"/></linearGradient>'
+      + '<linearGradient id="gtCuff" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b5c8c"/><stop offset="1" stop-color="#1d2f4d"/></linearGradient></defs>';
+    // долоня позаду карт, великий палець — спереду, притискає віяло
+    var palm = '<svg class="gt-palm" viewBox="0 0 100 100">' + skin
+      + '<path d="M18 30 Q14 12 30 8 Q50 2 70 8 Q88 14 84 34 Q82 52 74 64 L70 82 L30 82 L26 62 Q18 48 18 30 Z" fill="url(#gtSkin)" stroke="#9c6b45" stroke-width="1.6"/>'
+      + '<path d="M70 20 Q80 24 80 34" fill="none" stroke="#9c6b45" stroke-width="1.2" opacity=".6"/>'
+      + '<rect x="26" y="78" width="48" height="20" rx="4" fill="url(#gtCuff)"/><rect x="26" y="78" width="48" height="4" rx="2" fill="#6f8fbf" opacity=".6"/></svg>';
+    var thumb = '<svg class="gt-thumb" viewBox="0 0 60 50">' + skin
+      + '<path d="M4 46 Q2 34 12 26 Q24 16 40 8 Q52 2 56 10 Q58 18 48 24 Q36 30 30 38 Q24 46 16 48 Z" fill="url(#gtSkin)" stroke="#9c6b45" stroke-width="1.5"/>'
+      + '<path d="M43 9 Q51 5 54 10 Q55 16 48 18 Q42 16 43 9 Z" fill="#fbe3cc" stroke="#c48d62" stroke-width="1"/></svg>';
+    document.getElementById('art-bridge').innerHTML =
+      '<span class="gt-table">' + card('6', 'S', '', 'transform: rotate(-10deg);') + card('9', 'S', '', 'left: 16px; top: -6px; transform: rotate(2deg);')
+      + card('Q', 'S', '', 'left: 32px; top: -12px; transform: rotate(13deg);') + '</span>'
+      + '<span class="gt-hand">' + palm + '<span class="gt-fan">' + fan + '</span>' + thumb + '</span>';
+    // Брехун: револьвер, відкриті Д і Т, вибраний король — у золотій рамці
+    var gun = '<svg class="gt-gun" viewBox="40 20 430 240"><defs>'
+      + '<linearGradient id="gtSteel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f6f9"/><stop offset=".2" stop-color="#b9c1cc"/><stop offset=".6" stop-color="#5f6874"/><stop offset="1" stop-color="#1f2329"/></linearGradient>'
+      + '<linearGradient id="gtDark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8f99a6"/><stop offset=".5" stop-color="#3d434c"/><stop offset="1" stop-color="#16191d"/></linearGradient>'
+      + '<linearGradient id="gtWood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c07a43"/><stop offset=".45" stop-color="#7b4220"/><stop offset="1" stop-color="#3a1c0b"/></linearGradient></defs>'
+      + '<rect x="228" y="60" width="230" height="11" rx="4" fill="url(#gtDark)"/><rect x="228" y="69" width="230" height="32" rx="7" fill="url(#gtSteel)"/>'
+      + '<rect x="236" y="74" width="214" height="4" rx="2" fill="#fff" opacity=".45"/><path d="M436 60 l4 -13 h9 l2 13 z" fill="url(#gtDark)"/>'
+      + '<rect x="228" y="100" width="160" height="13" rx="6.5" fill="url(#gtDark)"/>'
+      + '<path d="M104 56 L244 56 Q250 56 250 62 L250 122 Q250 128 244 128 L206 128 L190 152 L148 152 L136 138 L104 138 Z" fill="url(#gtSteel)"/>'
+      + '<path d="M114 60 L92 34 Q86 26 95 24 L104 26 L128 52 L128 60 Z" fill="url(#gtDark)"/>'
+      + '<path d="M148 138 Q144 190 196 184 Q222 180 212 140" fill="none" stroke="url(#gtSteel)" stroke-width="8" stroke-linecap="round"/>'
+      + '<path d="M170 138 Q164 160 176 174 Q186 158 184 138 Z" fill="url(#gtDark)"/>'
+      + '<path d="M106 132 L150 142 Q142 196 130 236 Q125 252 106 250 L70 246 Q52 243 58 226 Q80 178 96 134 Z" fill="url(#gtWood)"/>'
+      + '<path d="M96 134 Q80 180 58 226" fill="none" stroke="url(#gtDark)" stroke-width="6" stroke-linecap="round"/>'
+      + '<rect x="146" y="50" width="88" height="84" rx="12" fill="url(#gtSteel)" stroke="#16191d" stroke-width="1.5"/>'
+      + '<rect x="156" y="60" width="68" height="11" rx="5.5" fill="#20242a" opacity=".75"/><rect x="156" y="86" width="68" height="11" rx="5.5" fill="#20242a" opacity=".75"/>'
+      + '<rect x="156" y="112" width="68" height="11" rx="5.5" fill="#20242a" opacity=".75"/><circle cx="108" cy="192" r="6" fill="url(#gtSteel)" stroke="#222"/></svg>';
+    document.getElementById('art-liar').innerHTML = gun
+      + '<span class="gt-open">' + card('Q', 'H', '', 'transform: rotate(-9deg);') + card('A', 'S', '', 'left: 30px; transform: rotate(4deg);')
+      + card('K', 'D', 'gt-sel', 'left: 62px; top: -10px; transform: rotate(14deg);') + '</span>';
+  })();
   (function () {
     var q = new URLSearchParams(location.search), g = document.getElementById('games');
     document.getElementById('go-bridge').onclick = function () {
@@ -253,12 +304,12 @@
 </template>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/engine.js?v=55"></script>
-<script src="js/bot.js?v=55"></script>
-<script src="js/look.js?v=55"></script>
-<script src="js/turn.js?v=55"></script>
-<script src="js/account.js?v=55"></script>
-<script src="js/net.js?v=55"></script>
-<script src="js/app.js?v=55"></script>
+<script src="js/engine.js?v=56"></script>
+<script src="js/bot.js?v=56"></script>
+<script src="js/look.js?v=56"></script>
+<script src="js/turn.js?v=56"></script>
+<script src="js/account.js?v=56"></script>
+<script src="js/net.js?v=56"></script>
+<script src="js/app.js?v=56"></script>
 </body>
 </html>

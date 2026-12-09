@@ -723,3 +723,21 @@ body:has(#dir-ring) .o-badges .badge:not(.skip):not(.few) { background: rgba(10,
 .bar .acct-btn { display: inline-flex; align-items: center; gap: 4px; max-width: 140px; }
 .bar .acct-btn .acct-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 600px) { .bar .acct-btn .acct-t { display: none; } }
+
+/* ===== ілюстрації в меню ігор ===== */
+.gt-art { position: relative; display: block; width: 250px; height: 168px; margin: 4px 0 2px; }
+.gt-art .card { position: absolute; box-shadow: 0 3px 8px rgba(0, 0, 0, .5); }
+.gt-art .card.gt-sel { box-shadow: 0 0 0 3px var(--gold), 0 0 16px rgba(242, 193, 78, .7), 0 4px 10px rgba(0, 0, 0, .5); }
+/* Брідж: стіл зліва, рука справа */
+.gt-table { position: absolute; left: 10px; top: 58px; --cw: 46px; }
+.gt-table .card { left: 0; top: 0; }
+.gt-hand { position: absolute; right: -6px; top: 14px; width: 160px; height: 160px; }
+.gt-fan { position: absolute; left: 0; right: 0; top: 10px; height: 100px; --cw: 46px; }
+.gt-fan .card { left: calc(50% - 23px); top: 0; transform-origin: 50% 165%; }
+.gt-palm { position: absolute; left: 40px; top: 72px; width: 84px; height: 84px; }
+.gt-thumb { position: absolute; left: 44px; top: 82px; width: 52px; height: 44px; z-index: 2; filter: drop-shadow(1px 2px 2px rgba(0, 0, 0, .35)); }
+/* Брехун: револьвер знизу, карти над ним */
+.gt-gun { position: absolute; left: -6px; bottom: 0; width: 200px; height: 112px; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .5)); }
+.gt-open { position: absolute; right: 6px; top: 26px; width: 112px; height: 100px; --cw: 46px; }
+.gt-open .card { left: 0; top: 0; }
+@media (max-width: 600px) { .gt-art { transform: scale(.9); margin: -6px 0 -4px; } }
