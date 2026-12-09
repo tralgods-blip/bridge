@@ -281,6 +281,27 @@ checks['перший туз на столі — наступний пропус�
   const e = Engine.act(g, 0, { type: 'pass' });
   return (e || 'ok') + '; хід у ' + g.turn + ' (має бути 2)';
 })();
+checks['відкрита 7 не накрита — наступний бере; два тузи — двоє пропускають'] = (() => {
+  const g = Engine.newMatch([{ name: 'A' }, { name: 'B' }, { name: 'C' }], {});
+  g.turn = 0; g.phase = 'play'; g.firstMove = true; g.pending = null; g.dir = 1;
+  g.discard = [{ s: 'H', r: '7', id: 'o7' }]; g.run = { r: '7', n: 1 };
+  g.players[0].hand = [{ s: 'C', r: '9', id: 'x' }];
+  const b1 = g.players[1].hand.length;
+  Engine.act(g, 0, { type: 'pass' });
+  const r1 = 'наступний взяв ' + (g.players[1].hand.length - b1) + ' (1), хід у ' + g.turn;
+  const h = Engine.newMatch([{ name: 'A' }, { name: 'B' }, { name: 'C' }, { name: 'D' }], {});
+  h.turn = 0; h.phase = 'play'; h.firstMove = true; h.pending = null; h.dir = 1;
+  h.discard = [{ s: 'H', r: 'A', id: 'oa' }]; h.run = { r: 'A', n: 1 };
+  h.players[0].hand = [{ s: 'S', r: 'A', id: 'sa' }, { s: 'C', r: '9', id: 'x' }];
+  Engine.act(h, 0, { type: 'play', cards: ['sa'] });
+  return r1 + '; туз на туз: хід у ' + h.turn + ' (має бути 3)';
+})();
+checks['відкрита 6 — той, хто починає, мусить накрити'] = (() => {
+  let g = null;
+  for (let k = 0; k < 600 && !g; k++) { const t = Engine.newMatch([{ name: 'A' }, { name: 'B' }], {}); if (t.discard[0].r === '6') g = t; }
+  if (!g) return 'не випало';
+  return 'фаза ' + g.phase + ' (cover), canPass ' + Engine.view(g, g.turn).canPass;
+})();
 res.avgStepsPerRound = (res.steps / res.rounds).toFixed(1);
 out.className = res.errors.length ? 'bad' : 'ok';
 out.textContent = (res.errors.length ? 'ПОМИЛКИ\n' : 'OK\n') + JSON.stringify({ ...res, checks }, null, 2);

@@ -1,0 +1,10 @@
+<!DOCTYPE html><html><body style="margin:0"><iframe id="f" src="../index.html?room=ABCDE" style="width:100%;height:100vh;border:0"></iframe>
+<script>
+document.getElementById('f').onload = () => setTimeout(() => {
+  const w = document.getElementById('f').contentWindow, d = w.document;
+  w.Account.logout();
+  d.getElementById('in-name').value = 'Я';
+  d.getElementById('btn-create').click();   // без входу → вікно входу
+  if (location.search.includes('go')) { d.getElementById('in-login').value = 'Ostap'; d.getElementById('in-pin').value = '1234'; d.querySelector('[data-login-go]').click(); }
+}, 300);
+</script></body></html>

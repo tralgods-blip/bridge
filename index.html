@@ -8,7 +8,7 @@
 <link rel="icon" href="img/icon-tab-32.png?v=3" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/icon-180.png?v=2">
 <meta name="theme-color" content="#0b4a2c">
-<link rel="stylesheet" href="css/style.css?v=54">
+<link rel="stylesheet" href="css/style.css?v=55">
 </head>
 <body>
 
@@ -45,9 +45,9 @@
 
 <!-- ============ Старт ============ -->
 <section id="start" class="screen">
+  <button class="btn acct-btn acct-top" data-open="login"><span class="acct-ic">👤</span><span class="acct-t">Увійти</span></button>
   <div class="start-box">
     <h1 class="logo"><span>♠</span>Брідж<span class="red">♥</span></h1>
-    <div id="acct"></div>
     <label class="field">
       <span>Ваше ім'я</span>
       <input id="in-name" maxlength="16" autocomplete="nickname" placeholder="Наприклад, Остап">
@@ -118,6 +118,7 @@
     <span class="bar-code"><span class="bar-label">Кімната </span><b id="g-code"></b></span>
     <span id="g-round" class="muted"></span>
     <span class="grow"></span>
+    <button class="btn small acct-btn" data-open="login"><span class="acct-ic">👤</span><span class="acct-t"></span></button>
     <button id="btn-sound" class="btn small icon" title="Звук"></button>
     <button class="btn small host-only" data-open="players">Гравці</button>
     <button class="btn small" data-open="score">Рахунок</button>
@@ -183,12 +184,12 @@
     <li>Від 2 до 12 гравців. Колода — 36 карт, від шістки до туза:
         2–3 гравці — 1 колода, 4–6 — 2, 7–9 — 3, 10–12 — 4 колоди.</li>
     <li>Кожен отримує 5 карт. Той, хто починає (випадковий гравець), — 4, а його п'ята лягає відкритою на стіл.
-        Сама по собі ця карта ефекту <b>не має</b> (крім туза — див. нижче), але вона <b>ігрова</b>: якщо першим ходом накрити її картою того ж
+        Ця карта — <b>його</b>, і вона діє: <b>6</b> він мусить накрити сам, а якщо її не накрили — 7, 8, К♠ дають штраф наступному, туз — пропуск ходу.
+        Вона <b>ігрова</b>: якщо першим ходом накрити її картою того ж
         номіналу, вона рахується разом з ними (на <span class="rc" data-c="8C"></span> кладеш <span class="rc" data-c="8H"></span>
         — це дві вісімки: вибираєш, одному 4 карти чи двом по 2).</li>
-    <li><b>Перший хід:</b> відкриту карту можна накрити лише картою <b>того ж номіналу</b> (масть і валет тут не годяться),
-        або не накривати — кнопка «Пропустити», і хід переходить далі. Брати з колоди на першому ході не можна.
-        Виняток — <b>туз</b> (карта, що лише пропускає хід): якщо він відкритий на столі і його не накрили, наступний <b>пропускає хід</b>.</li>
+    <li><b>Перший хід</b> (якщо на столі не 6 і не валет): відкриту карту можна накрити лише картою <b>того ж номіналу</b> (масть і валет тут не годяться),
+        або не накривати — кнопка «Пропустити», і хід переходить далі. Брати з колоди на першому ході не можна.</li>
     <li>Решта — колода для добору. Коли вона закінчується, відбій (крім верхньої карти) перемішується в нову колоду.</li>
   </ul>
 
@@ -252,12 +253,12 @@
 </template>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/engine.js?v=54"></script>
-<script src="js/bot.js?v=54"></script>
-<script src="js/look.js?v=54"></script>
-<script src="js/turn.js?v=54"></script>
-<script src="js/account.js?v=54"></script>
-<script src="js/net.js?v=54"></script>
-<script src="js/app.js?v=54"></script>
+<script src="js/engine.js?v=55"></script>
+<script src="js/bot.js?v=55"></script>
+<script src="js/look.js?v=55"></script>
+<script src="js/turn.js?v=55"></script>
+<script src="js/account.js?v=55"></script>
+<script src="js/net.js?v=55"></script>
+<script src="js/app.js?v=55"></script>
 </body>
 </html>

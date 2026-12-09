@@ -80,7 +80,7 @@
     if (g.rev) c.push('<span class="fxc rev">⇄ розворот</span>');
     if (g.cover) c.push('<span class="fxc cover">накриваєш сам</span>');
     if (g.suit) c.push('<span class="fxc suit">замовляєш масть</span>');
-    if (g.take || g.skip) c.push(`<span class="fxc multi">${MULTI_TXT[g.multi] || ''}</span>`);
+    if (g.skip) c.push(`<span class="fxc multi">${MULTI_TXT[g.multi] || ''}</span>`);
     return c.join('') || '<span class="fxc none">без ефекту</span>';
   }
   function fxModalHTML(fx, editable) {
@@ -126,7 +126,7 @@
       const cur = H.fx[fe.k][fe.gi].suits;
       // спершу масті (невибрані лишаються окремим рядком зі старими налаштуваннями), потім дія — лише для вибраних
       if (fe.sel.length !== cur.length || fe.sel.some(c => !cur.includes(c))) hostSetSuits(fe.k, fe.gi, fe.sel);
-      hostSetFx(fe.k, fe.gi, { ...g });
+      hostSetFx(fe.k, fe.gi, { ...g, multi: g.skip ? g.multi : 'one' });   // без пропуску кілька карт — завжди одному за всі
       openInfo('fx');
     }
     renderFxSheet();
@@ -143,16 +143,16 @@
         <div class="muted small">${e.sel.length < 4 ? 'Невибрані масті стануть окремим рядком зі своїми налаштуваннями.' : 'Діє для всіх мастей.'}</div>
         <div class="fe-sec">Дія</div>
         ${tog('skip', 'Пропуск ходу', 'наступний гравець пропускає хід')}
+        ${g.skip ? `<div class="fe-sub col"><span>Якщо кинули кілька таких</span>
+          <div class="fe-seg">${[['one', 'Одному за всі'], ['spread', 'По черзі'], ['choose', 'На вибір']].map(([v, t]) =>
+            `<button class="${g.multi === v ? 'on' : ''}" data-fe-multi="${v}">${t}</button>`).join('')}</div>
+          <small class="muted">${g.multi === 'spread' ? 'кожна карта б’є наступного гравця по черзі' : g.multi === 'choose' ? 'вирішує той, хто кинув' : 'наступний отримує за кожну карту'}</small></div>` : ''}
         ${tog('rev', 'Розворот', 'хід іде в інший бік')}
         ${tog('cover', 'Накриваєш сам', 'після неї треба ще раз походити на неї')}
         ${tog('suit', 'Замовляєш масть', 'наступний кидає замовлену масть або валета')}
         ${tog('take', 'Береш карти', 'наступний бере карти з колоди')}
         ${g.take ? `<div class="fe-sub"><span>Скільки карт</span>
           <div class="fe-step"><button class="btn small" data-fe-n="-1">−</button><b>${g.take}</b><button class="btn small" data-fe-n="1">+</button></div></div>` : ''}
-        ${g.take || g.skip ? `<div class="fe-sub col"><span>Якщо кинули кілька таких</span>
-          <div class="fe-seg">${[['one', 'Одному за всі'], ['spread', 'По черзі'], ['choose', 'На вибір']].map(([v, t]) =>
-            `<button class="${g.multi === v ? 'on' : ''}" data-fe-multi="${v}">${t}</button>`).join('')}</div>
-          <small class="muted">${g.multi === 'spread' ? 'кожна карта б’є наступного гравця по черзі' : g.multi === 'choose' ? 'вирішує той, хто кинув' : 'наступний отримує за кожну карту'}</small></div>` : ''}
         <div class="row fe-btns"><button class="btn" data-fe-cancel>Скасувати</button><button class="btn primary" data-fe-ok>Готово</button></div>
       </div></div>`;
   }
@@ -197,9 +197,9 @@
     if (room) $('#in-code').value = room;
     renderResume();
 
-    $('#btn-create').onclick = () => { const n = needName(); if (n) hostCreate(n); };
+    $('#btn-create').onclick = () => { const n = needName(() => $('#btn-create').click()); if (n) hostCreate(n); };
     $('#btn-join').onclick = () => {
-      const n = needName();
+      const n = needName(() => $('#btn-join').click());
       if (!n) return;
       const code = Net.normCode($('#in-code').value);
       if (code.length < 4) { toast('Введіть код кімнати'); $('#in-code').focus(); return; }
@@ -208,43 +208,54 @@
     $('#in-code').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btn-join').click(); });
   }
 
-  function needName() {
-    if (!Account.ok) { toast('Спершу увійдіть: логін і PIN'); const l = $('#in-login'); if (l) l.focus(); return null; }
+  // без входу — спершу вікно входу, після нього дія продовжиться сама
+  function needLogin(after) {
+    if (Account.ok) return true;
+    App.afterLogin = after;
+    openInfo('login');
+    return false;
+  }
+  function needName(after) {
+    if (!needLogin(after)) return null;
     const n = cleanName($('#in-name').value);
     if (!n) { toast("Введіть своє ім'я"); $('#in-name').focus(); return null; }
     localStorage.setItem(LS_NAME, n);
     return n;
   }
 
-  // ---------- вхід: логін + постійний PIN (js/account.js) ----------
+  // ---------- вхід: логін + постійний PIN (js/account.js) — кнопка вгорі, вікно входу ----------
   function renderAcct() {
-    const box = $('#acct');
-    if (!box) return;
+    document.querySelectorAll('.acct-btn').forEach(b => {
+      b.classList.toggle('in', Account.ok);
+      b.title = Account.ok ? 'Акаунт: ' + Account.login : 'Увійти';
+      const t = b.querySelector('.acct-t');
+      if (t) t.textContent = Account.ok ? Account.login : 'Увійти';
+    });
+  }
+  function loginHTML() {
     if (Account.ok) {
-      box.innerHTML = `<div class="acct-in"><span class="acct-av">👤</span><span>Ви увійшли як <b>${esc(Account.login)}</b></span>
-        <button class="btn link" id="btn-logout">Вийти</button></div>`;
-      $('#btn-logout').onclick = () => { Account.logout(); renderAcct(); };
-      return;
+      const busy = !!App.role;
+      return `<h2>Акаунт</h2>
+        <div class="acct-in"><span class="acct-av">👤</span><span>Ви увійшли як <b>${esc(Account.login)}</b></span></div>
+        <p class="muted small">З іншого пристрою введіть той самий логін і PIN — і повернетесь на своє місце в грі (код кімнати — той самий).</p>
+        <div class="row">${busy ? '<span class="muted small">Щоб змінити акаунт, спершу вийдіть з кімнати.</span>' : '<button class="btn" data-logout>Вийти з акаунта</button>'}<button class="btn primary" data-close>Готово</button></div>`;
     }
-    box.innerHTML = `<div class="acct-box">
-        <div class="acct-h">Вхід</div>
-        <div class="acct-row">
-          <input id="in-login" maxlength="24" placeholder="Логін" autocomplete="username" autocapitalize="none" spellcheck="false">
-          <input id="in-pin" maxlength="4" placeholder="PIN" inputmode="numeric" type="password" autocomplete="current-password">
-          <button id="btn-login" class="btn primary">Увійти</button>
-        </div>
-        <div class="muted small">Логін і PIN із 4 цифр — постійні, придумайте їх один раз. З іншого пристрою (наприклад, з телефона) введіть ті самі — і повернетесь на своє місце в грі. Ім'я в грі — окремо, нижче.</div>
-      </div>`;
-    const go = () => {
-      const err = Account.set($('#in-login').value, $('#in-pin').value);
-      if (err) { toast(err); return; }
-      renderAcct();
-      if (!$('#in-name').value.trim()) $('#in-name').value = cleanName(Account.login);
-      toast('Вхід виконано: ' + Account.login);
-    };
-    $('#btn-login').onclick = go;
-    $('#in-pin').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-    $('#in-login').addEventListener('keydown', e => { if (e.key === 'Enter') $('#in-pin').focus(); });
+    return `<h2>Вхід</h2>
+      <p class="muted small">Логін і PIN із 4 цифр — постійні: придумайте їх один раз. З іншого пристрою (наприклад, з телефона) введіть ті самі — і повернетесь на своє місце в грі.</p>
+      <label class="field"><span>Логін</span><input id="in-login" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Наприклад, ostap"></label>
+      <label class="field"><span>PIN</span><input id="in-pin" maxlength="4" inputmode="numeric" type="password" autocomplete="current-password" placeholder="••••"></label>
+      <div class="row"><button class="btn" data-close>Скасувати</button><button class="btn primary" data-login-go>Увійти</button></div>`;
+  }
+  function doLogin() {
+    const err = Account.set($('#in-login').value, $('#in-pin').value);
+    if (err) { toast(err); return; }
+    $('#modal-info').classList.add('hidden');
+    renderAcct();
+    if (!$('#in-name').value.trim()) $('#in-name').value = cleanName(Account.login);
+    toast('Вхід виконано: ' + Account.login);
+    const f = App.afterLogin;
+    App.afterLogin = null;
+    if (f) setTimeout(f, 50);
   }
 
   // ---------- останні кімнати (кілька, щоб тест чи нова гра не стирали попередню) ----------
@@ -332,7 +343,7 @@
       b.onclick = e => {
         if (longShown) { e.preventDefault(); longShown = false; return; }   // затиснули — лише показали, хто там
         hideRoomPop();
-        if (!Account.ok) { toast('Спершу увійдіть: логін і PIN'); return; }
+        if (!needLogin(() => b.click())) return;
         if (r.role === 'host') hostResume(r.state);
         else {
           localStorage.setItem(LS_CLIENT, JSON.stringify({ code: r.code, name: r.name, token: r.token }));
@@ -966,6 +977,7 @@
   function renderAll() {
     keepAwake(!!(App.role && App.view));
     if (!App.view) renderWinner(null);
+    renderAcct();
     if (!App.role) { show('start'); return; }
     if (App.view) { show('game'); renderGame(App.view); }
     else { show('lobby'); renderLobby(App.lobby); $('#modal-phase').classList.add('hidden'); App.phaseKey = ''; }
@@ -1861,6 +1873,7 @@
     let html = '<button class="btn small close" data-close>✕</button>';
     const v = App.view;
     if (kind === 'rules') html += rulesHTML();
+    else if (kind === 'login') html += loginHTML();
     else if (kind === 'score' && v) {
       const order = v.players.map((p, i) => ({ p, i })).sort((a, b) => b.p.total - a.p.total);
       html += `<h2>Рахунок</h2><table class="res-table"><tr><th>#</th><th>Гравець</th><th class="num">Карт</th><th class="num">Очки</th></tr>`
@@ -1927,6 +1940,14 @@
     m.classList.toggle('wide', kind === 'rules' || kind === 'players' || kind === 'fx' || kind === 'look');
     if (kind === 'look') paintLookTiles(m);
     box.classList.remove('hidden');
+    if (kind === 'login') {
+      const li = m.querySelector('#in-login'), pi = m.querySelector('#in-pin');
+      if (li) {
+        setTimeout(() => li.focus(), 50);
+        li.addEventListener('keydown', e => { if (e.key === 'Enter') pi.focus(); });
+        pi.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+      }
+    }
     const lv = m.querySelector('.logview');
     if (lv) lv.scrollTop = lv.scrollHeight;
   }
@@ -2053,7 +2074,9 @@
       if (o) openInfo(o.dataset.open);
     });
     $('#modal-info').addEventListener('click', e => {
-      if (e.target.id === 'modal-info' || e.target.closest('[data-close]')) { $('#modal-info').classList.add('hidden'); App.fxEdit = null; renderFxSheet(); return; }
+      if (e.target.id === 'modal-info' || e.target.closest('[data-close]')) { $('#modal-info').classList.add('hidden'); App.fxEdit = null; App.afterLogin = null; renderFxSheet(); return; }
+      if (e.target.closest('[data-login-go]')) { doLogin(); return; }
+      if (e.target.closest('[data-logout]')) { if (!App.role) { Account.logout(); renderAcct(); openInfo('login'); } return; }
       const kb = e.target.closest('[data-kick]');
       if (kb) {
         // два натиски — щоб не кікнути випадково

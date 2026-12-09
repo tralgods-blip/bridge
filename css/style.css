@@ -714,3 +714,12 @@ body:has(#dir-ring) .o-badges .badge:not(.skip):not(.few) { background: rgba(10,
 .fx-sheet .fe-btns { position: sticky; bottom: -16px; margin: 14px -18px -16px; padding: 12px 18px 16px; background: linear-gradient(transparent, #123d29 30%); }
 @media (max-width: 600px) { .fx-sheet .fe-btns { bottom: calc(-16px - env(safe-area-inset-bottom)); padding-bottom: calc(16px + env(safe-area-inset-bottom)); } }
 @media (max-width: 420px) { .acct-row { flex-wrap: wrap; } .acct-row #btn-login { flex: 1 1 100%; } }
+
+/* кнопка акаунта вгорі */
+.acct-top { position: absolute; top: 12px; right: 12px; z-index: 5; display: inline-flex; align-items: center; gap: 6px; }
+#start { position: relative; }
+.acct-btn .acct-ic { font-size: 15px; }
+.acct-btn:not(.in) { border-color: var(--gold); color: var(--gold); }
+.bar .acct-btn { display: inline-flex; align-items: center; gap: 4px; max-width: 140px; }
+.bar .acct-btn .acct-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 600px) { .bar .acct-btn .acct-t { display: none; } }

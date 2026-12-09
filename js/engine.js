@@ -168,6 +168,11 @@
       `— Роздача ${st.round}. Починає ${st.players[starter].name}, на столі ${cardName(first)}.`);
     // на столі валет — той, хто починає, одразу замовляє масть (валет вважається його)
     if (first.r === 'J') { st.phase = 'suit'; st.firstMove = false; }
+    // на столі шістка (карта «накриваєш сам») — той, хто починає, мусить її накрити
+    else if (fxGroup(st.fx || DEFAULT_FX, first.r, first.s).cover) {
+      st.phase = 'cover'; st.firstMove = false;
+      log(st, `${st.players[starter].name} має накрити ${RANK_SHORT[first.r]} (${SUIT_NAME[first.s]}).`);
+    }
   }
 
   // пересадка між роздачами: новий порядок місць perm (newIdx → oldIdx); у стрічці номери місць переписуються
@@ -363,9 +368,9 @@
         if (hasPlay(st)) return 'Є чим накрити — ходіть';
         ev(st, { seat: seat, kind: 'firstpass' }, `${p.name} не накриває першу карту — хід далі.`);
         {
-          // відкрита карта — того, хто починає: якщо вона лише пропускає хід (туз), наступний пропускає хід
+          // відкрита карта — того, хто починає: не накрив — вона діє сама (туз — пропуск, 7/8/К♠ — беруть)
           const oc = top(st), fx = st.fx || DEFAULT_FX, f = fxGroup(fx, oc.r, oc.s);
-          if (f.skip && !f.take) { st.pending = { r: oc.r, n: 1, g: fxGroupIdx(fx, oc.r, oc.s), gn: 1 }; applyEffects(st); }
+          if (f.take || f.skip) { st.pending = { r: oc.r, n: 1, g: fxGroupIdx(fx, oc.r, oc.s), gn: 1 }; applyEffects(st); }
         }
         advance(st);
         return null;
