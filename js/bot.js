@@ -64,7 +64,7 @@
     const hand = v.hand;
     const playable = hand.filter(c => v.playable.includes(c.id));
     if (!playable.length) return null;
-    const next = v.players[(v.seat + 1) % v.players.length];
+    const next = v.players[((v.seat + (v.dir || 1)) % v.players.length + v.players.length) % v.players.length];
     const threat = next.count <= 2;
     const hasNonJack = playable.some(c => c.r !== 'J');
     let best = null, bestScore = -Infinity;
@@ -83,7 +83,7 @@
 
   function decide(v) {
     if (v.turn !== v.seat) return null;
-    const next = v.players[(v.seat + 1) % v.players.length];
+    const next = v.players[((v.seat + (v.dir || 1)) % v.players.length + v.players.length) % v.players.length];
     switch (v.phase) {
       case 'suit': return { type: 'suit', suit: bestSuit(v.hand) };
       case 'eight': return { type: 'eight', mode: next.count <= 3 ? 'one' : 'spread' };

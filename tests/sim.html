@@ -187,6 +187,72 @@ checks['на столі валет — той, хто починає, замов
 })();
 checks['сусід не бачить, які карти взято'] = !Engine.view(st, o).feed.some(e => e.ids);
 checks['свої взяті карти видно'] = Engine.view(st, t).feed.some(e => e.kind === 'draw' && e.ids && e.ids.length);
+// ---- нові правила (2026-12-09) ----
+const mk3 = () => { const g = Engine.newMatch([{ name: 'A' }, { name: 'B' }, { name: 'C' }], {}); g.firstMove = false; g.phase = 'play'; g.demand = null; g.pending = null; g.turn = 0; g.turnCards = []; return g; };
+checks['9♠ розвертає хід, 9♦ — ні'] = (() => {
+  const g = mk3();
+  g.players[0].hand = [{ s: 'S', r: '9', id: 's9' }, { s: 'H', r: 'Q', id: 'q' }];
+  g.discard.push({ s: 'S', r: '10', id: 't' }); g.run = { r: '10', n: 1 };
+  Engine.act(g, 0, { type: 'play', cards: ['s9'] });
+  const r1 = 'після 9♠: хід у ' + g.turn + ' (має бути 2), dir ' + g.dir;
+  const h = mk3();
+  h.players[0].hand = [{ s: 'D', r: '9', id: 'd9' }, { s: 'H', r: 'Q', id: 'q' }];
+  h.discard.push({ s: 'D', r: '10', id: 't' }); h.run = { r: '10', n: 1 };
+  Engine.act(h, 0, { type: 'play', cards: ['d9'] });
+  const k = mk3();
+  k.players[0].hand = [{ s: 'S', r: '9', id: 's9' }, { s: 'H', r: '9', id: 'h9' }, { s: 'H', r: 'Q', id: 'q' }];
+  k.discard.push({ s: 'S', r: '10', id: 't' }); k.run = { r: '10', n: 1 };
+  Engine.act(k, 0, { type: 'play', cards: ['s9', 'h9'] });
+  return r1 + '; після 9♦: хід у ' + h.turn + ' (має бути 1); 9♠+9♥: хід у ' + k.turn + ' (має бути 1)';
+})();
+checks['7 після розвороту б’є попереднього'] = (() => {
+  const g = mk3(); g.dir = -1;
+  g.players[0].hand = [{ s: 'H', r: '7', id: 'h7' }, { s: 'H', r: 'Q', id: 'q' }];
+  g.discard.push({ s: 'H', r: '10', id: 't' }); g.run = { r: '10', n: 1 };
+  const b2 = g.players[2].hand.length;
+  Engine.act(g, 0, { type: 'play', cards: ['h7'] });
+  return 'гравець 2 взяв ' + (g.players[2].hand.length - b2) + ' (має бути 1), хід у ' + g.turn;
+})();
+checks['не встиг накрити 6: бере до накриття, 6 у руку, хід далі'] = (() => {
+  const g = mk3();
+  g.players[0].hand = [{ s: 'H', r: '6', id: 'h6' }, { s: 'C', r: 'Q', id: 'q' }];
+  g.discard.push({ s: 'H', r: '10', id: 't' }); g.run = { r: '10', n: 1 };
+  g.deck = [{ s: 'H', r: 'A', id: 'ha' }, { s: 'D', r: 'K', id: 'dk' }, { s: 'C', r: '8', id: 'c8' }];
+  Engine.act(g, 0, { type: 'play', cards: ['h6'] });
+  const ph = g.phase;
+  Engine.timeoutTurn(g);
+  const hand = g.players[0].hand.map(c => c.id).join(',');
+  return 'фаза ' + ph + ' → хід у ' + g.turn + '; рука: ' + hand + ' (має бути q,c8,dk,ha,h6); зверху ' + g.discard[g.discard.length - 1].id + ', run ' + JSON.stringify(g.run);
+})();
+checks['«Брідж» з 7 зверху — наступний спершу бере'] = (() => {
+  const g = mk3();
+  g.players[0].hand = [{ s: 'H', r: '7', id: 'h7' }, { s: 'D', r: '7', id: 'd7' }, { s: 'C', r: 'Q', id: 'q' }];
+  g.discard.push({ s: 'S', r: '7', id: 'a' }, { s: 'C', r: '7', id: 'b' }); g.run = { r: '7', n: 2 };
+  const b1 = g.players[1].hand.length;
+  Engine.act(g, 0, { type: 'play', cards: ['h7', 'd7'] });
+  const ph = g.phase;
+  Engine.act(g, 0, { type: 'bridge', call: true });
+  return 'фаза ' + ph + ' → ' + g.phase + ', наступний взяв ' + (g.players[1].hand.length - b1) + ' (має бути 2), його очки +' + g.result.hands[1].pts;
+})();
+checks['«Брідж» з двома 8 (на вибір) — вибір, потім кінець'] = (() => {
+  const g = mk3();
+  g.players[0].hand = [{ s: 'H', r: '8', id: 'h8' }, { s: 'D', r: '8', id: 'd8' }, { s: 'C', r: 'Q', id: 'q' }];
+  g.discard.push({ s: 'S', r: '8', id: 'a' }, { s: 'C', r: '8', id: 'b' }); g.run = { r: '8', n: 2 };
+  Engine.act(g, 0, { type: 'play', cards: ['h8', 'd8'] });
+  Engine.act(g, 0, { type: 'bridge', call: true });
+  const ph = g.phase, b1 = g.players[1].hand.length;
+  Engine.act(g, 0, { type: 'eight', mode: 'one' });
+  return 'після «Брідж»: ' + ph + '; після вибору: ' + g.phase + ', наступний взяв ' + (g.players[1].hand.length - b1) + ' (має бути 4)';
+})();
+checks['кінець гри — програвший з найбільшими очками'] = (() => {
+  const g = mk3(); g.limit = 50;
+  g.players[0].total = 10; g.players[1].total = 45; g.players[2].total = 20;
+  g.players[0].hand = []; g.players[1].hand = [{ s: 'S', r: 'K', id: 'ks' }]; g.players[2].hand = [{ s: 'H', r: '6', id: 'x' }];
+  g.players[0].hand = [{ s: 'H', r: '10', id: 'last' }];
+  g.discard.push({ s: 'H', r: '9', id: 't' }); g.run = { r: '9', n: 1 };
+  Engine.act(g, 0, { type: 'play', cards: ['last'] });
+  return 'фаза ' + g.phase + ', програв: ' + JSON.stringify(g.result.losers) + ' (має бути [1])';
+})();
 res.avgStepsPerRound = (res.steps / res.rounds).toFixed(1);
 out.className = res.errors.length ? 'bad' : 'ok';
 out.textContent = (res.errors.length ? 'ПОМИЛКИ\n' : 'OK\n') + JSON.stringify({ ...res, checks }, null, 2);

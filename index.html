@@ -8,7 +8,7 @@
 <link rel="icon" href="img/icon-tab-32.png?v=3" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/icon-180.png?v=2">
 <meta name="theme-color" content="#0b4a2c">
-<link rel="stylesheet" href="css/style.css?v=47">
+<link rel="stylesheet" href="css/style.css?v=48">
 </head>
 <body>
 
@@ -212,17 +212,21 @@
     <li><b>Є чим ходити</b> — кнопка зелена: можна все одно брати з колоди по одній карті, але потім треба походити.</li>
     <li>На хід — <b>2 хвилини</b> (видно таймер). Не встиг — береш <b>2 карти</b>, і хід переходить наступному.
         Якщо в цей час треба було вибрати масть для валета, вона вибирається сама.</li>
+    <li>Не встиг <b>накрити шістку</b> — береш з колоди, доки не з'явиться чим її накрити, шістка повертається тобі в руку,
+        і хід переходить наступному.</li>
   </ul>
 
   <h3>Спецкарти</h3>
   <p class="muted small">Так діють карти в цій грі (хост може змінити штрафи в лобі — кнопка «Штрафи карт»).
-     Дами, королі (крім пікового), 9 і 10 за стандартом — звичайні карти.</p>
+     Дами, королі (крім пікового), 10, 9♦ і 9♣ за стандартом — звичайні карти.
+     <b>9♠ і 9♥ розвертають хід</b> в інший бік (дві такі разом — напрямок не змінюється).</p>
   <table class="rules-table" id="rules-fx"></table>
 
   <h3>«Брідж»</h3>
   <p>Коли на столі <b>підряд</b> лежать карти одного номіналу (їх можуть класти різні гравці):
      <b>4</b> карти при 1–2 колодах, <b>6</b> — при 3 колодах, <b>8</b> — при 4. Той, хто поклав останню, може сказати
-     <b>«Брідж»</b> — усі відкривають карти й рахують очки. Або грати далі.</p>
+     <b>«Брідж»</b> — усі відкривають карти й рахують очки. Або грати далі.
+     Якщо зверху штрафні карти (7, 8, К♠…), той, кому дістався штраф, <b>спершу бере карти</b>, а вже потім рахують очки.</p>
   <div class="rule-ex"><span class="rc" data-c="9H"></span><span class="rc" data-c="9C"></span><span class="rc" data-c="9D"></span><span class="rc" data-c="9S"></span>
     <span class="arr">→</span> <b>«Брідж!»</b></div>
 
@@ -231,7 +235,7 @@
      Кожен додає собі очки за карти в руці:</p>
   <table class="rules-table pts" id="rules-pts"></table>
   <p>Гра йде до ліміту, який задає хост (200, 500, 1000…). Щойно хтось його досягне — гра закінчується,
-     перемагає той, у кого <b>найменше</b> очок.</p>
+     <b>програє</b> той, у кого <b>найбільше</b> очок.</p>
 
   <h3>Кімната</h3>
   <ul>
@@ -244,11 +248,11 @@
 </template>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/engine.js?v=47"></script>
-<script src="js/bot.js?v=47"></script>
-<script src="js/look.js?v=47"></script>
-<script src="js/turn.js?v=47"></script>
-<script src="js/net.js?v=47"></script>
-<script src="js/app.js?v=47"></script>
+<script src="js/engine.js?v=48"></script>
+<script src="js/bot.js?v=48"></script>
+<script src="js/look.js?v=48"></script>
+<script src="js/turn.js?v=48"></script>
+<script src="js/net.js?v=48"></script>
+<script src="js/app.js?v=48"></script>
 </body>
 </html>

@@ -60,7 +60,16 @@ async function until(fn, ms, what) {
     log(`ходів людей ${moves}, перевірок ${shots}, раундів ${hv.round}, фаза ${hv.phase}`);
     log('у гравця та сама фаза: ' + (bv.phase === hv.phase) + ', переможець: ' + (hv.result ? hv.players[hv.result.winners[0]].name : '—'));
     log('гравець бачить лише свої карти: ' + (!('hand' in bv.players[0])));
-    log(hv.phase === 'matchOver' && bv.phase === 'matchOver' ? 'E2E OK' : 'E2E FAIL');
+    // «Нова гра» → лобі → «Почати»: гравець має отримати новий стіл, без фінального вікна
+    a.document.querySelector('#modal-phase [data-host="lobby"]').click();
+    await until(() => b.LiarDebug.App.lobby && !b.LiarDebug.App.view, 15000, 'гравець у лобі після «Нова гра»');
+    const bd = b.document, vis = id => !bd.getElementById(id).classList.contains('hidden');
+    log(`гравець після «Нова гра»: лобі ${vis('lobby')}, фінальне вікно ${vis('modal-phase')}, банер ${!!bd.getElementById('winner-banner')}`);
+    a.document.getElementById('btn-start').click();
+    await until(() => b.LiarDebug.App.view && b.LiarDebug.App.view.round === 1 && b.LiarDebug.App.view.phase === 'play', 15000, 'гравець отримав нову гру');
+    await sleep(500);
+    log(`гравець у новій грі: стіл ${vis('game')}, фінальне вікно ${vis('modal-phase')}, банер ${!!bd.getElementById('winner-banner')}, карт ${b.LiarDebug.App.view.hand.length}`);
+    log(hv.phase === 'matchOver' && vis('game') && !vis('modal-phase') && !bd.getElementById('winner-banner') ? 'E2E OK' : 'E2E FAIL');
   } catch (e) { log('ПОМИЛКА: ' + e.message); }
 })();
 </script>

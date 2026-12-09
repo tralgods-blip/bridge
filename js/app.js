@@ -55,6 +55,7 @@
     if (k === 'J') parts.push('кладеться на будь-яку карту');
     if (f.cover) parts.push('мусиш сам її накрити — тією ж мастю, таким самим номіналом або валетом; нема — береш з колоди, доки не накриєш');
     if (f.suit) parts.push('замовляєш масть — наступний мусить кинути її (або валета)');
+    if (f.rev) parts.push('хід розвертається в інший бік (дві разом — напрямок не змінюється)');
     if (f.take || f.skip) {
       parts.push('наступний ' + [f.take ? `бере ${f.take} ${E.cardsWord(f.take)}` : '', f.skip ? 'пропускає хід' : ''].filter(Boolean).join(' і '));
       parts.push(f.multi === 'spread' ? 'кілька таких — по одній наступним гравцям по черзі'
@@ -91,12 +92,13 @@
         <td><label class="chk"><input type="checkbox" data-k="${k}" data-gi="${gi}" data-f="skip"${g.skip ? ' checked' : ''}${dis}> пропуск</label></td>
         <td>${sel(k, gi, 'multi', [['one', 'одному за всі'], ['spread', 'по черзі'], ['choose', 'на вибір']], g.multi)}</td>
         <td>${sel(k, gi, 'special', [['', '—'], ['cover', 'сам накриває'], ['suit', 'замовляє масть']], special)}</td>
+        <td><label class="chk"><input type="checkbox" data-k="${k}" data-gi="${gi}" data-f="rev"${g.rev ? ' checked' : ''}${dis}> ⇄</label></td>
         <td><input class="fx-pts" type="text" inputmode="numeric" maxlength="3" value="${g.pts}" data-k="${k}" data-gi="${gi}" data-f="pts"${dis}></td></tr>`;
     })).join('');
     return `<h2>Штрафи карт</h2>
       <p class="muted small">${editable ? 'Що робить кожна карта, коли її кидають, і скільки очок вона дає в руці наприкінці. Натисніть на карту, щоб вибрати масті рядка. Змінювати можна до початку гри.' : H.game || App.view ? 'Діють у цій грі.' : 'Змінює хост у лобі.'}</p>
       <div class="fx-wrap"><table class="fx-table">
-        <tr><th>Карта</th><th>Наступний бере</th><th>Пропуск ходу</th><th>Кілька разом</th><th>Особливе</th><th>Очки</th></tr>${rows}</table></div>
+        <tr><th>Карта</th><th>Наступний бере</th><th>Пропуск ходу</th><th>Кілька разом</th><th>Особливе</th><th>Розворот</th><th>Очки</th></tr>${rows}</table></div>
       <p class="muted small">Валет завжди кладеться на будь-яку карту. Якщо номінал розділено за мастями, штраф дає верхня карта,
         а рахуються лише карти її рядка, що лежать зверху підряд. «Кілька разом»: <i>одному за всі</i> — наступний отримує за кожну карту;
         <i>по черзі</i> — кожна карта б'є наступного гравця; <i>на вибір</i> — вирішує той, хто кинув.</p>
@@ -926,7 +928,7 @@
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && App.view) keepAwake(true); });
 
-  const MOVE_KINDS = ['play', 'draw', 'hit', 'suit', 'pass', 'skipped', 'start', 'timeout', 'firstpass'];
+  const MOVE_KINDS = ['play', 'draw', 'hit', 'suit', 'pass', 'skipped', 'start', 'timeout', 'firstpass', 'reverse'];
 
   // вигляд від хоста: залишок часу ходу перераховуємо у свій годинник
   function setView(v) {
@@ -975,7 +977,10 @@
       case 'suit': return `${who} замовляє ${suitHTML(e.suit)} ${E.SUIT_NAME[e.suit]}`;
       case 'pass': return `${who}: нема чим ходити, колода порожня`;
       case 'firstpass': return `${who} не накриває першу карту — хід далі`;
-      case 'timeout': return `${who} пропускає хід (не встиг за 2 хв)` + (e.n ? ` і бере ${e.n} ${E.cardsWord(e.n)}` : ' — колода порожня');
+      case 'timeout':
+        if (e.cover) return `${who} не встиг накрити ${e.six ? cardHTML(e.six, 'mini') : 'шістку'}` + (e.n ? ` — бере ${e.n} ${E.cardsWord(e.n)}` : '') + (e.back && e.back.length ? ', шістка повертається в руку' : '') + ', хід далі';
+        return `${who} пропускає хід (не встиг за 2 хв)` + (e.n ? ` і бере ${e.n} ${E.cardsWord(e.n)}` : ' — колода порожня');
+      case 'reverse': return `⇄ хід розвертається — тепер ${e.dir === 1 ? 'за годинниковою ↻' : 'проти годинникової ↺'}`;
       case 'skipped': return `${who} пропускає хід`;
       case 'nobridge': return `${who} не каже «Брідж»`;
       case 'end': return e.reason === 'bridge' ? `${who} каже «Брідж!»` : e.reason === 'stuck' ? 'Ніхто не може ходити — кінець роздачі' : `${who}: карти закінчились!`;
@@ -1093,22 +1098,53 @@
     };
     requestAnimationFrame(step);
   }
+  // кінець гри: «Програв» — сумна музика, без конфеті
+  function sadTrombone() {
+    if (navigator.vibrate) try { navigator.vibrate([300, 120, 300, 120, 700]); } catch (e) { /* ignore */ }
+    if (!App.sound) return;
+    const a = audio();
+    if (!a) return;
+    const t = a.currentTime;
+    // «уа-уа-уа-уааа»: чотири ноти вниз, остання довга з вібрато
+    [[392, 0, .42], [370, .48, .42], [349.2, .96, .42], [329.6, 1.44, 1.5]].forEach(([f, d, len], k) => {
+      const o = a.createOscillator(), g = a.createGain(), lp = a.createBiquadFilter();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f * 1.03, t + d);
+      o.frequency.exponentialRampToValueAtTime(f, t + d + .12);
+      if (k === 3) {
+        const lfo = a.createOscillator(), lg = a.createGain();
+        lfo.frequency.value = 5.5; lg.gain.value = 7;
+        lfo.connect(lg).connect(o.frequency);
+        lfo.start(t + d + .3); lfo.stop(t + d + len);
+        o.frequency.exponentialRampToValueAtTime(f * .9, t + d + len);
+      }
+      lp.type = 'lowpass'; lp.frequency.value = 1100;
+      g.gain.setValueAtTime(0.0001, t + d);
+      g.gain.exponentialRampToValueAtTime(.22, t + d + .06);
+      g.gain.setValueAtTime(.2, t + d + len * .7);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d + len);
+      o.connect(lp).connect(g).connect(a.destination);
+      o.start(t + d); o.stop(t + d + len + .05);
+    });
+  }
   function renderWinner(v) {
     let o = document.getElementById('winner-banner');
     const r = v && v.phase === 'matchOver' && v.result;
-    document.body.classList.toggle('has-winner', !!(r && r.winners && r.winners.length));
-    if (!r || !r.winners || !r.winners.length) { if (o) o.remove(); return; }
+    const L = r && (r.losers || []);
+    document.body.classList.toggle('has-winner', !!(L && L.length));
+    if (!L || !L.length) { if (o) o.remove(); return; }
     const key = App.code + ':' + v.round;
     if (!o) {
       o = document.createElement('div');
       o.id = 'winner-banner';
       document.body.appendChild(o);
     }
-    const names = r.winners.map(i => nickSpan(v, i, esc(v.players[i].name))).join(', ');
-    const me = r.winners.includes(v.seat);
-    o.innerHTML = `<div class="wb-t">🏆 ${r.winners.length > 1 ? 'Переможці' : 'Переможець'}</div><div class="wb-n">${names}</div>${me ? '<div class="wb-me">Це ви! 🎉</div>' : ''}`;
+    o.className = 'loser';
+    const names = L.map(i => nickSpan(v, i, esc(v.players[i].name))).join(', ');
+    const me = L.includes(v.seat);
+    o.innerHTML = `<div class="wb-t">${L.length > 1 ? 'Програли' : 'Програв'}</div><div class="wb-n">😢 ${names}</div>${me ? '<div class="wb-me">Це ви… 😭</div>' : ''}`;
     document.documentElement.style.setProperty('--wb-h', (o.offsetTop + o.offsetHeight * 1.1 + 10) + 'px');
-    if (App.winKey !== key) { App.winKey = key; fanfare(); confetti(9000); }
+    if (App.winKey !== key) { App.winKey = key; sadTrombone(); }
   }
   function renderGame(v) {
     renderPause(v);
@@ -1129,7 +1165,7 @@
     App.seenRound = v.round;
     const lastMove = i => { for (let k = feed.length - 1; k >= 0; k--) if (feed[k].seat === i && MOVE_KINDS.includes(feed[k].kind)) return feed[k]; return null; };
     $('#g-code').textContent = App.code;
-    $('#g-round').textContent = `Роздача ${v.round} · гра до ${v.limit}`;
+    $('#g-round').textContent = `Роздача ${v.round} · гра до ${v.limit} · хід ${v.dir === -1 ? '↺' : '↻'}`;
 
     // суперники сидять навколо столу за годинниковою стрілкою від мене (я — внизу):
     // ліва сторона (знизу вгору) → верх (зліва направо) → права сторона (згори вниз)
@@ -1243,10 +1279,22 @@
       if (si >= 0 && App.sel.length > 1) el.insertAdjacentHTML('beforeend', `<span class="ord">${si + 1}</span>`);
       const cp = E.cardPoints(c, v.fx);
       el.insertAdjacentHTML('beforeend', `<span class="pts-tag ${cp >= 40 ? 'p-max' : cp >= 20 ? 'p-hi' : cp > 0 ? 'p-mid' : 'p-zero'}">${cp}</span>`);
-      el.onclick = () => toggleSel(c);
+      el.onclick = () => {
+        // запам'ятовуємо вибір до першого клацання — подвійний клік не має його збивати
+        const now = Date.now();
+        if (c.id !== App.lastClickId || now - (App.lastClickT || 0) > 450) App.selBefore = App.sel.slice();
+        App.lastClickT = now; App.lastClickId = c.id;
+        toggleSel(c);
+      };
       el.ondblclick = () => {
         if (!active) return;
-        if (!App.sel.length && v.playable.includes(c.id)) App.sel = [c.id];
+        const sel = (App.selBefore || []).filter(id => v.hand.some(h => h.id === id));
+        const first = sel.length ? v.hand.find(h => h.id === sel[0]) : null;
+        if (!sel.includes(c.id)) {
+          if (first && c.r === first.r) sel.push(c.id);
+          else if (v.playable.includes(c.id)) sel.splice(0, sel.length, c.id);
+        }
+        App.sel = sel;
         playSel();
       };
       handEl.appendChild(el);
@@ -1523,7 +1571,7 @@
     title = `<span class="res-head">${match ? 'Гра закінчилась' : `Роздача ${v.round} закінчилась`}:</span> ${how}`;
     const rows = P.map((p, i) => i).sort((a, b) => P[b].total - P[a].total).map(i => {
       const p = P[i], h = r.hands[i];
-      const cls = (match && r.winners.includes(i) ? 'win' : '') + (p.total >= v.limit ? ' over' : '');
+      const cls = (match && (r.losers || []).includes(i) ? 'lose' : '') + (p.total >= v.limit ? ' over' : '');
       return `<tr class="${cls}"><td>${esc(p.name)}${i === v.seat ? ' <span class="muted">(ви)</span>' : ''}</td>
         <td><div class="cards${h.cards.length ? ' res-cards' : ''}" data-res="${i}">${sortByPoints(h.cards, v.fx).map(c => cardHTML(c, 'mini')).join('') || '<span class="muted">—</span>'}</div></td>
         <td class="num">+${h.pts}</td><td class="num">${p.total}</td></tr>`;
@@ -1534,7 +1582,7 @@
       : '<span class="muted">Чекаємо на хоста…</span>';
     return `<div class="big-msg">${title}</div>
       <table class="res-table"><tr><th>Гравець</th><th>Карти в руці</th><th class="num">За роздачу</th><th class="num">Всього</th></tr>${rows}</table>
-      <p class="muted small">Гра до ${v.limit} очок — перемагає той, у кого найменше.</p>
+      <p class="muted small">Гра до ${v.limit} очок — програє той, у кого найбільше.</p>
       <div class="row">${btns}</div>`;
   }
 
@@ -1803,6 +1851,7 @@
       const k = x.dataset.k, gi = +x.dataset.gi, f = x.dataset.f;
       if (f === 'take') hostSetFx(k, gi, { take: +x.value });
       if (f === 'skip') hostSetFx(k, gi, { skip: x.checked });
+      if (f === 'rev') hostSetFx(k, gi, { rev: x.checked });
       if (f === 'multi') hostSetFx(k, gi, { multi: x.value });
       if (f === 'special') hostSetFx(k, gi, { cover: x.value === 'cover', suit: x.value === 'suit' });
       if (f === 'pts') hostSetFx(k, gi, { pts: +String(x.value).replace(/\D/g, '') || 0 });

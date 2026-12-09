@@ -20,12 +20,12 @@
   // pts — очки за карту в руці наприкінці роздачі.
   const FX_KEYS = ['6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
   const ALL_SUITS = 'HDSC';
-  const NO_FX = { take: 0, skip: false, cover: false, suit: false, multi: 'one', pts: 0 };
+  const NO_FX = { take: 0, skip: false, cover: false, suit: false, rev: false, multi: 'one', pts: 0 };
   const DEFAULT_FX = {
     '6': [{ suits: ALL_SUITS, ...NO_FX, cover: true }],
     '7': [{ suits: ALL_SUITS, ...NO_FX, take: 1 }],
     '8': [{ suits: ALL_SUITS, ...NO_FX, take: 2, skip: true, multi: 'choose' }],
-    '9': [{ suits: ALL_SUITS, ...NO_FX }],
+    '9': [{ suits: 'SH', ...NO_FX, rev: true }, { suits: 'DC', ...NO_FX }],   // 9♠ і 9♥ — хід у інший бік
     '10': [{ suits: ALL_SUITS, ...NO_FX }],
     'J': [{ suits: ALL_SUITS, ...NO_FX, suit: true, pts: 20 }],
     'Q': [{ suits: ALL_SUITS, ...NO_FX, pts: 20 }],
@@ -36,7 +36,7 @@
     const g = {
       suits: '',
       take: Math.max(0, Math.min(8, Math.round(+(x.take ?? d.take)) || 0)),
-      skip: !!(x.skip ?? d.skip), cover: !!(x.cover ?? d.cover), suit: !!(x.suit ?? d.suit),
+      skip: !!(x.skip ?? d.skip), cover: !!(x.cover ?? d.cover), suit: !!(x.suit ?? d.suit), rev: !!(x.rev ?? d.rev),
       multi: ['one', 'spread', 'choose'].includes(x.multi) ? x.multi : d.multi,
       pts: Math.max(0, Math.min(200, Math.round(+(x.pts ?? d.pts)) || 0)),
     };
@@ -52,6 +52,8 @@
         src = k === 'K' && fx.KS ? [{ ...fx.KS, suits: 'S' }, { ...src, suits: 'HDC' }] : [{ ...src, suits: ALL_SUITS }];
       }
       if (!Array.isArray(src) || !src.length) src = DEFAULT_FX[k];
+      // старі налаштування без розвороту — дев'ятки за новим стандартом
+      if (k === '9' && src.every(x => x.rev === undefined)) src = DEFAULT_FX[k];
       const used = new Set(), groups = [];
       for (const x of src) {
         const d = DEFAULT_FX[k].find(g => g.suits.includes(String(x.suits || ALL_SUITS)[0])) || DEFAULT_FX[k][0];
@@ -140,7 +142,7 @@
       players: players.map(p => ({ name: p.name, isBot: !!p.isBot, online: true, hand: [], skip: 0, total: 0 })),
       limit: Math.max(10, Math.round(+((opts && opts.limit) || 200))),
       round: 0, log: [], feed: [], seq: 0, deck: [], discard: [], phase: 'idle', turn: 0, starter: 0,
-      demand: null, run: null, pending: null, result: null, stuck: 0,
+      demand: null, run: null, pending: null, result: null, stuck: 0, dir: 1, turnCards: [],
       fx: normFx(opts && opts.fx),
     };
     startRound(st);
@@ -160,7 +162,7 @@
     const first = deck.pop();
     Object.assign(st, {
       deck, discard: [first], turn: starter, starter, phase: 'play', demand: null,
-      run: { r: first.r, n: 1 }, pending: null, result: null, stuck: 0, firstMove: true,
+      run: { r: first.r, n: 1 }, pending: null, result: null, stuck: 0, firstMove: true, dir: 1, turnCards: [], bridgeEnd: false,
     });
     ev(st, { seat: starter, kind: 'start', cards: [first] },
       `— Роздача ${st.round}. Починає ${st.players[starter].name}, на столі ${cardName(first)}.`);
@@ -222,36 +224,38 @@
 
   // інші гравці по годинниковій стрілці, починаючи з наступного
   function others(st) {
-    const n = st.players.length, out = [];
-    for (let k = 1; k < n; k++) out.push((st.turn + k) % n);
+    const n = st.players.length, out = [], d = st.dir === -1 ? -1 : 1;
+    for (let k = 1; k < n; k++) out.push(((st.turn + d * k) % n + n) % n);
     return out;
   }
 
   function advance(st) {
     const n = st.players.length;
     let i = st.turn;
+    const d = st.dir === -1 ? -1 : 1;
     for (let guard = 0; guard < 1000; guard++) {
-      i = (i + 1) % n;
+      i = ((i + d) % n + n) % n;
       if (st.players[i].skip > 0) { st.players[i].skip--; continue; }
       break;
     }
     st.turn = i;
     st.phase = 'play';
     st.firstMove = false;
+    st.turnCards = [];
     st.turnNo = (st.turnNo || 0) + 1;
   }
 
   // ---------- ефекти карт ----------
 
   // mode: 'one' — один наступний отримує за всі карти, 'spread' — по карті наступним гравцям по черзі
-  function applyEffects(st, mode) {
+  function applyEffects(st, mode, takeOnly) {
     const pd = st.pending;
     st.pending = null;
     if (!pd) return;
     const { f, n } = pdFx(st, pd);
-    if (!f.take && !f.skip) return;
+    if (!f.take && (!f.skip || takeOnly)) return;
     if (!mode) mode = f.multi === 'spread' ? 'spread' : 'one';
-    const vs = others(st), P = st.players, sk = f.skip ? 1 : 0;
+    const vs = others(st), P = st.players, sk = f.skip && !takeOnly ? 1 : 0;
     const hits = [];
     if (mode === 'spread') for (let k = 0; k < n; k++) hits.push([vs[k % vs.length], f.take, sk]);
     else hits.push([vs[0], f.take * n, sk]);
@@ -315,8 +319,10 @@
     if (P.some(p => p.total >= st.limit)) {
       const min = Math.min(...P.map(p => p.total));
       st.result.winners = P.map((p, i) => (p.total === min ? i : -1)).filter(i => i >= 0);
+      const max = Math.max(...P.map(p => p.total));
+      st.result.losers = P.map((p, i) => (p.total === max ? i : -1)).filter(i => i >= 0);
       st.phase = 'matchOver';
-      log(st, `Гру завершено. ${st.result.winners.length > 1 ? 'Переможці' : 'Переможець'}: ${st.result.winners.map(i => P[i].name).join(', ')}.`);
+      log(st, `Гру завершено. ${st.result.losers.length > 1 ? 'Програли' : 'Програв'}: ${st.result.losers.map(i => P[i].name).join(', ')}.`);
     } else {
       st.phase = 'roundOver';
     }
@@ -354,12 +360,26 @@
       case 'eight':
         if (st.phase !== 'eight') return 'Зараз не треба вибирати';
         if (a.mode !== 'one' && a.mode !== 'spread') return 'Невідомий варіант';
+        if (st.bridgeEnd) { st.bridgeEnd = false; applyEffects(st, a.mode, true); endRound(st, 'bridge'); return null; }
         applyEffects(st, a.mode);
         if (!p.hand.length) endRound(st, 'out'); else advance(st);
         return null;
       case 'bridge':
         if (st.phase !== 'bridge') return 'Зараз не можна сказати «Брідж»';
-        if (a.call) { endRound(st, 'bridge'); return null; }
+        if (a.call) {
+          // зверху 7, 8, К♠… — штрафні карти все одно беруть, а вже потім рахують очки
+          const pd = st.pending;
+          if (pd) {
+            const { f, n } = pdFx(st, pd);
+            if (f.take) {
+              if (n > 1 && f.multi === 'choose') { st.bridgeEnd = true; st.phase = 'eight'; return null; }
+              applyEffects(st, null, true);
+            }
+          }
+          st.pending = null;
+          endRound(st, 'bridge');
+          return null;
+        }
         ev(st, { seat: seat, kind: 'nobridge' }, `${p.name} не каже «Брідж», гра триває.`);
         resolvePending(st);
         return null;
@@ -390,7 +410,14 @@
     st.demand = null;
     st.stuck = 0;
     st.firstMove = false;
+    st.turnCards = (st.turnCards || []).concat(ids);
     ev(st, { seat: st.turn, kind: 'play', cards }, `${p.name}: ${cards.map(cardName).join(' ')}`);
+    // дев'ятки з розворотом: кожна міняє напрямок ходу
+    const revN = cards.filter(c => fxGroup(st.fx || DEFAULT_FX, c.r, c.s).rev).length;
+    if (revN % 2) {
+      st.dir = st.dir === -1 ? 1 : -1;
+      ev(st, { seat: st.turn, kind: 'reverse', dir: st.dir }, `Хід розвертається — тепер ${st.dir === 1 ? 'за годинниковою стрілкою' : 'проти годинникової стрілки'}.`);
+    }
     // король пік діє, лише коли лежить зверху: рахуємо королів пік підряд від верхньої карти
     const stack = wasFirst ? [openCard, ...cards] : cards;
     const fx = st.fx || DEFAULT_FX, topC = stack[stack.length - 1], g = fxGroupIdx(fx, topC.r, topC.s);
@@ -446,10 +473,33 @@
       else break;
     }
     if (st.phase === 'roundOver' || st.phase === 'matchOver') return null;
+    if (st.phase === 'cover') return coverTimeout(st, i);
     const ids = drawN(st, i, 2);
     ev(st, { seat: i, kind: 'timeout', n: ids.length, ids },
       `${p.name} пропускає хід (не встиг за 2 хвилини)` + (ids.length ? ` і бере ${ids.length} ${cardsWord(ids.length)}.` : ' — колода порожня, брати нічого.'));
     if (st.turn === i) { st.pending = null; advance(st); }
+    return null;
+  }
+
+  // не встиг накрити шістку: бере з колоди, доки не з'явиться чим накрити, шістка повертається в руку, хід далі
+  function coverTimeout(st, i) {
+    const p = st.players[i], six = top(st);
+    const fits = () => p.hand.some(c => canStart(st, c));
+    const ids = [];
+    while (!fits()) { const c = drawCard(st, i); if (!c) break; ids.push(c.id); }
+    const own = st.turnCards || [], back = [];
+    while (st.discard.length > 1 && own.includes(top(st).id)) back.push(st.discard.pop());
+    p.hand.push(...back.reverse());
+    // скільки однакових зверху тепер
+    const d = st.discard, t = d[d.length - 1];
+    let k = 0;
+    for (let j = d.length - 1; j >= 0 && d[j].r === t.r; j--) k++;
+    st.run = { r: t.r, n: k };
+    st.pending = null;
+    ev(st, { seat: i, kind: 'timeout', n: ids.length, ids, cover: true, back: back.map(c => c.id), six: { ...six } },
+      `${p.name} не встиг накрити ${cardName(six)}` + (ids.length ? ` — бере ${ids.length} ${cardsWord(ids.length)}` : '')
+      + (back.length ? `, ${back.length > 1 ? 'карти повертаються' : 'шістка повертається'} в руку` : '') + ', хід далі.');
+    advance(st);
     return null;
   }
 
@@ -470,20 +520,21 @@
       st.result.totals.splice(idx, 1);
       st.result.by = shift(st.result.by);
       if (st.result.winners) st.result.winners = st.result.winners.map(shift).filter(i => i >= 0);
+      if (st.result.losers) st.result.losers = st.result.losers.map(shift).filter(i => i >= 0);
     }
     if (st.starter > idx) st.starter--;
     log(st, `${p.name} вибуває з гри${n ? `, ${n} ${cardsWord(n)} повернуто в колоду` : ''}.`);
     if (P.length < 2) {
       st.pending = null;
       st.phase = 'matchOver';
-      st.result = { reason: 'kick', by: 0, hands: P.map(x => ({ cards: x.hand.slice(), pts: 0 })), totals: P.map(x => x.total), winners: [0] };
+      st.result = { reason: 'kick', by: 0, hands: P.map(x => ({ cards: x.hand.slice(), pts: 0 })), totals: P.map(x => x.total), winners: [0], losers: [] };
       return null;
     }
     const over = st.phase === 'roundOver' || st.phase === 'matchOver';
     if (st.turn === idx && !over) {
       // ходив той, кого прибрали: його незавершений вибір скасовується, хід — наступному
       st.pending = null;
-      st.turn = (idx - 1 + P.length) % P.length;
+      st.turn = st.dir === -1 ? idx % P.length : (idx - 1 + P.length) % P.length;
       advance(st);
     } else if (st.turn > idx) st.turn--;
     else if (st.turn >= P.length) st.turn = 0;
@@ -497,7 +548,7 @@
     const reveal = st.phase === 'roundOver' || st.phase === 'matchOver';
     return {
       seat, round: st.round, limit: st.limit, phase: st.phase, turn: st.turn,
-      demand: st.demand, run: st.run, turnNo: st.turnNo || 0, bridgeNeed: bridgeNeedFor(st.decks || decksFor(st.players.length)),
+      demand: st.demand, run: st.run, dir: st.dir === -1 ? -1 : 1, turnNo: st.turnNo || 0, bridgeNeed: bridgeNeedFor(st.decks || decksFor(st.players.length)),
       spectator: seat < 0,
       pending: st.pending ? { r: st.pending.r, n: st.pending.gn, g: st.pending.g } : null,
       fx: st.fx || DEFAULT_FX,

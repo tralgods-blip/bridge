@@ -48,7 +48,7 @@ f.onload = () => {
       const g = w.BridgeDebug.H.game;
       g.players.forEach((p, i) => { p.total = i === 0 ? 85 : 210 + i * 15; });
       g.phase = 'matchOver';
-      g.result = { reason: q.get('win') === 'bridge' ? 'bridge' : 'out', by: 1, last: { r: 'K', s: 'S', id: 'lk' }, winners: [0], hands: g.players.map((p, k) => ({ cards: k === 0 ? [['6','H'],['K','H'],['A','S'],['K','S'],['10','D'],['J','C'],['Q','D'],['8','S']].map(([r, s2], j) => ({ r, s: s2, id: 'w' + j })) : p.hand.slice(0, 3), pts: 20 })) };
+      g.result = { reason: q.get('win') === 'bridge' ? 'bridge' : 'out', by: 1, last: { r: 'K', s: 'S', id: 'lk' }, winners: [0], losers: [g.players.reduce((m, p, k) => (p.total > g.players[m].total ? k : m), 0)], hands: g.players.map((p, k) => ({ cards: k === 0 ? [['6','H'],['K','H'],['A','S'],['K','S'],['10','D'],['J','C'],['Q','D'],['8','S']].map(([r, s2], j) => ({ r, s: s2, id: 'w' + j })) : p.hand.slice(0, 3), pts: 20 })) };
       if (q.has('peek')) setTimeout(() => { const el = d.querySelector('.res-cards'); if (el) w.BridgeDebug.showPeek(el); }, 800);
       w.BridgeDebug.hostChanged();
     }, 1500);

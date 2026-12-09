@@ -580,3 +580,11 @@ body.has-winner #modal-phase .modal { max-height: calc(100vh - var(--wb-h, 30vh)
 .game-tile .gt-ico .red { color: #e74c3c; }
 .game-tile b { font: 700 28px/1.2 Georgia, serif; color: var(--gold); }
 .game-tile .muted { font-size: 14px; }
+
+/* ===== кінець гри: «Програв» — сумний банер ===== */
+#winner-banner.loser { animation: loserSway 3.2s ease-in-out infinite; }
+#winner-banner.loser .wb-t { background: linear-gradient(180deg, #e3e9f2, #8fa3bd 55%, #5b6d86); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, .8)); animation: none; }
+@keyframes loserSway { 0%, 100% { transform: translateX(-50%) rotate(-1.5deg); } 50% { transform: translateX(-50%) rotate(1.5deg) translateY(4px); } }
+.res-table tr.lose td { color: #ff8a80; }
+.res-table tr.lose td:first-child::before { content: '😢 '; }

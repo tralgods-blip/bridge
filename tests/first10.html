@@ -1,0 +1,30 @@
+<!DOCTYPE html><meta charset="utf-8"><pre id="out"></pre>
+<iframe id="f" src="../index.html" style="width:1200px;height:800px"></iframe>
+<script>
+// Перший хід: на столі 10, у руці три 10 — чи можна кинути всі три
+const out = document.getElementById('out'), log = s => { out.textContent += s + String.fromCharCode(10); };
+const f = document.getElementById('f');
+localStorage.setItem('bridge.name', 'Я');
+f.onload = () => setTimeout(() => {
+  const w = f.contentWindow, D = w.BridgeDebug, d = w.document;
+  d.getElementById('btn-create').click();
+  D.hostAddBot(); D.hostAddBot(); D.hostStart();
+  const g = D.H.game;
+  const C = (r, s) => ({ r, s, id: '0' + s + r });
+  g.turn = 0; g.phase = 'play'; g.firstMove = true; g.demand = null; g.pending = null;
+  g.discard = [C('10', 'H')]; g.run = { r: '10', n: 1 };
+  g.players[0].hand = [C('10', 'S'), C('10', 'D'), C('10', 'C'), C('7', 'H'), C('8', 'S')];
+  D.hostChanged();
+  setTimeout(() => {
+    const tens = [...d.querySelectorAll('#hand .card')].filter(el => /10/.test(el.dataset.id));
+    log('десяток у руці: ' + tens.length + ', можна ходити: ' + JSON.stringify(D.App.view.playable));
+    const q = id => d.querySelector(`#hand .card[data-id="${id}"]`);
+    const ids = tens.map(el => el.dataset.id);
+    // дві десятки клацанням, третю — подвійним кліком (click, click, dblclick), швидко одна за одною
+    q(ids[0]).click(); q(ids[1]).click();
+    q(ids[2]).click(); q(ids[2]).click();
+    q(ids[2]).dispatchEvent(new w.MouseEvent('dblclick', { bubbles: true }));
+    setTimeout(() => log('після подвійного кліку: фаза ' + g.phase + ', на столі ' + g.discard.map(c => c.r + c.s).join(' ') + ', хід у ' + g.turn + ', run ' + JSON.stringify(g.run)), 300);
+  }, 300);
+}, 800);
+</script>
