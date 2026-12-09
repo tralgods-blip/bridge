@@ -448,7 +448,7 @@
     if (st.phase === 'roundOver' || st.phase === 'matchOver') return null;
     const ids = drawN(st, i, 2);
     ev(st, { seat: i, kind: 'timeout', n: ids.length, ids },
-      `${p.name} пропускає хід (не встиг за 2 хвилини) і бере ${ids.length} ${cardsWord(ids.length)}.`);
+      `${p.name} пропускає хід (не встиг за 2 хвилини)` + (ids.length ? ` і бере ${ids.length} ${cardsWord(ids.length)}.` : ' — колода порожня, брати нічого.'));
     if (st.turn === i) { st.pending = null; advance(st); }
     return null;
   }

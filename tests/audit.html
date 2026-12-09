@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head><meta charset="utf-8"><title>Брідж — аудит</title>
+<style>body{margin:0;font:12px monospace;background:#111;color:#ddd}iframe{width:640px;height:520px;border:1px solid #444;vertical-align:top}pre{white-space:pre-wrap;padding:6px}</style>
+</head>
+<body>
+<pre id="out">аудит…</pre>
+<div id="frames"></div>
+<script src="../js/engine.js"></script>
+<script src="../js/bot.js"></script>
+<script>
+/* Аудит: A) рушій — випадкові (часто неправильні) ходи, випадкові штрафи, інваріанти після кожної дії;
+ *        B) справжня сторінка — боти грають самі (і стіл, де хост не ходить → таймаути), ловимо помилки й розбіжності DOM. */
+const q = new URLSearchParams(location.search);
+const OUT = document.getElementById('out');
+const problems = [], notes = [], samples = [];
+const bad = (kind, msg) => { if (problems.filter(p => p.kind === kind).length < 5) problems.push({ kind, msg }); problems.count = (problems.count || 0) + 1; };
+const rnd = n => Math.floor(Math.random() * n);
+const pick = a => a[rnd(a.length)];
+const clone = x => JSON.parse(JSON.stringify(x));
+
+function randomFx() {
+  const fx = {};
+  for (const k of Engine.FX_KEYS) {
+    const split = Math.random() < .35;
+    const suitsAll = 'HDSC'.split('').sort(() => Math.random() - .5);
+    const parts = split ? [suitsAll.slice(0, 1 + rnd(3)).join(''), null] : ['HDSC'];
+    if (split) parts[1] = suitsAll.filter(c => !parts[0].includes(c)).join('');
+    fx[k] = parts.map(su => ({
+      suits: su, take: pick([0, 0, 1, 2, 3, 4]), skip: Math.random() < .35,
+      cover: Math.random() < .15, suit: Math.random() < .15, multi: pick(['one', 'spread', 'choose']), pts: pick([0, 5, 10, 15, 20, 40]),
+    }));
+  }
+  return fx;
+}
+
+function checkState(st, ctx) {
+  const P = st.players, all = st.deck.concat(st.discard, ...P.map(p => p.hand));
+  const want = (st.decks || Engine.decksFor(P.length)) * 36;
+  if (all.length !== want) bad('карти губляться/дублюються', `${ctx}: ${all.length} замість ${want}`);
+  const ids = new Set(all.map(c => c.id));
+  if (ids.size !== all.length) bad('однакові id карт', ctx);
+  if (!(st.turn >= 0 && st.turn < P.length)) bad('хід поза межами', ctx + ' turn=' + st.turn);
+  if (!['play', 'cover', 'suit', 'eight', 'bridge', 'roundOver', 'matchOver'].includes(st.phase)) bad('невідома фаза', ctx + ' ' + st.phase);
+  if (st.demand && !Engine.SUITS.includes(st.demand)) bad('дивна замовлена масть', ctx);
+  let last = 0;
+  for (const e of st.feed || []) { if (e.seq <= last) { bad('seq у ходах не зростає', ctx); break; } last = e.seq; }
+  P.forEach((p, i) => { if (p.skip < 0) bad('мінусовий пропуск', ctx); });
+  // огляд для кожного: чужих карт не видно, кількість збігається
+  for (let i = 0; i < P.length; i++) {
+    const v = Engine.view(st, i);
+    if (v.hand.length !== P[i].hand.length) bad('рука у view не та', ctx);
+    v.players.forEach((pp, j) => { if (pp.count !== P[j].hand.length) bad('кількість карт суперника не та', ctx); });
+    if (!['roundOver', 'matchOver'].includes(st.phase)) {
+      const leak = JSON.stringify(v.players.map((pp, j) => j === i ? null : pp));
+      if (P.some((pp, j) => j !== i && pp.hand.length && leak.includes('"' + pp.hand[0].id + '"') && !(st.feed || []).some(e => e.kind === 'play' && e.cards && e.cards.some(c => c.id === pp.hand[0].id))))
+        bad('видно чужі карти', ctx);
+    }
+  }
+}
+
+function engineAudit(matches) {
+  let steps = 0, rounds = 0, botErr = 0, refused = 0, cfgs = 0, timeouts = 0, kicks = 0, playableFail = 0;
+  for (let m = 0; m < matches; m++) {
+    const n = 2 + rnd(11);
+    const custom = m % 2 === 1;
+    const opts = { limit: pick([100, 200, 500]), fx: custom ? randomFx() : undefined };
+    if (custom) cfgs++;
+    const st = Engine.newMatch(Array.from({ length: n }, (_, i) => ({ name: 'P' + i })), opts);
+    let roundSteps = 0, guard = 0;
+    while (st.phase !== 'matchOver' && guard++ < 20000) {
+      if (st.phase === 'roundOver') {
+        // очки роздачі = очки карт у руках
+        const r = st.result;
+        r.hands.forEach((h, i) => { if (h.pts !== Engine.handPoints(h.cards, st.fx)) bad('очки роздачі не збігаються', `m${m}`); });
+        Engine.nextRound(st); rounds++; roundSteps = 0; checkState(st, `m${m} нова роздача`); continue;
+      }
+      if (++roundSteps > 3000) { bad('роздача зависла', `m${m} n=${n} фаза ${st.phase} колода ${st.deck.length} custom=${custom}`); break; }
+      const i = st.turn, v = Engine.view(st, i);
+      // кожна «дозволена» карта справді приймається
+      if (v.playable.length && Math.random() < .15) {
+        const t = clone(st), id = pick(v.playable), e = Engine.act(t, i, { type: 'play', cards: [id] });
+        if (e) { playableFail++; bad('дозволену карту не приймає', `m${m} ${st.phase} ${id}: ${e}`); }
+      }
+      let e;
+      const roll = Math.random();
+      if (roll < .02) { Engine.timeoutTurn(st); timeouts++; e = null; }
+      else if (roll < .024 && st.players.length > 2) { Engine.removePlayer(st, rnd(st.players.length)); kicks++; e = null; }
+      else if (roll < .25) {
+        // випадкова дія, часто неправильна — рушій має відмовити, а не зламатися
+        const h = st.players[i].hand;
+        const a = pick([
+          { type: 'play', cards: h.length ? [pick(h).id] : [] },
+          { type: 'play', cards: h.slice(0, 1 + rnd(3)).map(c => c.id) },
+          { type: 'play', cards: ['nope'] },
+          { type: 'draw' }, { type: 'pass' }, { type: 'suit', suit: pick(['H', 'D', 'S', 'C', 'X']) },
+          { type: 'eight', mode: pick(['one', 'spread', 'zzz']) }, { type: 'bridge', call: Math.random() < .5 },
+        ]);
+        const before = JSON.stringify(st);
+        try { e = Engine.act(st, pick([i, i, i, (i + 1) % st.players.length]), a); }
+        catch (x) { bad('виняток у рушії', `${x.message} на ${JSON.stringify(a)}`); break; }
+        if (e) { refused++; if (JSON.stringify(st) !== before) bad('відмова, але стан змінився', `${e} на ${JSON.stringify(a)}`); }
+      } else {
+        const a = Bot.decide(v);
+        if (!a) { bad('бот не знає, що робити', `m${m} фаза ${st.phase} playable ${v.playable.length} canDraw ${v.canDraw} canPass ${v.canPass}`); Engine.timeoutTurn(st); continue; }
+        try { e = Engine.act(st, i, a); } catch (x) { bad('виняток у рушії', x.message + ' ' + JSON.stringify(a)); break; }
+        if (e) { botErr++; bad('бот робить неправильний хід', `${e}: ${JSON.stringify(a)} фаза ${st.phase}`); Engine.timeoutTurn(st); }
+      }
+      steps++;
+      if (steps % 3 === 0) checkState(st, `m${m} крок ${roundSteps}`);
+      const lastLog = st.log[st.log.length - 1] || '';
+      if (/undefined|NaN|null|\[object|бере 0 |  /.test(lastLog)) bad('дивний текст у журналі', lastLog);
+    }
+    if (m < 3 && custom) samples.push(st.log.slice(-40).join(String.fromCharCode(10)));
+    if (st.phase === 'matchOver') {
+      const r = st.result, min = Math.min(...st.players.map(p => p.total));
+      if (!r.winners || !r.winners.length || r.winners.some(w => st.players[w].total !== min)) bad('переможець не той', `m${m}`);
+    }
+  }
+  notes.push(`РУШІЙ: партій ${matches} (зі своїми штрафами ${cfgs}), роздач ${rounds}, кроків ${steps}, відмов на неправильні дії ${refused}, таймаутів ${timeouts}, кіків ${kicks}`);
+}
+
+// ---------- B: справжня сторінка ----------
+function uiTable(name, bots, opts) {
+  return new Promise(res => {
+    const f = document.createElement('iframe');
+    f.src = '../index.html';
+    document.getElementById('frames').appendChild(f);
+    const st = { name, errors: [], checks: 0, mismatches: [], moves: 0, rounds: 0, timeouts: 0, maxFly: 0 };
+    f.onload = () => {
+      const w = f.contentWindow, d = w.document;
+      w.localStorage.clear();
+      w.addEventListener('error', e => st.errors.push(e.message + ' @' + e.lineno));
+      w.addEventListener('unhandledrejection', e => st.errors.push('promise: ' + (e.reason && e.reason.message || e.reason)));
+      const ce = w.console.error.bind(w.console);
+      w.console.error = (...a) => { st.errors.push('console: ' + a.map(String).join(' ').slice(0, 160)); ce(...a); };
+      const B = w.BridgeDebug;
+      d.getElementById('in-name').value = 'Я';
+      d.getElementById('btn-create').click();
+      for (let i = 0; i < bots; i++) B.hostAddBot();
+      if (opts.fx) B.H.fx = Engine.normFx(opts.fx);
+      if (opts.auto) B.H.seats[0].auto = true;
+      B.hostStart();
+      let lastSeq = 0;
+      const iv = setInterval(() => {
+        try {
+          const v = B.App.view;
+          if (!v) return;
+          st.checks++;
+          st.maxFly = Math.max(st.maxFly, d.querySelectorAll('.flyer').length);
+          if (v.phase === 'roundOver') { st.rounds++; B.hostNextRound(); return; }
+          if (v.phase === 'matchOver') { st.rounds++; B.H.game = null; return; }
+          const handDom = d.querySelectorAll('#hand .card').length;
+          if (handDom !== v.hand.length) st.mismatches.push(`рука: на екрані ${handDom}, у грі ${v.hand.length}`);
+          const opp = d.querySelectorAll('.opp[data-seat]').length;
+          if (opp !== v.players.length - 1) st.mismatches.push(`плиток суперників ${opp}, треба ${v.players.length - 1}`);
+          const status = (d.getElementById('status') || d.querySelector('.status') || {}).textContent;
+          if (status !== undefined && !String(status).trim()) st.mismatches.push('порожній статус');
+          const feedRows = d.querySelectorAll('#feed .fd').length;
+          if (v.feed && v.feed.length && !feedRows) st.mismatches.push('ходи не показуються');
+          const txt = (d.getElementById('feed') || {}).textContent + ' ' + (d.getElementById('g-status') || d.body).textContent;
+          const m2 = txt.match(/.{0,30}(undefined|NaN|\[object|бере 0 ).{0,30}/);
+          if (m2) st.mismatches.push('дивний текст: ' + m2[0]);
+          if (v.seq > lastSeq) { st.moves++; lastSeq = v.seq; }
+          st.timeouts = (v.feed || []).filter(e => e.kind === 'timeout').length + (st.timeoutsPrev || 0);
+        } catch (x) { st.errors.push('аудит: ' + x.message); }
+      }, 700);
+      setTimeout(() => { clearInterval(iv); res(st); }, opts.ms);
+    };
+  });
+}
+
+(async () => {
+  const t0 = Date.now();
+  try { engineAudit(+q.get('m') || 400); } catch (x) { bad('аудит рушія впав', x.stack); }
+  notes.push('час рушія: ' + (Date.now() - t0) + ' мс');
+  const ui = await Promise.all([
+    uiTable('5 ботів + я (авто)', 5, { auto: true, ms: +q.get('ms') || 240000 }),
+    uiTable('я не ходжу (таймаути) + 2 боти, свої штрафи', 2, { auto: false, fx: randomFx(), ms: +q.get('ms') || 240000 }),
+  ]);
+  for (const s of ui) {
+    notes.push(`СТОРІНКА «${s.name}»: перевірок ${s.checks}, нових станів ${s.moves}, роздач ${s.rounds}, макс. карт у польоті ${s.maxFly}`);
+    s.errors.slice(0, 8).forEach(x => bad('помилка на сторінці', `${s.name}: ${x}`));
+    [...new Set(s.mismatches)].slice(0, 6).forEach(x => bad('екран ≠ гра', `${s.name}: ${x}`));
+  }
+  OUT.textContent = 'ГОТОВО\n' + notes.join('\n') + '\n\nПРОБЛЕМ: ' + (problems.count || 0) + '\n'
+    + problems.map(p => `- [${p.kind}] ${p.msg}`).join('\n')
+    + (q.has('log') ? '\n\nЖУРНАЛ (свої штрафи):\n' + samples.join('\n-----\n') : '');
+  document.title = 'done';
+})();
+</script>
+</body>
+</html>
