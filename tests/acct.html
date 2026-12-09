@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><title>акаунт</title>
+<style>body{margin:0;font:13px monospace;background:#111;color:#ddd}iframe{width:49%;height:560px;border:1px solid #444}pre{padding:8px;white-space:pre-wrap}</style></head>
+<body><pre id="out">старт…</pre>
+<iframe id="a" src="../index.html"></iframe><iframe id="b" src="../liar.html"></iframe>
+<script>
+/* «Брідж»: однаковий логін іншої людини не пускає; зміна PIN; «Брехун» бачить той самий акаунт */
+const out = document.getElementById('out');
+const log = s => { out.textContent += '\n' + s; fetch('/__e2e?' + encodeURIComponent(s)).catch(() => {}); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const W = id => document.getElementById(id).contentWindow;
+async function until(fn, ms, what) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(250); } throw new Error('таймаут: ' + what); }
+(async () => {
+  try {
+    await until(() => W('a').BridgeDebug && W('b').Account, 15000, 'сторінки');
+    const a = W('a'), b = W('b');
+    // спільний акаунт: вхід у «Брідж» (у localStorage) — «Брехун» після перезавантаження бачить його
+    a.Account.set('ostap', '1111');
+    document.getElementById('b').contentWindow.location.reload();
+    await sleep(1500);
+    await until(() => W('b').Account, 10000, 'брехун');
+    log('Брехун бачить акаунт: ' + W('b').Account.login + ', кнопка: ' + W('b').document.getElementById('acct-fab').textContent.trim());
+    // зміна PIN через вікно
+    a.Account.open();
+    a.document.querySelector('[data-a-go="chpin"]').click();
+    a.document.getElementById('a-pin').value = '1111'; a.document.getElementById('a-new').value = '2222'; a.document.getElementById('a-new2').value = '2222';
+    a.document.querySelector('[data-a-ok="chpin"]').click();
+    const k2 = a.Account.key; a.Account.set('ostap', '2222', false);
+    log('PIN змінено: ' + (k2 === a.Account.key) + ', старий PIN перевірка: ' + a.Account.checkPin('1111'));
+    a.document.querySelector('[data-a-close]').click();
+    // хост ostap; друга вкладка — інша людина з тим самим логіном (інший PIN) → не пускає
+    a.localStorage.removeItem('cards.account.v1');
+    a.Account.set('ostap', '2222', false);
+    a.document.getElementById('in-name').value = 'Остап';
+    a.document.getElementById('btn-create').click();
+    await until(() => /відкрита/.test(a.BridgeDebug.App.netState), 30000, 'кімната');
+    const code = a.BridgeDebug.App.code;
+    document.getElementById('b').src = '../index.html?room=' + code;
+    await sleep(1500);
+    await until(() => W('b').BridgeDebug, 10000, 'b');
+    const c = W('b');
+    c.Account.set('ostap', '9999', false);
+    c.document.getElementById('in-name').value = 'Самозванець';
+    c.document.getElementById('btn-join').click();
+    await until(() => !c.BridgeDebug.App.role, 40000, 'самозванця не пустили');
+    log('однаковий логін з іншим PIN: не пустило, гравців у хоста ' + a.BridgeDebug.H.seats.length);
+    c.Account.set('drug', '3333', false);
+    c.document.getElementById('in-code').value = code;
+    c.document.getElementById('btn-join').click();
+    await until(() => a.BridgeDebug.H.seats.length === 2, 40000, 'друг зайшов');
+    log('свій логін: зайшов — ' + a.BridgeDebug.H.seats.map(s => s.name + '/' + s.login).join(', '));
+    log('кнопка акаунта в грі схована: ' + (() => { a.BridgeDebug.hostAddBot(); a.BridgeDebug.hostStart(); return getComputedStyle(a.document.getElementById('acct-fab')).display === 'none'; })());
+    log('РЕЗУЛЬТАТ: OK');
+  } catch (e) { log('ПОМИЛКА: ' + e.message); }
+})();
+</script></body></html>

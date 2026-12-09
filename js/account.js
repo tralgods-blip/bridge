@@ -48,6 +48,108 @@
     },
     logout() { cur = null; try { localStorage.removeItem(LS); } catch (e) { /* ignore */ } },
     roomToken(code) { return cur ? 'u' + hash(cur.key + '#' + String(code || '').toUpperCase()).slice(0, 40) : ''; },
+    // чи цей PIN — справжній для поточного логіна
+    checkPin(pin) { return !!cur && okPin(pin) && hash(cur.login + '|' + pin) === cur.key; },
+    isBusy: () => false,          // гра ставить своє: у кімнаті змінювати акаунт не можна
+    onChange: [],
+    open: (after) => ui.open(after),
   };
+  const changed = () => { ui.paint(); Account.onChange.forEach(f => { try { f(); } catch (e) { /* ignore */ } }); };
+
+  // ---------- інтерфейс: кнопка вгорі праворуч + вікно акаунта (одне на всі ігри) ----------
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ui = {
+    view: 'main', after: null,
+    mount() {
+      if (document.getElementById('acct-fab')) return;
+      const b = document.createElement('button');
+      b.id = 'acct-fab'; b.className = 'btn acct-fab';
+      b.onclick = () => ui.open();
+      document.body.appendChild(b);
+      const m = document.createElement('div');
+      m.id = 'acct-modal'; m.className = 'acct-modal hidden';
+      m.addEventListener('click', ui.click);
+      m.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { const n = e.target.closest('label').nextElementSibling; const inp = n && n.querySelector('input'); if (inp) inp.focus(); else { const ok = m.querySelector('[data-a-ok]'); if (ok) ok.click(); } } if (e.key === 'Escape') ui.close(); });
+      document.body.appendChild(m);
+      ui.paint();
+    },
+    paint() {
+      const b = document.getElementById('acct-fab');
+      if (!b) return;
+      b.classList.toggle('in', !!cur);
+      b.innerHTML = `<span class="acct-ic">👤</span><span class="acct-t">${cur ? esc(cur.login) : 'Увійти'}</span>`;
+      b.title = cur ? 'Акаунт: ' + cur.login : 'Увійти';
+    },
+    open(after) { ui.after = after || null; ui.view = cur ? 'main' : 'login'; ui.render(); document.getElementById('acct-modal').classList.remove('hidden'); ui.focus(); },
+    close() { ui.after = null; document.getElementById('acct-modal').classList.add('hidden'); },
+    focus() { setTimeout(() => { const i = document.querySelector('#acct-modal input'); if (i) i.focus(); }, 50); },
+    field: (id, label, pin, ph) => `<label class="field"><span>${label}</span><input id="${id}" ${pin ? 'maxlength="4" inputmode="numeric" type="password" autocomplete="off" placeholder="••••"' : `maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="${ph || ''}"`}></label>`,
+    render() {
+      const m = document.getElementById('acct-modal'), busy = Account.isBusy();
+      let h = '<button class="btn small close" data-a-close>✕</button>';
+      if (ui.view === 'login') {
+        h += `<h2>Вхід</h2><p class="muted small">Один акаунт на всі ігри. Логін і PIN із 4 цифр — постійні: придумайте їх один раз.
+          З іншого пристрою (наприклад, з телефона) введіть ті самі — і повернетесь на своє місце в грі.</p>
+          ${ui.field('a-login', 'Логін', false, 'Наприклад, ostap')}${ui.field('a-pin', 'PIN', true)}
+          <div class="row"><button class="btn" data-a-close>Скасувати</button><button class="btn primary" data-a-ok="login">Увійти</button></div>`;
+      } else if (ui.view === 'chlogin') {
+        h += `<h2>Змінити логін</h2><p class="muted small">Зараз: <b>${esc(cur.login)}</b>. PIN лишається той самий.</p>
+          ${ui.field('a-new', 'Новий логін', false, 'новий логін')}${ui.field('a-pin', 'Ваш PIN (для підтвердження)', true)}
+          <div class="row"><button class="btn" data-a-back>Назад</button><button class="btn primary" data-a-ok="chlogin">Змінити</button></div>`;
+      } else if (ui.view === 'chpin') {
+        h += `<h2>Змінити PIN</h2><p class="muted small">Логін: <b>${esc(cur.login)}</b>.</p>
+          ${ui.field('a-pin', 'Поточний PIN', true)}${ui.field('a-new', 'Новий PIN', true)}${ui.field('a-new2', 'Новий PIN ще раз', true)}
+          <div class="row"><button class="btn" data-a-back>Назад</button><button class="btn primary" data-a-ok="chpin">Змінити</button></div>`;
+      } else {
+        h += `<h2>Акаунт</h2><div class="acct-in"><span class="acct-av">👤</span><span>Ви увійшли як <b>${esc(cur.login)}</b></span></div>
+          <p class="muted small">Один акаунт на всі ігри. З іншого пристрою введіть той самий логін і PIN — і повернетесь на своє місце в грі (код кімнати — той самий).</p>
+          ${busy ? '<p class="acct-busy">Ви зараз у кімнаті — змінити логін, PIN чи вийти можна, коли вийдете з неї.</p>' : ''}
+          <div class="acct-acts">
+            <button class="btn" data-a-go="chlogin"${busy ? ' disabled' : ''}>✏️ Змінити логін</button>
+            <button class="btn" data-a-go="chpin"${busy ? ' disabled' : ''}>🔑 Змінити PIN</button>
+            <button class="btn" data-a-logout${busy ? ' disabled' : ''}>Вийти з акаунта</button>
+          </div>
+          <div class="row"><button class="btn primary" data-a-close>Готово</button></div>`;
+      }
+      m.innerHTML = `<div class="modal acct-box">${h}</div>`;
+    },
+    err(t) { const m = document.querySelector('#acct-modal .acct-err') || (() => { const d = document.createElement('div'); d.className = 'acct-err'; document.querySelector('#acct-modal .row').before(d); return d; })(); m.textContent = t; },
+    click(e) {
+      const m = document.getElementById('acct-modal'), v = id => (document.getElementById(id) || {}).value || '';
+      if (e.target === m || e.target.closest('[data-a-close]')) { ui.close(); return; }
+      if (e.target.closest('[data-a-back]')) { ui.view = 'main'; ui.render(); return; }
+      const go = e.target.closest('[data-a-go]');
+      if (go && !go.disabled) { ui.view = go.dataset.aGo; ui.render(); ui.focus(); return; }
+      if (e.target.closest('[data-a-logout]') && !Account.isBusy()) { Account.logout(); changed(); ui.view = 'login'; ui.render(); ui.focus(); return; }
+      const ok = e.target.closest('[data-a-ok]');
+      if (!ok) return;
+      const w = ok.dataset.aOk;
+      if (w === 'login') {
+        const err = Account.set(v('a-login'), v('a-pin'));
+        if (err) return ui.err(err);
+        changed();
+        const f = ui.after; ui.close();
+        if (f) setTimeout(f, 50);
+      } else if (w === 'chlogin') {
+        if (Account.isBusy()) return ui.err('Спершу вийдіть з кімнати');
+        if (!Account.checkPin(v('a-pin'))) return ui.err('Невірний PIN');
+        const nl = normLogin(v('a-new'));
+        if (!nl) return ui.err('Введіть новий логін');
+        if (nl === cur.login) return ui.err('Це той самий логін');
+        Account.set(nl, v('a-pin')); changed(); ui.view = 'main'; ui.render();
+      } else if (w === 'chpin') {
+        if (Account.isBusy()) return ui.err('Спершу вийдіть з кімнати');
+        if (!Account.checkPin(v('a-pin'))) return ui.err('Невірний поточний PIN');
+        if (!okPin(v('a-new'))) return ui.err('Новий PIN — рівно 4 цифри');
+        if (v('a-new') !== v('a-new2')) return ui.err('Нові PIN не збігаються');
+        Account.set(cur.login, v('a-new')); changed(); ui.view = 'main'; ui.render();
+      }
+    },
+  };
+  // set/logout з коду (тести) теж оновлюють кнопку
+  const _set = Account.set, _out = Account.logout;
+  Account.set = function () { const r = _set.apply(Account, arguments); if (!r) ui.paint(); return r; };
+  Account.logout = function () { _out(); ui.paint(); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ui.mount); else ui.mount();
   root.Account = Account;
 })(window);

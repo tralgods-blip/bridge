@@ -8,7 +8,7 @@
 <link rel="icon" href="img/icon-tab-32.png?v=3" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/icon-180.png?v=2">
 <meta name="theme-color" content="#0b4a2c">
-<link rel="stylesheet" href="css/style.css?v=56">
+<link rel="stylesheet" href="css/style.css?v=57">
 </head>
 <body>
 
@@ -40,11 +40,11 @@
         + (!face || r === 'A' ? '<span class="c-tl">' + lbl + '<br>' + sym + '</span><span class="c-br">' + lbl + '<br>' + sym + '</span>' : '')
         + '</div>';
     }
-    // Брідж: на столі 6♠ → 9♠ → Д♠ внахлест; у руці віялом В В 8 8 6 6, К♠ вибраний (піднятий)
-    var hand = [['J', 'H'], ['J', 'C'], ['8', 'D'], ['K', 'S'], ['8', 'C'], ['6', 'H'], ['6', 'C']];
+    // Брідж: на столі 6♠ → 9♠ → Д♠ внахлест; у руці віялом В, К♠ (вибраний, піднятий), 8 — великий палець їх притискає
+    var hand = [['J', 'H'], ['K', 'S'], ['8', 'D']];
     var fan = hand.map(function (c, i) {
-      var a = (i - 3) * 13;
-      return card(c[0], c[1], i === 3 ? 'gt-sel' : '', 'transform: rotate(' + a + 'deg)' + (i === 3 ? ' translateY(-14px)' : '') + ';');
+      var a = (i - 1) * 18;
+      return card(c[0], c[1], i === 1 ? 'gt-sel' : '', 'transform: rotate(' + a + 'deg)' + (i === 1 ? ' translateY(-14px)' : '') + ';');
     }).join('');
     var skin = '<defs><linearGradient id="gtSkin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7d2ab"/><stop offset=".6" stop-color="#e2a979"/><stop offset="1" stop-color="#b97a4c"/></linearGradient>'
       + '<linearGradient id="gtCuff" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b5c8c"/><stop offset="1" stop-color="#1d2f4d"/></linearGradient></defs>';
@@ -78,8 +78,8 @@
       + '<rect x="156" y="60" width="68" height="11" rx="5.5" fill="#20242a" opacity=".75"/><rect x="156" y="86" width="68" height="11" rx="5.5" fill="#20242a" opacity=".75"/>'
       + '<rect x="156" y="112" width="68" height="11" rx="5.5" fill="#20242a" opacity=".75"/><circle cx="108" cy="192" r="6" fill="url(#gtSteel)" stroke="#222"/></svg>';
     document.getElementById('art-liar').innerHTML = gun
-      + '<span class="gt-open">' + card('Q', 'H', '', 'transform: rotate(-9deg);') + card('A', 'S', '', 'left: 30px; transform: rotate(4deg);')
-      + card('K', 'D', 'gt-sel', 'left: 62px; top: -10px; transform: rotate(14deg);') + '</span>';
+      + '<span class="gt-open">' + card('Q', 'H', '', 'transform: rotate(-8deg);') + card('A', 'S', '', 'left: 30px; transform: rotate(5deg);') + '</span>'
+      + '<span class="gt-pick">' + card('K', 'D', 'gt-sel', 'transform: rotate(10deg);') + '</span>';
   })();
   (function () {
     var q = new URLSearchParams(location.search), g = document.getElementById('games');
@@ -96,7 +96,6 @@
 
 <!-- ============ Старт ============ -->
 <section id="start" class="screen">
-  <button class="btn acct-btn acct-top" data-open="login"><span class="acct-ic">👤</span><span class="acct-t">Увійти</span></button>
   <div class="start-box">
     <h1 class="logo"><span>♠</span>Брідж<span class="red">♥</span></h1>
     <label class="field">
@@ -169,7 +168,6 @@
     <span class="bar-code"><span class="bar-label">Кімната </span><b id="g-code"></b></span>
     <span id="g-round" class="muted"></span>
     <span class="grow"></span>
-    <button class="btn small acct-btn" data-open="login"><span class="acct-ic">👤</span><span class="acct-t"></span></button>
     <button id="btn-sound" class="btn small icon" title="Звук"></button>
     <button class="btn small host-only" data-open="players">Гравці</button>
     <button class="btn small" data-open="score">Рахунок</button>
@@ -303,13 +301,13 @@
   </ul>
 </template>
 
+<script src="js/account.js?v=57"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/engine.js?v=56"></script>
-<script src="js/bot.js?v=56"></script>
-<script src="js/look.js?v=56"></script>
-<script src="js/turn.js?v=56"></script>
-<script src="js/account.js?v=56"></script>
-<script src="js/net.js?v=56"></script>
-<script src="js/app.js?v=56"></script>
+<script src="js/engine.js?v=57"></script>
+<script src="js/bot.js?v=57"></script>
+<script src="js/look.js?v=57"></script>
+<script src="js/turn.js?v=57"></script>
+<script src="js/net.js?v=57"></script>
+<script src="js/app.js?v=57"></script>
 </body>
 </html>

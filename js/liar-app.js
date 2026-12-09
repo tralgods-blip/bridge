@@ -26,7 +26,9 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => t.classList.add('hidden'), ms || 2800);
   }
-  function show(id) { ['start', 'lobby', 'game'].forEach(s => $('#' + s).classList.toggle('hidden', s !== id)); }
+  function show(id) { ['start', 'lobby', 'game'].forEach(s => $('#' + s).classList.toggle('hidden', s !== id)); document.body.classList.toggle('in-game', id === 'game'); }
+  // акаунт (js/account.js) — спільний з «Бріджем»
+  Account.isBusy = () => !!App.role;
   function nickSpan(v, i, nameHtml) {
     if (i == null || i < 0) return `<b>${nameHtml}</b>`;
     if (v && v.seat >= 0 && i === v.seat) return `<b class="me-nick">${nameHtml}</b>`;
@@ -129,7 +131,7 @@
 
   function hostCreate(name) {
     App.code = Net.makeCode();
-    H.seats = [{ token: 'host', name, kind: 'host', online: true }];
+    H.seats = [{ token: Account.roomToken(App.code), name, kind: 'host', online: true, login: Account.login }];
     H.game = null;
     hostOpen(true);
   }
@@ -137,6 +139,8 @@
     App.code = saved.code;
     H.seats = saved.seats.map(s => ({ ...s, conn: null, online: s.kind !== 'human' }));
     if (!saved.game) H.seats = H.seats.filter(s => s.kind !== 'human');
+    const hs = H.seats.find(s => s.kind === 'host');
+    if (hs && Account.ok) { hs.token = Account.roomToken(App.code); hs.login = Account.login; }
     H.game = saved.game || null;
     hostOpen(false);
     if (H.game && H.game.phase === 'reveal') H.revealTimer = setTimeout(hostProceed, 2500);
@@ -188,8 +192,14 @@
   function hostOnData(conn, d) {
     if (!d || typeof d !== 'object') return;
     if (d.t === 'hello') {
-      const token = String(d.token || '').slice(0, 64), name = cleanName(d.name) || 'Гравець';
+      const token = String(d.token || '').slice(0, 64), name = cleanName(d.name) || 'Гравець', login = Account.normLogin(d.login);
       if (!token) return;
+      // один логін — одна людина
+      if (login && (H.seats.some(s => s.login === login && s.token !== token) || H.specs.some(x => x.login === login && x.token !== token))) {
+        send(conn, { t: 'err', msg: `Логін «${login}» у цій кімнаті вже зайнятий іншим гравцем. Увійдіть під своїм логіном.`, fatal: true });
+        setTimeout(() => conn.close(), 800);
+        return;
+      }
       const i = H.seats.findIndex(s => s.kind === 'human' && s.token === token);
       if (i >= 0) {
         const s = H.seats[i];
@@ -204,14 +214,14 @@
         if (sp) sp.conn = conn;
         else {
           if (H.specs.length >= 12) { send(conn, { t: 'err', msg: 'Забагато глядачів.', fatal: true }); setTimeout(() => conn.close(), 800); return; }
-          H.specs.push({ token, name, conn });
+          H.specs.push({ token, name, conn, login });
           toast(`${name} дивиться гру — зіграє з наступної`, 4000);
         }
         hostChanged();
         return;
       }
       if (H.seats.length >= E.MAX_PLAYERS) { send(conn, { t: 'err', msg: 'Кімната заповнена (максимум 12).', fatal: true }); setTimeout(() => conn.close(), 800); return; }
-      H.seats.push({ token, name: uniqName(name), kind: 'human', conn, online: true });
+      H.seats.push({ token, name: uniqName(name), kind: 'human', conn, online: true, login });
       toast(`${name} приєднується`);
       hostChanged();
       return;
@@ -324,7 +334,7 @@
   }
   function hostStart() {
     if (H.seats.length < E.MIN_PLAYERS) { toast('Потрібно щонайменше 2 гравці'); return; }
-    H.specs.forEach(x => { if (H.seats.length < E.MAX_PLAYERS) H.seats.push({ token: x.token, name: uniqName(x.name), kind: 'human', conn: x.conn, online: true }); });
+    H.specs.forEach(x => { if (H.seats.length < E.MAX_PLAYERS) H.seats.push({ token: x.token, name: uniqName(x.name), kind: 'human', conn: x.conn, online: true, login: x.login }); });
     H.specs = [];
     H.game = E.newMatch(H.seats.map(s => ({ name: s.name, isBot: s.kind === 'bot' })));
     hostChanged();
@@ -363,12 +373,12 @@
     App.role = 'client'; App.code = code; App.lobby = null; App.view = null;
     document.body.classList.remove('is-host');
     const saved = loadJSON(LS_CLIENT);
-    const token = saved && saved.code === code && saved.token ? saved.token : rid();
+    const token = Account.roomToken(code) || (saved && saved.code === code && saved.token ? saved.token : rid());
     localStorage.setItem(LS_CLIENT, JSON.stringify({ code, name, token, ts: Date.now() }));
     App.netState = 'Підключення…';
     if (App.client) App.client.close();
     App.client = Net.join(code, {
-      onOpen() { App.netState = 'Підключено до хоста'; App.client.send({ t: 'hello', name, token }); renderAll(); },
+      onOpen() { App.netState = 'Підключено до хоста'; App.client.send({ t: 'hello', name, token, login: Account.login }); renderAll(); },
       onData: clientOnData,
       onLost() { App.netState = 'Зв’язок з хостом втрачено — перепідключаюсь…'; toast(App.netState); renderAll(); },
       onError(e) {
@@ -437,8 +447,8 @@
     box.innerHTML = '';
     const h = loadJSON(LS_HOST), c = loadJSON(LS_CLIENT);
     const rows = [];
-    if (h && h.code) rows.push({ code: h.code, ts: h.ts || 0, text: `<b>Продовжити як хост</b> — кімната ${esc(h.code)}${h.game ? ` <span class="muted">(раунд ${h.game.round})</span>` : ''}`, go: () => hostResume(h), del: () => localStorage.removeItem(LS_HOST) });
-    if (c && c.code && (!h || h.code !== c.code)) rows.push({ code: c.code, ts: c.ts || 0, text: `<b>Повернутися</b> в кімнату ${esc(c.code)}`, go: () => clientJoin(c.code, cleanName($('#in-name').value) || c.name), del: () => localStorage.removeItem(LS_CLIENT) });
+    if (h && h.code) rows.push({ code: h.code, ts: h.ts || 0, text: `<b>Продовжити як хост</b> — кімната ${esc(h.code)}${h.game ? ` <span class="muted">(раунд ${h.game.round})</span>` : ''}`, go: () => { if (!Account.ok) return Account.open(() => hostResume(h)); hostResume(h); }, del: () => localStorage.removeItem(LS_HOST) });
+    if (c && c.code && (!h || h.code !== c.code)) rows.push({ code: c.code, ts: c.ts || 0, text: `<b>Повернутися</b> в кімнату ${esc(c.code)}`, go: () => { const j = () => clientJoin(c.code, cleanName($('#in-name').value) || c.name); if (!Account.ok) return Account.open(j); j(); }, del: () => localStorage.removeItem(LS_CLIENT) });
     rows.sort((a, b) => b.ts - a.ts).forEach(r => {
       const row = document.createElement('div');
       row.className = 'resume-row';
@@ -905,6 +915,7 @@
       html += '<h2>Журнал</h2><div class="log">' + (v.feed || []).map(e => `<div>${feedHTML(e, v)}</div>`).join('') + '</div>';
     } else if (kind === 'menu') {
       html += `<h2>Меню</h2><div class="choice">
+        <button class="btn" data-acct><b>👤 Акаунт: ${esc(Account.login || '—')}</b>Логін і PIN — один на всі ігри.</button>
         <button class="btn" data-open="rules"><b>Правила гри</b>Як ходити, коли казати «Брехун!».</button>
         <button class="btn" data-open="look"><b>Вигляд столу</b>Фон столу й сорочка карт — лише для вас.</button>
         ${App.role === 'host' && H.game ? '<button class="btn" data-host="lobby"><b>Завершити гру</b>Повернутися в лобі.</button>' : ''}
@@ -938,15 +949,16 @@
     const q = new URLSearchParams(location.search);
     const room = Net.normCode(q.get('room'));
     if (room) $('#in-code').value = room;
-    const needName = () => {
+    const needName = (after) => {
+      if (!Account.ok) { Account.open(after); return null; }
       const n = cleanName(inName.value);
       if (!n) { toast('Введіть своє ім’я'); inName.focus(); return null; }
       localStorage.setItem(LS_NAME, n);
       return n;
     };
-    $('#btn-create').onclick = () => { const n = needName(); if (n) hostCreate(n); };
+    $('#btn-create').onclick = () => { const n = needName(() => $('#btn-create').click()); if (n) hostCreate(n); };
     $('#btn-join').onclick = () => {
-      const n = needName(), c = Net.normCode($('#in-code').value);
+      const n = needName(() => $('#btn-join').click()), c = Net.normCode($('#in-code').value);
       if (!n) return;
       if (c.length < 4) { toast('Введіть код кімнати'); return; }
       clientJoin(c, n);
@@ -971,6 +983,7 @@
       const h = e.target.closest('[data-host]');
       if (h && App.role === 'host' && h.dataset.host === 'lobby') { $('#modal-info').classList.add('hidden'); hostToLobby(); return; }
       if (e.target.closest('[data-leave]')) { $('#modal-info').classList.add('hidden'); leave(); }
+      if (e.target.closest('[data-acct]')) { $('#modal-info').classList.add('hidden'); Account.open(); }
     });
     $('#modal-info').addEventListener('click', e => {
       if (e.target.id === 'modal-info' || e.target.closest('[data-close]')) { $('#modal-info').classList.add('hidden'); return; }

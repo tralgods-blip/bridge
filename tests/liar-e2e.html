@@ -26,6 +26,7 @@ async function until(fn, ms, what) {
     A().localStorage.removeItem('liar.host.v1'); A().localStorage.removeItem('liar.client.v1');
     const a = A(), b = B();
     a.document.getElementById('in-name').value = 'Хост';
+    a.Account.set('хост', '1111', false); b.Account.set('друг', '2222', false);
     a.document.getElementById('btn-create').click();
     await until(() => /відкрита/.test(a.LiarDebug.App.netState), 30000, 'хост відкрив кімнату');
     const code = a.LiarDebug.App.code;

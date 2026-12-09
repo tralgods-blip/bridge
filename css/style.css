@@ -731,13 +731,34 @@ body:has(#dir-ring) .o-badges .badge:not(.skip):not(.few) { background: rgba(10,
 /* Брідж: стіл зліва, рука справа */
 .gt-table { position: absolute; left: 10px; top: 58px; --cw: 46px; }
 .gt-table .card { left: 0; top: 0; }
-.gt-hand { position: absolute; right: -6px; top: 14px; width: 160px; height: 160px; }
-.gt-fan { position: absolute; left: 0; right: 0; top: 10px; height: 100px; --cw: 46px; }
-.gt-fan .card { left: calc(50% - 23px); top: 0; transform-origin: 50% 165%; }
-.gt-palm { position: absolute; left: 40px; top: 72px; width: 84px; height: 84px; }
-.gt-thumb { position: absolute; left: 44px; top: 82px; width: 52px; height: 44px; z-index: 2; filter: drop-shadow(1px 2px 2px rgba(0, 0, 0, .35)); }
-/* Брехун: револьвер знизу, карти над ним */
-.gt-gun { position: absolute; left: -6px; bottom: 0; width: 200px; height: 112px; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .5)); }
-.gt-open { position: absolute; right: 6px; top: 26px; width: 112px; height: 100px; --cw: 46px; }
+.gt-hand { position: absolute; right: 0; top: 14px; width: 150px; height: 160px; }
+.gt-fan { position: absolute; left: 0; right: 0; top: 10px; height: 100px; --cw: 50px; }
+.gt-fan .card { left: calc(50% - 25px); top: 0; transform-origin: 50% 150%; }
+.gt-palm { position: absolute; left: 34px; top: 52px; width: 84px; height: 96px; }
+/* великий палець — поверх карт, притискає їх знизу */
+.gt-thumb { position: absolute; left: 36px; top: 50px; width: 56px; height: 47px; z-index: 2; filter: drop-shadow(1px 2px 2px rgba(0, 0, 0, .4)); }
+/* Брехун: револьвер ліворуч, відкриті карти праворуч, вибраний король — окремо */
+.gt-gun { position: absolute; left: -44px; bottom: 4px; width: 176px; height: 98px; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .5)); }
+.gt-open { position: absolute; left: 116px; top: 34px; width: 80px; height: 80px; --cw: 44px; }
 .gt-open .card { left: 0; top: 0; }
+.gt-pick { position: absolute; left: 200px; top: 14px; --cw: 48px; }
+.gt-pick .card { left: 0; top: 0; }
 @media (max-width: 600px) { .gt-art { transform: scale(.9); margin: -6px 0 -4px; } }
+
+/* ===== акаунт: кнопка вгорі праворуч (меню ігор, старт, лобі) і вікно ===== */
+.acct-fab { position: fixed; top: 12px; right: 12px; z-index: 75; display: inline-flex; align-items: center; gap: 6px; max-width: 46vw;
+  background: rgba(0, 0, 0, .35); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.acct-fab .acct-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct-fab:not(.in) { border-color: var(--gold); color: var(--gold); }
+body.in-game .acct-fab { display: none; }
+.acct-modal { position: fixed; inset: 0; z-index: 95; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .55); }
+.acct-modal.hidden { display: none; }
+.acct-modal .modal { max-width: 420px; }
+.acct-modal .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; justify-content: flex-end; }
+.acct-modal .close { float: right; }
+.acct-modal .field { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; text-align: left; }
+.acct-modal .field input { padding: 10px 12px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, .25); background: rgba(0, 0, 0, .3); color: var(--ink); font: inherit; font-size: 16px; }
+.acct-acts { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.acct-acts .btn { text-align: left; }
+.acct-err { color: #ff8a80; font-size: 14px; margin-top: 6px; }
+.acct-busy { color: var(--gold); font-size: 13px; }

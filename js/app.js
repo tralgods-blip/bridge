@@ -31,7 +31,7 @@
     toastTimer = setTimeout(() => t.classList.add('hidden'), ms || 2800);
   }
 
-  function show(id) { ['start', 'lobby', 'game'].forEach(s => $('#' + s).classList.toggle('hidden', s !== id)); }
+  function show(id) { ['start', 'lobby', 'game'].forEach(s => $('#' + s).classList.toggle('hidden', s !== id)); document.body.classList.toggle('in-game', id === 'game'); }
 
   // В, Д, К, Т — зображення стандартної колоди (English pattern, Dmitry Fomin, CC0, Wikimedia Commons).
   // Поверх латинських індексів у кутках кладемо українські (В, Д, К, Т), щоб усі карти читались однаково.
@@ -192,7 +192,6 @@
   // ---------- старт ----------
   function initStart() {
     $('#in-name').value = localStorage.getItem(LS_NAME) || '';
-    renderAcct();
     const room = Net.normCode(new URLSearchParams(location.search).get('room'));
     if (room) $('#in-code').value = room;
     renderResume();
@@ -211,8 +210,7 @@
   // без входу — спершу вікно входу, після нього дія продовжиться сама
   function needLogin(after) {
     if (Account.ok) return true;
-    App.afterLogin = after;
-    openInfo('login');
+    Account.open(after);
     return false;
   }
   function needName(after) {
@@ -223,40 +221,9 @@
     return n;
   }
 
-  // ---------- вхід: логін + постійний PIN (js/account.js) — кнопка вгорі, вікно входу ----------
-  function renderAcct() {
-    document.querySelectorAll('.acct-btn').forEach(b => {
-      b.classList.toggle('in', Account.ok);
-      b.title = Account.ok ? 'Акаунт: ' + Account.login : 'Увійти';
-      const t = b.querySelector('.acct-t');
-      if (t) t.textContent = Account.ok ? Account.login : 'Увійти';
-    });
-  }
-  function loginHTML() {
-    if (Account.ok) {
-      const busy = !!App.role;
-      return `<h2>Акаунт</h2>
-        <div class="acct-in"><span class="acct-av">👤</span><span>Ви увійшли як <b>${esc(Account.login)}</b></span></div>
-        <p class="muted small">З іншого пристрою введіть той самий логін і PIN — і повернетесь на своє місце в грі (код кімнати — той самий).</p>
-        <div class="row">${busy ? '<span class="muted small">Щоб змінити акаунт, спершу вийдіть з кімнати.</span>' : '<button class="btn" data-logout>Вийти з акаунта</button>'}<button class="btn primary" data-close>Готово</button></div>`;
-    }
-    return `<h2>Вхід</h2>
-      <p class="muted small">Логін і PIN із 4 цифр — постійні: придумайте їх один раз. З іншого пристрою (наприклад, з телефона) введіть ті самі — і повернетесь на своє місце в грі.</p>
-      <label class="field"><span>Логін</span><input id="in-login" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Наприклад, ostap"></label>
-      <label class="field"><span>PIN</span><input id="in-pin" maxlength="4" inputmode="numeric" type="password" autocomplete="current-password" placeholder="••••"></label>
-      <div class="row"><button class="btn" data-close>Скасувати</button><button class="btn primary" data-login-go>Увійти</button></div>`;
-  }
-  function doLogin() {
-    const err = Account.set($('#in-login').value, $('#in-pin').value);
-    if (err) { toast(err); return; }
-    $('#modal-info').classList.add('hidden');
-    renderAcct();
-    if (!$('#in-name').value.trim()) $('#in-name').value = cleanName(Account.login);
-    toast('Вхід виконано: ' + Account.login);
-    const f = App.afterLogin;
-    App.afterLogin = null;
-    if (f) setTimeout(f, 50);
-  }
+  // ---------- акаунт (js/account.js): кнопка вгорі праворуч і вікно — спільні для всіх ігор ----------
+  Account.isBusy = () => !!App.role;
+  Account.onChange.push(() => { if (!$('#in-name').value.trim() && Account.ok) $('#in-name').value = cleanName(Account.login); });
 
   // ---------- останні кімнати (кілька, щоб тест чи нова гра не стирали попередню) ----------
   const ROOMS_MAX = 6;
@@ -369,7 +336,7 @@
   function hostCreate(name) {
     const prev = loadJSON(LS_HOST);
     App.code = Net.makeCode();
-    H.seats = [{ token: Account.roomToken(App.code), name, kind: 'host', online: true }];
+    H.seats = [{ token: Account.roomToken(App.code), name, kind: 'host', online: true, login: Account.login }];
     H.origHost = H.seats[0].token;
     H.game = null;
     H.paused = false; H.pausedLeft = null; H.savedAt = 0;
@@ -386,7 +353,7 @@
     H.seats = saved.seats.map(s => ({ ...s, conn: null, online: s.kind !== 'human' }));
     if (!saved.game) H.seats = H.seats.filter(s => s.kind !== 'human');
     const hs = H.seats[meIdx()];
-    if (hs) { hs.name = cleanName($('#in-name').value) || hs.name; if (Account.ok) hs.token = Account.roomToken(App.code); }
+    if (hs) { hs.name = cleanName($('#in-name').value) || hs.name; if (Account.ok) { hs.token = Account.roomToken(App.code); hs.login = Account.login; } }
     H.origHost = saved.origHost || (hs && hs.token);
     H.game = saved.game || null;
     H.savedAt = saved.savedAt || 0;
@@ -462,13 +429,21 @@
     if (d.t === 'hello') {
       const token = String(d.token || '').slice(0, 64);
       const name = cleanName(d.name) || 'Гравець';
+      const login = Account.normLogin(d.login);
       if (!token) return;
+      // один логін — одна людина: інший акаунт з таким самим логіном у кімнату не пускаємо
+      if (login && (H.seats.some(s => s.login === login && s.token !== token) || H.specs.some(x => x.login === login && x.token !== token))) {
+        send(conn, { t: 'err', msg: `Логін «${login}» у цій кімнаті вже зайнятий іншим гравцем. Увійдіть під своїм логіном.`, fatal: true });
+        setTimeout(() => conn.close(), 800);
+        return;
+      }
       const i = H.seats.findIndex(s => s.kind === 'human' && s.token === token);
       if (i >= 0) {
         const s = H.seats[i];
         if (s.conn && s.conn !== conn) try { s.conn.close(); } catch (e) { /* ignore */ }
         s.conn = conn;
         s.online = true;
+        if (login) s.login = login;
         if (s.auto) toast(`${s.name} повернувся — місце знову за ним`);
         s.auto = false;
         if (!H.game) s.name = uniqName(name, i);
@@ -489,7 +464,7 @@
         if (sp) { if (sp.conn && sp.conn !== conn) try { sp.conn.close(); } catch (e) { /* ignore */ } sp.conn = conn; }
         else {
           if (H.specs.length >= 12) { send(conn, { t: 'err', msg: 'Забагато глядачів.', fatal: true }); setTimeout(() => conn.close(), 800); return; }
-          H.specs.push({ token, name, conn });
+          H.specs.push({ token, name, conn, login });
           toast(`${name} дивиться гру — зайде замість бота після роздачі`, 4000);
         }
         hostChanged();
@@ -500,7 +475,7 @@
         setTimeout(() => conn.close(), 800);
         return;
       }
-      const s = { token, name: uniqName(name), kind: 'human', conn, online: true };
+      const s = { token, name: uniqName(name), kind: 'human', conn, online: true, login };
       H.seats.push(s);
       toast(`${s.name} приєднується`);
       hostChanged();
@@ -779,7 +754,7 @@
       if (i < 0) break;
       const sp = H.specs.shift(), bot = H.seats[i];
       const name = uniqName(sp.name, i);
-      H.seats[i] = { token: sp.token, name, kind: 'human', conn: sp.conn, online: true };
+      H.seats[i] = { token: sp.token, name, kind: 'human', conn: sp.conn, online: true, login: sp.login };
       g.players[i].name = name;
       g.log.push(`${name} заходить у гру замість бота ${bot.name}.`);
       toast(`${name} заходить у гру замість бота ${bot.name}`, 4000);
@@ -792,7 +767,7 @@
     // глядачі — у лобі звичайними гравцями
     for (const sp of H.specs.splice(0)) {
       if (H.seats.length >= E.MAX_PLAYERS) { send(sp.conn, { t: 'err', msg: 'Кімната заповнена (максимум 12).', fatal: true }); continue; }
-      H.seats.push({ token: sp.token, name: uniqName(sp.name), kind: 'human', conn: sp.conn, online: true });
+      H.seats.push({ token: sp.token, name: uniqName(sp.name), kind: 'human', conn: sp.conn, online: true, login: sp.login });
     }
     hostChanged();
   }
@@ -902,7 +877,7 @@
     App.netState = 'Підключення…';
     if (App.client) App.client.close();
     App.client = Net.join(code, {
-      onOpen() { App.hostLostAt = 0; App.hostFallback = null; App.netState = 'Підключено до хоста'; App.client.send({ t: 'hello', name, token }); renderAll(); },
+      onOpen() { App.hostLostAt = 0; App.hostFallback = null; App.netState = 'Підключено до хоста'; App.client.send({ t: 'hello', name, token, login: Account.login }); renderAll(); },
       onData: clientOnData,
       onLost() { App.hostLostAt = Date.now(); App.netState = 'Зв’язок з хостом втрачено — перепідключаюсь…'; toast(App.netState); renderAll(); },
       onError(e) {
@@ -977,7 +952,6 @@
   function renderAll() {
     keepAwake(!!(App.role && App.view));
     if (!App.view) renderWinner(null);
-    renderAcct();
     if (!App.role) { show('start'); return; }
     if (App.view) { show('game'); renderGame(App.view); }
     else { show('lobby'); renderLobby(App.lobby); $('#modal-phase').classList.add('hidden'); App.phaseKey = ''; }
@@ -1873,7 +1847,6 @@
     let html = '<button class="btn small close" data-close>✕</button>';
     const v = App.view;
     if (kind === 'rules') html += rulesHTML();
-    else if (kind === 'login') html += loginHTML();
     else if (kind === 'score' && v) {
       const order = v.players.map((p, i) => ({ p, i })).sort((a, b) => b.p.total - a.p.total);
       html += `<h2>Рахунок</h2><table class="res-table"><tr><th>#</th><th>Гравець</th><th class="num">Карт</th><th class="num">Очки</th></tr>`
@@ -1928,6 +1901,7 @@
     } else if (kind === 'menu') {
       const host = App.role === 'host';
       html += `<h2>Меню</h2><div class="choice">
+        <button class="btn" data-acct><b>👤 Акаунт: ${esc(Account.login || '—')}</b>Логін і PIN — один на всі ігри.</button>
         <button class="btn" data-open="rules"><b>Правила гри</b>Як ходити, спецкарти, очки.</button>
         <button class="btn" data-open="look"><b>Вигляд столу</b>Фон столу й сорочка карт — лише для вас.</button>
         <button class="btn" data-open="fx"><b>Штрафи карт</b>Що робить кожна карта в цій грі.</button>
@@ -1940,14 +1914,6 @@
     m.classList.toggle('wide', kind === 'rules' || kind === 'players' || kind === 'fx' || kind === 'look');
     if (kind === 'look') paintLookTiles(m);
     box.classList.remove('hidden');
-    if (kind === 'login') {
-      const li = m.querySelector('#in-login'), pi = m.querySelector('#in-pin');
-      if (li) {
-        setTimeout(() => li.focus(), 50);
-        li.addEventListener('keydown', e => { if (e.key === 'Enter') pi.focus(); });
-        pi.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
-      }
-    }
     const lv = m.querySelector('.logview');
     if (lv) lv.scrollTop = lv.scrollHeight;
   }
@@ -2074,9 +2040,8 @@
       if (o) openInfo(o.dataset.open);
     });
     $('#modal-info').addEventListener('click', e => {
-      if (e.target.id === 'modal-info' || e.target.closest('[data-close]')) { $('#modal-info').classList.add('hidden'); App.fxEdit = null; App.afterLogin = null; renderFxSheet(); return; }
-      if (e.target.closest('[data-login-go]')) { doLogin(); return; }
-      if (e.target.closest('[data-logout]')) { if (!App.role) { Account.logout(); renderAcct(); openInfo('login'); } return; }
+      if (e.target.id === 'modal-info' || e.target.closest('[data-close]')) { $('#modal-info').classList.add('hidden'); App.fxEdit = null; renderFxSheet(); return; }
+      if (e.target.closest('[data-acct]')) { $('#modal-info').classList.add('hidden'); Account.open(); return; }
       const kb = e.target.closest('[data-kick]');
       if (kb) {
         // два натиски — щоб не кікнути випадково

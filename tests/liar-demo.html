@@ -10,6 +10,7 @@ localStorage.removeItem('liar.host.v1');
 const f = document.getElementById('f');
 f.onload = () => {
   const w = f.contentWindow, D = w.LiarDebug, E = D.E;
+  w.Account.set('я', '1111', false);
   w.document.getElementById('btn-create').click();
   for (let k = 1; k < n; k++) D.hostAddBot();
   D.hostStart();
