@@ -1,0 +1,25 @@
+<!DOCTYPE html><meta charset="utf-8"><pre id="out">перевіряю…</pre>
+<script>
+// Чи віддає TURN-сервер relay-кандидата (тобто чи можна через нього передавати дані)
+const SERVERS = [
+  { urls: 'turn:eu-0.turn.peerjs.com:3478', username: 'peerjs', credential: 'peerjsp' },
+  { urls: 'turn:us-0.turn.peerjs.com:3478', username: 'peerjs', credential: 'peerjsp' },
+  { urls: 'turn:eu-0.turn.peerjs.com:3478?transport=tcp', username: 'peerjs', credential: 'peerjsp' },
+  { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+  { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' },
+];
+const out = document.getElementById('out'), res = [];
+function check(s, stun) {
+  return new Promise(done => {
+    const pc = new RTCPeerConnection(stun ? { iceServers: [s] } : { iceServers: [s], iceTransportPolicy: 'relay' });
+    let ok = false, seen = [], fired = false;
+    const fin = () => { if (fired) return; fired = true; try { pc.close(); } catch (e) {} done('turn ' + s.urls + ' → ' + (ok ? 'OK' : 'нема') + ' [' + seen.join(',') + ']'); };
+    pc.onicecandidate = e => { if (e.candidate) { const m = / typ (\w+)/.exec(e.candidate.candidate); seen.push(m ? m[1] : '?'); if (/ typ (relay|srflx)/.test(e.candidate.candidate)) ok = true; } else fin(); };
+    pc.onicecandidateerror = e => seen.push('err' + e.errorCode);
+    pc.createDataChannel('x');
+    pc.createOffer().then(o => pc.setLocalDescription(o));
+    setTimeout(fin, 8000);
+  });
+}
+(async () => { res.push(await check({ urls: 'stun:stun.l.google.com:19302' }, true)); fetch('/__e2e?' + encodeURIComponent(res[0])).catch(() => {}); for (const s of SERVERS) { res.push(await check(s)); out.textContent = res.join(String.fromCharCode(10)); fetch('/__e2e?' + encodeURIComponent(res[res.length - 1])).catch(() => {}); } fetch('/__e2e?DONE'); })();
+</script>

@@ -22,6 +22,8 @@
           { urls: 'stun:stun.l.google.com:19302' },
           { urls: 'stun:stun1.l.google.com:19302' },
           { urls: 'stun:global.stun.twilio.com:3478' },
+          // TURN-сервери (пересилають дані, коли напряму з'єднатися не можна) — з js/turn.js, якщо є
+          ...(Array.isArray(root.TURN_SERVERS) ? root.TURN_SERVERS : []),
         ],
       },
     };
@@ -80,7 +82,15 @@
         h.onLost && h.onLost();
         retry();
       };
-      c.on('open', () => { retries = 0; h.onOpen && h.onOpen(); });
+      // напряму не з'єдналось за 15 с (мережа блокує P2P) — кажемо й пробуємо знову
+      const slow = setTimeout(() => {
+        if (c.open || stopped || conn !== c) return;
+        if (h.onError) h.onError({ type: 'ice-timeout' });
+        lost = true;
+        try { c.close(); } catch (e) { /* ignore */ }
+        retry();
+      }, 15000);
+      c.on('open', () => { clearTimeout(slow); retries = 0; h.onOpen && h.onOpen(); });
       c.on('data', d => h.onData(d));
       c.on('close', onLost);
       c.on('error', onLost);
