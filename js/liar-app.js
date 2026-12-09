@@ -8,7 +8,7 @@
   const LS_HOST = 'liar.host.v1', LS_CLIENT = 'liar.client.v1', LS_NAME = 'bridge.name';
   const BOT_NAMES = ['Остап', 'Марта', 'Тарас', 'Ліна', 'Богдан', 'Ярина', 'Назар', 'Олеся', 'Степан', 'Зоряна', 'Данило', 'Соломія', 'Мирон'];
   const NICK_COLORS = ['#7fd3ff', '#ffd166', '#c39bff', '#7ef29d', '#ff9ff3', '#ffb86b', '#6ee7e7', '#d4f07a', '#a0c4ff', '#f7a6c8', '#9be7c4', '#e6c07b'];
-  const REVEAL_MS = 7600;   // показ карт + револьвер, потім нова роздача
+  const REVEAL_MS = 12000;  // пауза на відкриті карти + револьвер, потім нова роздача
 
   const App = { role: null, code: null, lobby: null, view: null, sel: [], client: null, netState: '' };
   const H = { net: null, seats: [], specs: [], game: null, botTimer: null, turnTimer: null, revealTimer: null, reopenTimer: null, tries: 0, fresh: false };
@@ -84,7 +84,12 @@
   const sfx = {
     ding() { if (navigator.vibrate) try { navigator.vibrate(120); } catch (e) { /* */ } if (!App.sound) return; tone(880, 0, .6); tone(1318.5, .13, .6); },
     warn(sec) { if (!App.sound) return; (sec <= 10 ? [0, .18, .36] : [0, .22]).forEach(d => tone(sec <= 10 ? 740 : 523, d, .12, 'square', .14)); },
-    spin() { if (!App.sound) return; for (let k = 0; k < 9; k++) noise(k * 0.11, 0.04, 0.5, 3200, 2); },
+    spin() { if (!App.sound) return; let t = 0; for (let k = 0; k < 16; k++) { noise(t, 0.03, 0.55, 3200, 2); t += 0.045 + k * k * 0.0016; } },
+    draw() { if (!App.sound) return; noise(0, .35, .5, 900, .6); },
+    open() { if (!App.sound) return; noise(0, .05, 1, 3500, 3); noise(.07, .06, .8, 2200, 3); },
+    insert() { if (!App.sound) return; noise(0, .04, 1, 1800, 4); tone(1400, 0, .06, 'triangle', .1); },
+    snap() { if (!App.sound) return; noise(0, .06, 1.4, 2600, 2.5); tone(900, 0, .05, 'square', .08); },
+    cock() { if (!App.sound) return; noise(0, .04, 1, 3000, 4); noise(.12, .05, 1.2, 2400, 4); },
     click() { if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) { /* */ } if (!App.sound) return; noise(0, 0.05, 1.2, 2500, 3); tone(1900, 0, .05, 'square', .08); },
     bang() {
       if (navigator.vibrate) try { navigator.vibrate([200, 50, 120]); } catch (e) { /* */ }
@@ -522,6 +527,7 @@
     let html = `<div class="pile-under">${'<div class="back"></div>'.repeat(Math.min(5, Math.ceil(under / 2)))}</div>`;
     if (r) {
       html += `<div class="pile-top reveal">${r.cards.map((c, k) => cardHTML(c, (E.isTrue(c, v.table) ? 'ok-card' : 'bad-card') + ' flip')).join('')}</div>`;
+      html += `<div class="verdict ${r.liar ? 'bad' : 'good'}">${r.liar ? 'БРЕХНЯ!' : 'ПРАВДА'}</div>`;
     } else if (v.last) {
       html += `<div class="pile-top">${'<div class="back"></div>'.repeat(v.last.n)}</div>`;
     }
@@ -563,7 +569,6 @@
     bc.disabled = !v.canCall;
     bc.classList.toggle('must', !!v.mustCall);
 
-    renderFeed(v, feed, prevSeq);
     tickTimer();
     renderEnd(v);
     if (fresh.length && fresh.length < 25 && !document.hidden) animateEvents(fresh, v, prevRects);
@@ -584,15 +589,6 @@
       default: return '';
     }
   }
-  function renderFeed(v, feed, prevSeq) {
-    const box = $('#feed');
-    const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
-    box.innerHTML = feed.map(e => `<div class="fd${e.seq > prevSeq ? ' new' : ''}${e.kind === 'start' ? ' sep' : ''}${v.seat >= 0 && e.seat === v.seat && e.kind !== 'start' ? ' mine' : ''}${e.kind === 'shot' ? (e.hit ? ' hit' : ' miss') : ''}">${feedHTML(e, v)}</div>`).join('');
-    if (atBottom || !App.feedInit) box.scrollTop = box.scrollHeight;
-    App.feedInit = true;
-    if (feed.some(e => e.seq > prevSeq) && !App.movesOpen && App.animReady) $('#moves-tab').classList.add('ping');
-  }
-
   function tickTimer() {
     const v = App.view, el = $('#g-timer');
     if (!el) return;
@@ -660,58 +656,176 @@
       }
     }
   }
-  // револьвер на весь екран: барабан крутиться → клац або БАХ
-  const GUN_SVG = `<svg class="gun" viewBox="0 0 320 170" aria-hidden="true">
-    <defs><linearGradient id="gm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9ced6"/><stop offset=".5" stop-color="#7d8591"/><stop offset="1" stop-color="#3e444d"/></linearGradient>
-    <linearGradient id="gw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8a5a32"/><stop offset="1" stop-color="#4e2f17"/></linearGradient></defs>
-    <rect x="150" y="38" width="160" height="22" rx="5" fill="url(#gm)"/>
-    <rect x="296" y="30" width="10" height="10" rx="2" fill="#5b626c"/>
-    <path d="M70 34 h95 v44 h-60 l-12 18 h-23 z" fill="url(#gm)"/>
-    <path d="M78 78 l-34 72 q-4 10 6 12 l34 4 q10 1 12-8 l16-62 z" fill="url(#gw)"/>
-    <path d="M104 92 q8 22 28 14" fill="none" stroke="#3e444d" stroke-width="6" stroke-linecap="round"/>
-    <path d="M60 38 l-14 -10 q-6 -2 -6 4 l10 14 z" fill="#5b626c"/>
-    <g class="cyl"><circle cx="128" cy="56" r="27" fill="url(#gm)" stroke="#2c3138" stroke-width="2"/>
-      <circle cx="128" cy="40" r="6" fill="#1b1e22"/><circle cx="142" cy="48" r="6" fill="#1b1e22"/><circle cx="142" cy="64" r="6" fill="#1b1e22"/>
-      <circle cx="128" cy="72" r="6" fill="#1b1e22"/><circle cx="114" cy="64" r="6" fill="#1b1e22"/><circle cx="114" cy="48" r="6" fill="#1b1e22"/>
-      <circle cx="128" cy="56" r="4" fill="#9aa1ab"/></g>
-    <g class="flash"><path d="M308 49 l40 -22 l-12 18 l34 4 l-34 6 l14 20 l-42 -18 z" fill="#ffd54a"/><circle cx="312" cy="49" r="9" fill="#fff6c2"/></g>
+  // ---------- револьвер: дістає → відкриває барабан → патрон → крутить → закриває → курок → клац / БАХ ----------
+  const GUN_SVG = `<svg class="gun" viewBox="0 0 480 260" aria-hidden="true">
+    <defs>
+      <linearGradient id="gSteel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f6f9"/><stop offset=".18" stop-color="#b9c1cc"/><stop offset=".55" stop-color="#5f6874"/><stop offset=".8" stop-color="#3a4049"/><stop offset="1" stop-color="#1f2329"/></linearGradient>
+      <linearGradient id="gDark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8f99a6"/><stop offset=".5" stop-color="#3d434c"/><stop offset="1" stop-color="#16191d"/></linearGradient>
+      <linearGradient id="gCyl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfe4ea"/><stop offset=".12" stop-color="#fafbfc"/><stop offset=".3" stop-color="#9aa3ae"/><stop offset=".65" stop-color="#4a515b"/><stop offset="1" stop-color="#1b1e23"/></linearGradient>
+      <linearGradient id="gWood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c07a43"/><stop offset=".45" stop-color="#7b4220"/><stop offset="1" stop-color="#3a1c0b"/></linearGradient>
+      <radialGradient id="gFlash"><stop offset="0" stop-color="#fffbe0"/><stop offset=".35" stop-color="#ffd54a"/><stop offset=".7" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ff3d00" stop-opacity="0"/></radialGradient>
+    </defs>
+    <ellipse cx="250" cy="250" rx="190" ry="9" fill="rgba(0,0,0,.35)"/>
+    <!-- ствол -->
+    <rect x="228" y="60" width="230" height="11" rx="4" fill="url(#gDark)"/>
+    <rect x="228" y="69" width="230" height="32" rx="7" fill="url(#gSteel)"/>
+    <rect x="236" y="74" width="214" height="4" rx="2" fill="#fff" opacity=".45"/>
+    <path d="M436 60 l4 -13 h9 l2 13 z" fill="url(#gDark)"/>
+    <ellipse cx="458" cy="85" rx="5" ry="15" fill="#2a2f36"/><ellipse cx="459" cy="85" rx="3" ry="8" fill="#050607"/>
+    <rect x="228" y="100" width="160" height="13" rx="6.5" fill="url(#gDark)"/>
+    <rect x="236" y="103" width="140" height="2.5" rx="1" fill="#fff" opacity=".25"/>
+    <!-- рамка -->
+    <path d="M104 56 L244 56 Q250 56 250 62 L250 122 Q250 128 244 128 L206 128 L190 152 L148 152 L136 138 L104 138 Z" fill="url(#gSteel)"/>
+    <path d="M108 60 L240 60" stroke="#fff" stroke-opacity=".5" stroke-width="2"/>
+    <!-- курок -->
+    <g class="hammer"><path d="M114 60 L92 34 Q86 26 95 24 L104 26 L128 52 L128 60 Z" fill="url(#gDark)"/><path d="M93 27 l8 1" stroke="#fff" stroke-opacity=".5" stroke-width="2"/></g>
+    <!-- спусковий гачок і скоба -->
+    <path d="M148 138 Q144 190 196 184 Q222 180 212 140" fill="none" stroke="url(#gSteel)" stroke-width="8" stroke-linecap="round"/>
+    <path class="trigger" d="M170 138 Q164 160 176 174 Q186 158 184 138 Z" fill="url(#gDark)"/>
+    <!-- руків'я -->
+    <path d="M106 132 L150 142 Q142 196 130 236 Q125 252 106 250 L70 246 Q52 243 58 226 Q80 178 96 134 Z" fill="url(#gWood)"/>
+    <path d="M96 134 Q80 180 58 226" fill="none" stroke="url(#gDark)" stroke-width="6" stroke-linecap="round"/>
+    <g stroke="#2a1205" stroke-opacity=".35" stroke-width="1.5" fill="none">
+      <path d="M118 150 Q108 190 92 236"/><path d="M130 152 Q122 192 108 240"/><path d="M106 146 Q96 186 80 234"/><path d="M140 160 Q134 196 122 238"/></g>
+    <path d="M110 140 Q98 182 78 232" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="108" cy="192" r="6" fill="url(#gSteel)" stroke="#222" stroke-width="1"/><path d="M104 192 h8" stroke="#222" stroke-width="1.5"/>
+    <!-- барабан (збоку) -->
+    <g class="cyl-side">
+      <rect x="146" y="50" width="88" height="84" rx="12" fill="url(#gCyl)" stroke="#16191d" stroke-width="1.5"/>
+      <rect x="156" y="60" width="68" height="11" rx="5.5" fill="#20242a" opacity=".75"/>
+      <rect x="156" y="86" width="68" height="11" rx="5.5" fill="#20242a" opacity=".75"/>
+      <rect x="156" y="112" width="68" height="11" rx="5.5" fill="#20242a" opacity=".75"/>
+      <rect x="158" y="72" width="64" height="2" rx="1" fill="#fff" opacity=".5"/>
+      <rect x="158" y="98" width="64" height="2" rx="1" fill="#fff" opacity=".35"/>
+    </g>
+    <!-- спалах і дим -->
+    <g class="flash"><circle cx="478" cy="85" r="42" fill="url(#gFlash)"/>
+      <path d="M462 85 l52 -30 l-16 24 l44 6 l-44 8 l18 26 l-54 -26 z" fill="#ffd54a"/><circle cx="466" cy="85" r="11" fill="#fffbe0"/></g>
+    <g class="smoke"><circle cx="470" cy="80" r="10"/><circle cx="482" cy="72" r="14"/><circle cx="496" cy="62" r="18"/></g>
   </svg>`;
+  // барабан спереду (відкритий) — 6 гнізд; patron — у верхньому гнізді
+  const CYL_SVG = (() => {
+    let ch = '', fl = '';
+    for (let k = 0; k < 6; k++) {
+      const a = (k * 60 - 90) * Math.PI / 180, b = (k * 60 - 60) * Math.PI / 180;
+      ch += `<circle class="ch ch${k}" cx="${(100 + 52 * Math.cos(a)).toFixed(1)}" cy="${(100 + 52 * Math.sin(a)).toFixed(1)}" r="19" fill="url(#cHole)" stroke="#0d0f12" stroke-width="2"/>`;
+      fl += `<ellipse cx="${(100 + 88 * Math.cos(b)).toFixed(1)}" cy="${(100 + 88 * Math.sin(b)).toFixed(1)}" rx="9" ry="14" transform="rotate(${k * 60 + 30} ${(100 + 88 * Math.cos(b)).toFixed(1)} ${(100 + 88 * Math.sin(b)).toFixed(1)})" fill="#1c2026"/>`;
+    }
+    return `<svg viewBox="0 0 200 200" aria-hidden="true"><defs>
+      <radialGradient id="cFace" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".25" stop-color="#c3cad3"/><stop offset=".7" stop-color="#5b636e"/><stop offset="1" stop-color="#23272d"/></radialGradient>
+      <radialGradient id="cHole" cx=".6" cy=".65" r=".7"><stop offset="0" stop-color="#2b3038"/><stop offset=".6" stop-color="#0b0c0e"/><stop offset="1" stop-color="#000"/></radialGradient>
+      <radialGradient id="cBrass" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff4c4"/><stop offset=".4" stop-color="#e2b24a"/><stop offset="1" stop-color="#7d5510"/></radialGradient></defs>
+      <g class="cyl-rot"><circle cx="100" cy="100" r="94" fill="url(#cFace)" stroke="#15181c" stroke-width="3"/>${fl}${ch}
+        <g class="round" opacity="0"><circle cx="100" cy="48" r="17" fill="url(#cBrass)" stroke="#5a3c08" stroke-width="1.5"/><circle cx="100" cy="48" r="6.5" fill="#c9a050" stroke="#6b4a10" stroke-width="1.5"/><circle cx="98" cy="46" r="2" fill="#fff8d8"/></g>
+        <circle cx="100" cy="100" r="16" fill="url(#cFace)" stroke="#15181c" stroke-width="2"/><circle cx="100" cy="100" r="5" fill="#1c2026"/></g></svg>`;
+  })();
+  const CART_SVG = `<svg viewBox="0 0 132 40" aria-hidden="true"><defs>
+    <linearGradient id="kBrass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1b8"/><stop offset=".35" stop-color="#e5b44c"/><stop offset="1" stop-color="#7a520e"/></linearGradient>
+    <linearGradient id="kCopper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd2b0"/><stop offset=".4" stop-color="#c8703c"/><stop offset="1" stop-color="#6e3010"/></linearGradient></defs>
+    <rect x="0" y="1" width="8" height="38" rx="2" fill="url(#kBrass)"/><rect x="6" y="5" width="80" height="30" rx="2" fill="url(#kBrass)"/>
+    <path d="M84 6 L98 6 Q130 12 130 20 Q130 28 98 34 L84 34 Z" fill="url(#kCopper)"/><rect x="10" y="9" width="72" height="3" rx="1.5" fill="#fff" opacity=".55"/></svg>`;
+
+  const REVEAL_PAUSE = 3200;   // спершу всі дивляться на відкриті карти
+  // анімація + кінцевий стан одразу в style (щоб нічого не «застрягало», навіть якщо кадр пропущено)
+  function anim(el, kf, opt) {
+    const last = kf[kf.length - 1], keep = opt && opt.fill === 'forwards';
+    if (keep) {
+      el.getAnimations().forEach(a => a.cancel());
+      if (last.transform) el.style.transform = last.transform;
+      if (last.opacity != null) el.style.opacity = last.opacity;
+    }
+    return el.animate(kf, { ...opt, fill: keep ? 'backwards' : (opt && opt.fill) || 'none' });
+  }
   function showGun(v, e) {
-    clearTimeout(App.gunTimer);
-    const old = document.getElementById('gun-overlay');
-    if (old) old.remove();
-    const o = document.createElement('div');
-    o.id = 'gun-overlay';
-    const p = v.players[e.seat];
-    const mine = e.seat === v.seat;
-    o.innerHTML = `<div class="gun-box">
-      <div class="gun-who">${mine ? '<span class="me-nick">Ви</span> натискаєте на курок…' : `${nameOf(v, e.seat)} натискає на курок…`}</div>
-      ${GUN_SVG}
-      <div class="gun-res"></div>
-      <div class="gun-ch">${chambers(Math.max(0, e.shots - 1), 'big')}</div></div>`;
-    document.body.appendChild(o);
-    o.classList.add('spin');
-    // після показу карт — барабан, потім результат
-    const t0 = 1400;
-    setTimeout(() => sfx.spin(), t0);
-    App.gunTimer = setTimeout(() => {
-      o.classList.remove('spin');
-      const res = o.querySelector('.gun-res');
-      o.querySelector('.gun-ch').innerHTML = chambers(e.shots, 'big');
-      if (e.hit) {
-        o.classList.add('bang');
-        res.innerHTML = `<div class="bang-word">БАХ!</div><div>${mine ? 'Ви вибуваєте' : `${esc(p.name)} вибуває`}</div>`;
-        sfx.bang();
-        document.body.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-9px,5px)' }, { transform: 'translate(8px,-6px)' },
-          { transform: 'translate(-6px,-3px)' }, { transform: 'translate(4px,4px)' }, { transform: 'translate(0,0)' }], { duration: 450 });
-      } else {
-        o.classList.add('click');
-        res.innerHTML = `<div class="click-word">клац…</div><div>порожньо — ${esc(p.name)} живий (${e.shots}/${E.CHAMBERS})</div>`;
-        sfx.click();
-      }
-      App.gunTimer = setTimeout(() => { o.classList.add('out'); setTimeout(() => o.remove(), 500); }, 3000);
-    }, t0 + 1300);
-    o.style.animationDelay = '0s';
+    const id = (App.gunId || 0) + 1;
+    App.gunId = id;
+    (App.gunTimers || []).forEach(clearTimeout);
+    App.gunTimers = [];
+    const at = (ms, fn) => App.gunTimers.push(setTimeout(() => { if (App.gunId === id) fn(); }, ms));
+    document.querySelectorAll('#gun-overlay, .cart-fly').forEach(x => x.remove());
+    const p = v.players[e.seat], mine = e.seat === v.seat;
+    at(REVEAL_PAUSE, () => {
+      const o = document.createElement('div');
+      o.id = 'gun-overlay';
+      o.innerHTML = `<div class="gun-box">
+        <div class="gun-who">${mine ? '<span class="me-nick">Ви</span> берете револьвер…' : `${nameOf(v, e.seat)} бере револьвер…`}</div>
+        <div class="gun-stage"><div class="gun-3d">${GUN_SVG}</div><div class="cyl-face">${CYL_SVG}</div></div>
+        <div class="gun-res"></div>
+        <div class="gun-ch">${chambers(Math.max(0, e.shots - 1), 'big')}</div></div>`;
+      document.body.appendChild(o);
+      const g3 = o.querySelector('.gun-3d'), face = o.querySelector('.cyl-face'), who = o.querySelector('.gun-who');
+      const hammer = o.querySelector('.hammer'), rot = o.querySelector('.cyl-rot'), round = o.querySelector('.round');
+      const REST = 'rotateY(-22deg) rotateX(8deg) rotateZ(-2deg)';
+      const FACE0 = 'translate(-50%,-50%) scale(.22) rotate(-90deg)', FACE1 = 'translate(-50%,-50%) translate(62%, 52%) scale(1) rotate(0deg)';
+      // 1) дістає
+      sfx.draw();
+      anim(g3, [{ transform: 'translate(-30%, 90%) rotateZ(-50deg) rotateY(-80deg)', opacity: 0 },
+        { transform: 'translate(2%, -4%) rotateZ(4deg) rotateY(-15deg)', opacity: 1, offset: .75 }, { transform: REST, opacity: 1 }],
+        { duration: 750, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' });
+      // 2) відкриває барабан
+      at(850, () => {
+        sfx.open();
+        anim(g3, [{ transform: REST }, { transform: 'rotateY(-30deg) rotateX(14deg) rotateZ(-8deg)' }], { duration: 350, fill: 'forwards' });
+        anim(face, [{ transform: FACE0, opacity: 0 }, { transform: FACE1, opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,.9,.3,1.25)', fill: 'forwards' });
+      });
+      // 3) вставляє патрон у верхнє гніздо
+      at(1350, () => {
+        who.innerHTML = mine ? '<span class="me-nick">Ви</span> заряджаєте патрон…' : `${nameOf(v, e.seat)} заряджає патрон…`;
+        const hole = o.querySelector('.ch0').getBoundingClientRect();
+        const c = document.createElement('div');
+        c.className = 'cart-fly';
+        c.innerHTML = CART_SVG;
+        const w = Math.max(90, hole.width * 3.4);
+        Object.assign(c.style, { width: w + 'px', left: (hole.left + hole.width / 2 - w / 2) + 'px', top: (hole.top + hole.height / 2 - w * 40 / 132 / 2) + 'px' });
+        document.body.appendChild(c);
+        anim(c, [{ transform: 'translate(70vw, -40vh) rotate(-35deg) scale(1.3)', opacity: 0 },
+          { transform: 'translate(25%, -120%) rotate(-70deg) scale(1)', opacity: 1, offset: .55 },
+          { transform: 'translate(0, -30%) rotate(-90deg) scale(.55)', opacity: 1, offset: .85 },
+          { transform: 'translate(0, 0) rotate(-90deg) scale(.32)', opacity: 0 }],
+          { duration: 800, easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'forwards' }).finished.then(() => c.remove(), () => c.remove());
+        at(780, () => { round.setAttribute('opacity', '1'); sfx.insert(); anim(face, [{ transform: FACE1 }, { transform: FACE1 + ' scale(1.05)' }, { transform: FACE1 }], { duration: 220 }); });
+      });
+      // 4) крутить барабан
+      at(2350, () => {
+        who.innerHTML = mine ? '<span class="me-nick">Ви</span> крутите барабан…' : `${nameOf(v, e.seat)} крутить барабан…`;
+        sfx.spin();
+        const turns = 720 + 60 * Math.floor(Math.random() * 6) + 360;
+        anim(rot, [{ transform: 'rotate(0deg)' }, { transform: `rotate(${turns}deg)` }], { duration: 1350, easing: 'cubic-bezier(.15,.6,.25,1)', fill: 'forwards' });
+      });
+      // 5) закриває
+      at(3800, () => {
+        sfx.snap();
+        anim(face, [{ transform: FACE1, opacity: 1 }, { transform: FACE0, opacity: 0 }], { duration: 300, easing: 'ease-in', fill: 'forwards' });
+        anim(g3, [{ transform: 'rotateY(-30deg) rotateX(14deg) rotateZ(-8deg)' }, { transform: 'rotateY(-22deg) rotateX(8deg) rotateZ(6deg)', offset: .5 }, { transform: REST }], { duration: 380, fill: 'forwards' });
+      });
+      // 6) зводить курок, тиша
+      at(4350, () => {
+        who.innerHTML = mine ? '<span class="me-nick">Ви</span> натискаєте на курок…' : `${nameOf(v, e.seat)} натискає на курок…`;
+        sfx.cock();
+        anim(hammer, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(-28deg)' }], { duration: 220, fill: 'forwards' });
+        o.classList.add('tense');
+      });
+      // 7) результат
+      at(5300, () => {
+        o.classList.remove('tense');
+        anim(hammer, [{ transform: 'rotate(-28deg)' }, { transform: 'rotate(4deg)' }, { transform: 'rotate(0deg)' }], { duration: 120, fill: 'forwards' });
+        const res = o.querySelector('.gun-res');
+        o.querySelector('.gun-ch').innerHTML = chambers(e.shots, 'big');
+        if (e.hit) {
+          o.classList.add('bang');
+          res.innerHTML = `<div class="bang-word">БАХ!</div><div>${mine ? 'Ви вибуваєте' : `${esc(p.name)} вибуває`}</div>`;
+          sfx.bang();
+          anim(g3, [{ transform: REST }, { transform: 'rotateY(-22deg) rotateX(8deg) rotateZ(-16deg) translate(-7%, -3%)', offset: .18 }, { transform: REST }], { duration: 650, easing: 'ease-out', fill: 'forwards' });
+          document.body.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-10px,6px)' }, { transform: 'translate(9px,-7px)' },
+            { transform: 'translate(-6px,-3px)' }, { transform: 'translate(4px,4px)' }, { transform: 'translate(0,0)' }], { duration: 480 });
+        } else {
+          o.classList.add('click');
+          res.innerHTML = `<div class="click-word">клац…</div><div>порожньо — ${mine ? 'ви живі' : `${esc(p.name)} живий`} (${e.shots}/${E.CHAMBERS})</div>`;
+          sfx.click();
+        }
+      });
+      at(8000, () => { o.classList.add('out'); setTimeout(() => o.remove(), 500); });
+    });
   }
 
   // ---------- кінець гри ----------
@@ -841,9 +955,6 @@
     $('#btn-sound').onclick = () => { App.sound = !App.sound; localStorage.setItem('bridge.sound', App.sound ? '1' : '0'); if (App.sound) sfx.ding(); renderSoundBtn(); };
     $('#btn-play').onclick = () => { if (App.sel.length) { act({ type: 'play', cards: App.sel.slice() }); App.sel = []; } };
     $('#btn-call').onclick = () => act({ type: 'call' });
-    const setMoves = open => { App.movesOpen = open; document.body.classList.toggle('moves-open', open); $('#moves-tab').classList.remove('ping'); };
-    $('#moves-tab').onclick = () => setMoves(!App.movesOpen);
-    $('#moves-backdrop').onclick = () => setMoves(false);
     addEventListener('resize', () => { if (App.view) renderGame(App.view); });
     document.addEventListener('click', e => {
       const o = e.target.closest('[data-open]');

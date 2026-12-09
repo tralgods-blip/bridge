@@ -68,32 +68,51 @@ body.liar #hand.active .card:not(.ok):not(.sel) { filter: none; }
 
 /* револьвер на весь екран */
 #gun-overlay { position: fixed; inset: 0; z-index: 92; display: grid; place-items: center; pointer-events: none;
-  background: radial-gradient(circle, rgba(0, 0, 0, .35), rgba(0, 0, 0, .78)); opacity: 0; animation: gunIn .35s ease-out 1.3s forwards; }
+  background: radial-gradient(circle, rgba(0, 0, 0, .55), rgba(0, 0, 0, .9)); animation: gunIn .35s ease-out both; }
 #gun-overlay.out { animation: gunOut .45s ease-in forwards; }
 @keyframes gunIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes gunOut { from { opacity: 1; } to { opacity: 0; } }
 #gun-overlay .gun-box { text-align: center; color: #fff; padding: 10px 20px; }
-#gun-overlay .gun-who { font-size: clamp(18px, 3.4vw, 26px); margin-bottom: 6px; text-shadow: 0 2px 8px #000; }
-#gun-overlay .gun { width: min(78vw, 440px); height: auto; filter: drop-shadow(0 10px 30px rgba(0, 0, 0, .8)); overflow: visible; }
-#gun-overlay .gun .cyl { transform-box: fill-box; transform-origin: center; }
-#gun-overlay.spin .gun .cyl { animation: cylSpin .22s linear infinite; }
-#gun-overlay.spin .gun { animation: gunShake .3s ease-in-out infinite; }
-@keyframes cylSpin { to { transform: rotate(360deg); } }
-@keyframes gunShake { 50% { transform: rotate(-1.5deg); } }
-#gun-overlay .gun .flash { opacity: 0; }
-#gun-overlay.bang .gun .flash { animation: flash .5s ease-out both; }
-#gun-overlay.bang .gun { animation: recoil .45s ease-out; }
-@keyframes flash { 0% { opacity: 1; transform: scale(.6); } 40% { opacity: 1; transform: scale(1.3); } 100% { opacity: 0; transform: scale(1.6); } }
-@keyframes recoil { 0% { transform: translate(0, 0) rotate(0); } 20% { transform: translate(-28px, -6px) rotate(-9deg); } 100% { transform: translate(0, 0) rotate(0); } }
+#gun-overlay .gun-who { font-size: clamp(18px, 3.4vw, 26px); margin-bottom: 4px; text-shadow: 0 2px 8px #000; min-height: 1.4em; }
+#gun-overlay .gun-stage { position: relative; width: min(84vw, 540px); aspect-ratio: 480 / 260; perspective: 900px; margin: 0 auto; }
+#gun-overlay .gun-3d { position: absolute; inset: 0; transform-style: preserve-3d; opacity: 0; }
+#gun-overlay .gun { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 22px 18px rgba(0, 0, 0, .7)) drop-shadow(0 0 1px rgba(255, 255, 255, .3)); }
+#gun-overlay .hammer { transform-box: fill-box; transform-origin: 85% 100%; }
+#gun-overlay .cyl-face { position: absolute; left: 39.5%; top: 35%; width: 34%; aspect-ratio: 1; opacity: 0; transform: translate(-50%, -50%) scale(.22);
+  filter: drop-shadow(0 14px 16px rgba(0, 0, 0, .75)); }
+#gun-overlay .cyl-face svg { width: 100%; height: 100%; display: block; }
+#gun-overlay .cyl-rot { transform-box: view-box; transform-origin: 50% 50%; }
+.cart-fly { position: fixed; z-index: 93; pointer-events: none; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .6)); }
+.cart-fly svg { width: 100%; display: block; }
+#gun-overlay.tense .gun-stage { animation: tense .09s linear infinite; }
+@keyframes tense { 50% { transform: translate(1px, -1px); } }
+#gun-overlay .gun .flash, #gun-overlay .gun .smoke { opacity: 0; }
+#gun-overlay .gun .flash { transform-box: fill-box; transform-origin: 0% 50%; }
+#gun-overlay .gun .smoke { fill: #c9cdd3; }
+#gun-overlay.bang .gun .flash { animation: flash .55s ease-out both; }
+#gun-overlay.bang .gun .smoke { animation: smoke 2.4s ease-out .15s both; }
+@keyframes flash { 0% { opacity: 1; transform: scale(.5); } 35% { opacity: 1; transform: scale(1.35); } 100% { opacity: 0; transform: scale(1.7); } }
+@keyframes smoke { 0% { opacity: .55; transform: translate(0, 0) scale(.6); } 100% { opacity: 0; transform: translate(40px, -60px) scale(2.2); } }
 #gun-overlay.bang { background: radial-gradient(circle, rgba(255, 60, 40, .45), rgba(40, 0, 0, .9)); }
 #gun-overlay.bang::before { content: ''; position: absolute; inset: 0; background: #fff; animation: whiteFlash .35s ease-out forwards; }
 @keyframes whiteFlash { from { opacity: .9; } to { opacity: 0; } }
-#gun-overlay .gun-res { min-height: 70px; margin-top: 4px; font-size: clamp(16px, 3vw, 22px); text-shadow: 0 2px 8px #000; }
+#gun-overlay .gun-res { min-height: 76px; margin-top: 4px; font-size: clamp(16px, 3vw, 22px); text-shadow: 0 2px 8px #000; }
 #gun-overlay .bang-word { font: 900 clamp(56px, 13vw, 120px)/1 Georgia, serif; color: #ffd54a;
   text-shadow: 0 0 20px #ff5a2a, 0 6px 0 #8a1c10; animation: bangPop .5s cubic-bezier(.2, .9, .3, 1.4) both; }
 #gun-overlay .click-word { font: 900 clamp(40px, 9vw, 80px)/1 Georgia, serif; color: #cfd6df; letter-spacing: 3px; animation: bangPop .4s ease-out both; }
 @keyframes bangPop { from { transform: scale(.3); opacity: 0; } }
 #gun-overlay .gun-ch { margin-top: 6px; }
+
+/* вердикт на відкритих картах */
+#pile .verdict { position: absolute; left: 50%; top: calc(var(--cw) * .55); z-index: 5; padding: 4px 14px; border-radius: 8px; white-space: nowrap;
+  font: 900 clamp(20px, 3.2vw, 30px)/1.1 Georgia, serif; letter-spacing: 2px; border: 3px solid; background: rgba(0, 0, 0, .55);
+  transform: translate(-50%, 0) rotate(-12deg); animation: stamp .45s cubic-bezier(.2, .9, .3, 1.4) 1.1s both; pointer-events: none; }
+#pile .verdict.bad { color: #ff5a4a; border-color: #ff5a4a; box-shadow: 0 0 22px rgba(255, 70, 50, .55); }
+#pile .verdict.good { color: #5ef09a; border-color: #5ef09a; box-shadow: 0 0 22px rgba(60, 230, 130, .5); }
+@keyframes stamp { from { opacity: 0; transform: translate(-50%, 0) rotate(-12deg) scale(2.6); } }
+
+/* у «Брехуні» нема панелі «Ходи» — стіл на всю ширину (історія — у «Журналі») */
+body.liar #game { grid-template-columns: minmax(0, 1fr); grid-template-areas: "bar" "arena" "me"; }
 
 /* кінець гри */
 .end-row { display: flex; justify-content: flex-end; margin-top: 12px; }

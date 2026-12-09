@@ -38,6 +38,8 @@ f.onload = () => {
   }
   D.H.revealTimer = 1;   // не продовжувати
   D.hostChanged();
+  // &fin=мс — через стільки мс завершити всі анімації (headless сам їх не програє) — видно кінцевий стан кожного кроку
+  if (q.has('fin')) { const fin = () => w.document.getAnimations().forEach(a => { try { a.finish(); } catch (x) { } }); setTimeout(fin, +q.get('fin')); setTimeout(fin, +q.get('fin') + 60); }
   if (q.has('measure')) setTimeout(() => {
     const W = w.innerWidth, out = [];
     w.document.querySelectorAll('body *').forEach(el => { const r = el.getBoundingClientRect(); if (r.right > W + 1 && r.width) out.push(el.tagName + '#' + el.id + '.' + el.className + ' ' + Math.round(r.left) + '..' + Math.round(r.right)); });
