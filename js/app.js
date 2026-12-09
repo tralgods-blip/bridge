@@ -1127,18 +1127,47 @@
       o.start(t + d); o.stop(t + d + len + .05);
     });
   }
-  // кільце напрямку — під справжній розмір столу (щоб стрілки не сплющувались)
+  // рамка напрямку ходу: на ПК — панель навколо колоди й відбою, на телефоні — по краю прямокутника столу.
+  // По рамці в бік ходу біжать два вогники, на кожній стороні пульсують стрілки ››
   function drawRing(ring) {
-    const W = Math.round(ring.clientWidth), Hh = Math.round(ring.clientHeight);
-    if (!W || !Hh || ring.dataset.size === W + 'x' + Hh) return;
-    ring.dataset.size = W + 'x' + Hh;
-    const m = 12, cx = W / 2, cy = Hh / 2, rx = cx - m, ry = cy - m, a = W < 500 ? 9 : 12;
-    // стрілки за годинниковою: зверху →, справа ↓, знизу ←, зліва ↑
-    const tri = (x, y, dx, dy) => `${x + dx * a},${y + dy * a} ${x - dx * a - dy * a * .75},${y - dy * a + dx * a * .75} ${x - dx * a + dy * a * .75},${y - dy * a - dx * a * .75}`;
+    const center = $('#center'), phone = innerWidth <= 600;
+    let x = 0, y = 0, W = center.clientWidth, Hh = center.clientHeight;
+    if (!phone) {
+      const c = center.getBoundingClientRect(), t = $('#table').getBoundingClientRect();
+      const px = 30, py = 20;
+      x = Math.round(t.left - c.left - px); y = Math.round(t.top - c.top - py);
+      W = Math.round(t.width + px * 2); Hh = Math.round(t.height + py * 2);
+    }
+    if (!W || !Hh) return;
+    const key = [x, y, W, Hh, phone].join(',');
+    if (ring.dataset.size === key) return;
+    ring.dataset.size = key;
+    Object.assign(ring.style, { left: x + 'px', top: y + 'px', width: W + 'px', height: Hh + 'px' });
+    const o = 2, r = phone ? 19 : 22, w = W - o * 2, h = Hh - o * 2, cx = W / 2, cy = Hh / 2;
+    // заокруглений прямокутник за годинниковою, від середини верху
+    const d = `M${cx},${o} H${W - o - r} A${r},${r} 0 0 1 ${W - o},${o + r} V${Hh - o - r} A${r},${r} 0 0 1 ${W - o - r},${Hh - o}`
+      + ` H${o + r} A${r},${r} 0 0 1 ${o},${Hh - o - r} V${o + r} A${r},${r} 0 0 1 ${o + r},${o} Z`;
+    const L = Math.round(2 * (w + h) - (8 - 2 * Math.PI) * r), seg = Math.round(L * 0.11);
+    const a = phone ? 5 : 6;
+    // подвійна стрілка ›› у бік (dx, dy)
+    const chev = (px, py, dx, dy) => [-1, 1].map(k => {
+      const bx = px + dx * k * a * .9, by = py + dy * k * a * .9;
+      return `<polyline points="${bx - dx * a - dy * a},${by - dy * a + dx * a} ${bx},${by} ${bx - dx * a + dy * a},${by - dy * a - dx * a}"/>`;
+    }).join('');
     ring.innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}">
-      <path class="dr-path" d="M${cx - rx},${cy} A${rx},${ry} 0 0 1 ${cx + rx},${cy} A${rx},${ry} 0 0 1 ${cx - rx},${cy}"/>
-      <g class="dr-arrows"><polygon points="${tri(cx, cy - ry, 1, 0)}"/><polygon points="${tri(cx + rx, cy, 0, 1)}"/>
-      <polygon points="${tri(cx, cy + ry, -1, 0)}"/><polygon points="${tri(cx - rx, cy, 0, -1)}"/></g></svg>`;
+      <defs>
+        <radialGradient id="drBg" cx="50%" cy="45%" r="70%"><stop offset="0" stop-color="rgba(255,255,255,.07)"/><stop offset="1" stop-color="rgba(0,0,0,.22)"/></radialGradient>
+        <linearGradient id="drGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff2b8"/><stop offset=".5" stop-color="#f2c14e"/><stop offset="1" stop-color="#c98a16"/></linearGradient>
+        <filter id="drGlow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+      ${phone ? '' : `<path class="dr-bg" d="${d}" fill="url(#drBg)"/>`}
+      <path class="dr-base" d="${d}"/>
+      <rect class="dr-inner" x="${o + 5}" y="${o + 5}" width="${w - 10}" height="${h - 10}" rx="${r - 4}"/>
+      <path class="dr-comet" d="${d}" filter="url(#drGlow)" style="--L:${L}px; stroke-dasharray:${seg}px ${Math.round(L / 2 - seg)}px"/>
+      <g class="dr-chev">
+        <g style="--i:0">${chev(cx, o, 1, 0)}</g><g style="--i:1">${chev(W - o, cy, 0, 1)}</g>
+        <g style="--i:2">${chev(cx, Hh - o, -1, 0)}</g><g style="--i:3">${chev(o, cy, 0, -1)}</g>
+      </g></svg>`;
   }
   // розворот: кільце перевертається, у центрі — напис
   function showReverse(v) {

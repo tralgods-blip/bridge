@@ -592,19 +592,22 @@ body.has-winner #modal-phase .modal { max-height: calc(100vh - var(--wb-h, 30vh)
 /* ===== напрямок ходу: кільце навколо столу ===== */
 #center { position: relative; }
 #center > *:not(#dir-ring) { position: relative; z-index: 1; }
-#dir-ring { position: absolute; inset: 2% 1%; z-index: 0; pointer-events: none; transition: transform .5s; }
+#dir-ring { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; transition: transform .5s; }
 #dir-ring svg { display: block; overflow: visible; }
-#dir-ring .dr-path { fill: none; stroke: rgba(242, 193, 78, .45); stroke-width: 3; stroke-dasharray: 14 12;
-  animation: drRun 1.6s linear infinite; }
-#dir-ring .dr-arrows polygon { fill: rgba(242, 193, 78, .8); }
+#dir-ring .dr-base { fill: none; stroke: rgba(242, 193, 78, .5); stroke-width: 2; }
+#dir-ring .dr-inner { fill: none; stroke: rgba(242, 193, 78, .16); stroke-width: 1; }
+#dir-ring .dr-comet { fill: none; stroke: url(#drGold); stroke-width: 3.5; stroke-linecap: round; animation: drComet 3.4s linear infinite; }
+@keyframes drComet { from { stroke-dashoffset: 0; } to { stroke-dashoffset: calc(var(--L) / -2); } }
+#dir-ring .dr-chev polyline { fill: none; stroke: #f2c14e; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+#dir-ring .dr-chev > g { animation: drChev 1.7s ease-in-out infinite; animation-delay: calc(var(--i) * .2s); }
+@keyframes drChev { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
 #dir-ring.ccw { transform: scaleX(-1); }
-@keyframes drRun { to { stroke-dashoffset: -26; } }
 #dir-ring.flip { animation: drFlip 1.3s ease-in-out; }
-#dir-ring.flip .dr-path { stroke: #fff; }
-#dir-ring.flip .dr-arrows polygon { fill: #fff; }
+#dir-ring.flip .dr-base { stroke: #fff; }
+#dir-ring.flip .dr-chev polyline { stroke: #fff; }
 @keyframes drFlip { 0% { opacity: 1; filter: drop-shadow(0 0 0 #fff); } 35% { opacity: .2; } 60% { filter: drop-shadow(0 0 12px #f2c14e); opacity: 1; } 100% { filter: none; } }
 .rev-bubble { position: fixed; z-index: 46; pointer-events: none; padding: 8px 18px; border-radius: 18px; white-space: nowrap; text-align: center;
   font: 900 24px/1.15 Georgia, serif; color: #2b1c00; background: linear-gradient(180deg, #ffe08a, #f2c14e); border: 2px solid #fff3c4;
   box-shadow: 0 8px 26px rgba(0, 0, 0, .55); }
 .rev-bubble span { display: block; font: 600 13px/1.2 system-ui, sans-serif; color: #5a3d00; }
-@media (max-width: 600px) { #dir-ring .dr-path { stroke-width: 2; } .rev-bubble { font-size: 19px; } }
+@media (max-width: 600px) { #center { border-color: transparent !important; } #dir-ring .dr-comet { stroke-width: 3; } .rev-bubble { font-size: 19px; } }
