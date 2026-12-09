@@ -4,7 +4,7 @@
 const out = document.getElementById('out'), log = s => out.textContent += s + '\n';
 document.getElementById('f').onload = () => { const w = document.getElementById('f').contentWindow, d = w.document, D = w.BridgeDebug;
   try {
-    d.getElementById('in-name').value = 'Я'; d.getElementById('btn-create').click();
+    w.Account.set('я', '1111', false); d.getElementById('in-name').value = 'Я'; d.getElementById('btn-create').click();
     for (let i = 0; i < 4; i++) D.hostAddBot();
     D.hostStart();
     const names = () => D.H.seats.map(s => s.name).join(',') + ' | гра: ' + D.H.game.players.map(p => p.name).join(',');

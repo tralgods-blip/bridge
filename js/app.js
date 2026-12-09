@@ -71,38 +71,90 @@
     `<tr><td class="rk">${fxCard(k, g.suits)}<div class="fx-suits">${suitsLabel(g.suits)}</div></td><td>${fxText(k, g, fx[k].length > 1)}</td></tr>`)).join('');
   const ptsRows = fx => E.FX_KEYS.flatMap(k => fx[k].map(g =>
     `<tr><td>${fxCard(k, g.suits)} ${fxName(k, g)}</td><td>${g.pts}</td></tr>`)).join('');
+  // що робить карта — коротко, значками-чипами
+  const MULTI_TXT = { one: 'кілька — одному за всі', spread: 'кілька — по черзі', choose: 'кілька — на вибір' };
+  function fxChips(g) {
+    const c = [];
+    if (g.take) c.push(`<span class="fxc take">+${g.take} ${E.cardsWord(g.take)}</span>`);
+    if (g.skip) c.push('<span class="fxc skip">⏭ пропуск ходу</span>');
+    if (g.rev) c.push('<span class="fxc rev">⇄ розворот</span>');
+    if (g.cover) c.push('<span class="fxc cover">накриваєш сам</span>');
+    if (g.suit) c.push('<span class="fxc suit">замовляєш масть</span>');
+    if (g.take || g.skip) c.push(`<span class="fxc multi">${MULTI_TXT[g.multi] || ''}</span>`);
+    return c.join('') || '<span class="fxc none">без ефекту</span>';
+  }
   function fxModalHTML(fx, editable) {
     const dis = editable ? '' : ' disabled';
-    const sel = (k, gi, name, opts, val) => `<select data-k="${k}" data-gi="${gi}" data-f="${name}"${dis}>` +
-      opts.map(([v, t]) => `<option value="${v}"${String(v) === String(val) ? ' selected' : ''}>${t}</option>`).join('') + '</select>';
-    const takeOpts = [0, 1, 2, 3, 4, 5, 6, 8].map(n => [n, n ? '+' + n : '—']);
-    const pop = App.fxPop;
-    const rows = E.FX_KEYS.flatMap(k => fx[k].map((g, gi) => {
-      const special = g.cover ? 'cover' : g.suit ? 'suit' : '';
-      const open = editable && pop && pop.k === k && pop.gi === gi;
-      const popHTML = open ? `<div class="suit-pop">
-          <div class="muted small">Масті цього рядка:</div>
-          <div class="sp-suits">${SUIT_ORDER_UI.map(c => `<button class="sp-s${pop.sel.includes(c) ? ' on' : ''}${isRed(c) ? ' red' : ''}" data-sp="${c}">${E.SUIT_SYM[c]}</button>`).join('')}</div>
-          <div class="sp-row"><button class="btn small" data-sp-cancel>Скасувати</button><button class="btn small primary" data-sp-ok>Готово</button></div>
-          <div class="muted small">Невибрані масті стануть окремим рядком зі своїми штрафами.</div></div>` : '';
-      return `<tr><td class="rk fx-cardcell">
-          <button class="fx-cardbtn" data-fxcard="${k}" data-gi="${gi}"${editable ? ' title="Вибрати масті"' : ' disabled'}>${fxCard(k, g.suits)}</button>
-          <div class="fx-suits">${suitsLabel(g.suits)}</div>${popHTML}</td>
-        <td>${sel(k, gi, 'take', takeOpts, g.take)}</td>
-        <td><label class="chk"><input type="checkbox" data-k="${k}" data-gi="${gi}" data-f="skip"${g.skip ? ' checked' : ''}${dis}> пропуск</label></td>
-        <td>${sel(k, gi, 'multi', [['one', 'одному за всі'], ['spread', 'по черзі'], ['choose', 'на вибір']], g.multi)}</td>
-        <td>${sel(k, gi, 'special', [['', '—'], ['cover', 'сам накриває'], ['suit', 'замовляє масть']], special)}</td>
-        <td><label class="chk"><input type="checkbox" data-k="${k}" data-gi="${gi}" data-f="rev"${g.rev ? ' checked' : ''}${dis}> ⇄</label></td>
-        <td><input class="fx-pts" type="text" inputmode="numeric" maxlength="3" value="${g.pts}" data-k="${k}" data-gi="${gi}" data-f="pts"${dis}></td></tr>`;
-    })).join('');
+    const items = E.FX_KEYS.flatMap(k => fx[k].map((g, gi) => `
+      <div class="fx-item${editable ? ' edit' : ''}"${editable ? ` data-fxedit="${k}" data-gi="${gi}" role="button" tabindex="0"` : ''}>
+        <div class="fx-c">${fxCard(k, g.suits)}<div class="fx-suits">${suitsLabel(g.suits)}</div></div>
+        <div class="fx-chips">${fxChips(g)}</div>
+        <label class="fx-ptsbox" title="Очки за карту в руці наприкінці роздачі"><input class="fx-pts" type="text" inputmode="numeric" maxlength="3" value="${g.pts}" data-k="${k}" data-gi="${gi}" data-f="pts"${dis}><span>оч</span></label>
+        ${editable ? '<span class="fx-go">›</span>' : ''}
+      </div>`)).join('');
     return `<h2>Штрафи карт</h2>
-      <p class="muted small">${editable ? 'Що робить кожна карта, коли її кидають, і скільки очок вона дає в руці наприкінці. Натисніть на карту, щоб вибрати масті рядка. Змінювати можна до початку гри.' : H.game || App.view ? 'Діють у цій грі.' : 'Змінює хост у лобі.'}</p>
-      <div class="fx-wrap"><table class="fx-table">
-        <tr><th>Карта</th><th>Наступний бере</th><th>Пропуск ходу</th><th>Кілька разом</th><th>Особливе</th><th>Розворот</th><th>Очки</th></tr>${rows}</table></div>
-      <p class="muted small">Валет завжди кладеться на будь-яку карту. Якщо номінал розділено за мастями, штраф дає верхня карта,
-        а рахуються лише карти її рядка, що лежать зверху підряд. «Кілька разом»: <i>одному за всі</i> — наступний отримує за кожну карту;
-        <i>по черзі</i> — кожна карта б'є наступного гравця; <i>на вибір</i> — вирішує той, хто кинув.</p>
+      <p class="muted small">${editable ? 'Натисніть на карту, щоб змінити, що вона робить і для яких мастей. Праворуч — очки за карту в руці наприкінці роздачі. Змінювати можна до початку гри.' : H.game || App.view ? 'Діють у цій грі.' : 'Змінює хост у лобі.'}</p>
+      <div class="fx-list">${items}</div>
+      <p class="muted small">Валет завжди кладеться на будь-яку карту. Якщо номінал розділено за мастями, штраф дає верхня карта.</p>
       ${editable ? '<div class="row"><button class="btn" data-fx-reset>Стандарт</button></div>' : ''}`;
+  }
+  // вікно однієї карти — окремим шаром поверх усього (у .modal є backdrop-filter, fixed усередині не працює)
+  function renderFxSheet() {
+    let root = document.getElementById('fx-sheet-root');
+    const e = App.fxEdit;
+    if (!e || App.role !== 'host' || H.game || $('#modal-info').classList.contains('hidden')) { App.fxEdit = null; if (root) root.remove(); return; }
+    if (!root) { root = document.createElement('div'); root.id = 'fx-sheet-root'; document.body.appendChild(root); root.addEventListener('click', fxSheetClick); }
+    root.innerHTML = fxSheetHTML(e);
+  }
+  function fxSheetClick(ev) {
+    const fe = App.fxEdit;
+    if (!fe) return;
+    if (ev.target.classList.contains('fx-sheet-bg') || ev.target.closest('button[data-fe-cancel]')) { App.fxEdit = null; renderFxSheet(); return; }
+    const t = ev.target.closest('[data-fe],[data-fe-n],[data-fe-multi],[data-fe-s],[data-fe-ok]');
+    if (!t) return;
+    const g = fe.g;
+    if (t.hasAttribute('data-fe')) {
+      const f = t.dataset.fe;
+      if (f === 'take') { if (g.take) { fe.lastTake = g.take; g.take = 0; } else g.take = fe.lastTake || 1; }
+      else { g[f] = !g[f]; if (f === 'cover' && g.cover) g.suit = false; if (f === 'suit' && g.suit) g.cover = false; }
+    }
+    if (t.dataset.feN) g.take = Math.max(1, Math.min(8, g.take + +t.dataset.feN));
+    if (t.dataset.feMulti) g.multi = t.dataset.feMulti;
+    if (t.dataset.feS) { const c = t.dataset.feS; fe.sel = fe.sel.includes(c) ? (fe.sel.length > 1 ? fe.sel.filter(x => x !== c) : fe.sel) : fe.sel.concat(c); }
+    if (t.hasAttribute('data-fe-ok')) {
+      App.fxEdit = null;
+      const cur = H.fx[fe.k][fe.gi].suits;
+      // спершу масті (невибрані лишаються окремим рядком зі старими налаштуваннями), потім дія — лише для вибраних
+      if (fe.sel.length !== cur.length || fe.sel.some(c => !cur.includes(c))) hostSetSuits(fe.k, fe.gi, fe.sel);
+      hostSetFx(fe.k, fe.gi, { ...g });
+      openInfo('fx');
+    }
+    renderFxSheet();
+  }
+  // вікно однієї карти: масті + що робить
+  function fxSheetHTML(e) {
+    const g = e.g;
+    const tog = (f, title, sub) => `<button class="fe-tog${g[f] ? ' on' : ''}" data-fe="${f}"><span class="fe-box"></span><span class="fe-t"><b>${title}</b><small>${sub}</small></span></button>`;
+    return `<div class="fx-sheet-bg" data-fe-cancel><div class="fx-sheet" role="dialog">
+        <div class="fe-head">${fxCard(e.k, e.sel.join('') || 'H')}<div><div class="fe-title">Карта ${FX_LABEL[e.k]}</div><div class="muted small">Що вона робить, коли її кидають</div></div>
+          <button class="btn small close" data-fe-cancel>✕</button></div>
+        <div class="fe-sec">Масті</div>
+        <div class="sp-suits">${SUIT_ORDER_UI.map(c => `<button class="sp-s${e.sel.includes(c) ? ' on' : ''}${isRed(c) ? ' red' : ''}" data-fe-s="${c}">${E.SUIT_SYM[c]}</button>`).join('')}</div>
+        <div class="muted small">${e.sel.length < 4 ? 'Невибрані масті стануть окремим рядком зі своїми налаштуваннями.' : 'Діє для всіх мастей.'}</div>
+        <div class="fe-sec">Дія</div>
+        ${tog('skip', 'Пропуск ходу', 'наступний гравець пропускає хід')}
+        ${tog('rev', 'Розворот', 'хід іде в інший бік')}
+        ${tog('cover', 'Накриваєш сам', 'після неї треба ще раз походити на неї')}
+        ${tog('suit', 'Замовляєш масть', 'наступний кидає замовлену масть або валета')}
+        ${tog('take', 'Береш карти', 'наступний бере карти з колоди')}
+        ${g.take ? `<div class="fe-sub"><span>Скільки карт</span>
+          <div class="fe-step"><button class="btn small" data-fe-n="-1">−</button><b>${g.take}</b><button class="btn small" data-fe-n="1">+</button></div></div>` : ''}
+        ${g.take || g.skip ? `<div class="fe-sub col"><span>Якщо кинули кілька таких</span>
+          <div class="fe-seg">${[['one', 'Одному за всі'], ['spread', 'По черзі'], ['choose', 'На вибір']].map(([v, t]) =>
+            `<button class="${g.multi === v ? 'on' : ''}" data-fe-multi="${v}">${t}</button>`).join('')}</div>
+          <small class="muted">${g.multi === 'spread' ? 'кожна карта б’є наступного гравця по черзі' : g.multi === 'choose' ? 'вирішує той, хто кинув' : 'наступний отримує за кожну карту'}</small></div>` : ''}
+        <div class="row fe-btns"><button class="btn" data-fe-cancel>Скасувати</button><button class="btn primary" data-fe-ok>Готово</button></div>
+      </div></div>`;
   }
   // хост: змінити одне поле групи / масті групи
   function hostSetFx(k, gi, patch) {
@@ -140,6 +192,7 @@
   // ---------- старт ----------
   function initStart() {
     $('#in-name').value = localStorage.getItem(LS_NAME) || '';
+    renderAcct();
     const room = Net.normCode(new URLSearchParams(location.search).get('room'));
     if (room) $('#in-code').value = room;
     renderResume();
@@ -156,10 +209,42 @@
   }
 
   function needName() {
+    if (!Account.ok) { toast('Спершу увійдіть: логін і PIN'); const l = $('#in-login'); if (l) l.focus(); return null; }
     const n = cleanName($('#in-name').value);
     if (!n) { toast("Введіть своє ім'я"); $('#in-name').focus(); return null; }
     localStorage.setItem(LS_NAME, n);
     return n;
+  }
+
+  // ---------- вхід: логін + постійний PIN (js/account.js) ----------
+  function renderAcct() {
+    const box = $('#acct');
+    if (!box) return;
+    if (Account.ok) {
+      box.innerHTML = `<div class="acct-in"><span class="acct-av">👤</span><span>Ви увійшли як <b>${esc(Account.login)}</b></span>
+        <button class="btn link" id="btn-logout">Вийти</button></div>`;
+      $('#btn-logout').onclick = () => { Account.logout(); renderAcct(); };
+      return;
+    }
+    box.innerHTML = `<div class="acct-box">
+        <div class="acct-h">Вхід</div>
+        <div class="acct-row">
+          <input id="in-login" maxlength="24" placeholder="Логін" autocomplete="username" autocapitalize="none" spellcheck="false">
+          <input id="in-pin" maxlength="4" placeholder="PIN" inputmode="numeric" type="password" autocomplete="current-password">
+          <button id="btn-login" class="btn primary">Увійти</button>
+        </div>
+        <div class="muted small">Логін і PIN із 4 цифр — постійні, придумайте їх один раз. З іншого пристрою (наприклад, з телефона) введіть ті самі — і повернетесь на своє місце в грі. Ім'я в грі — окремо, нижче.</div>
+      </div>`;
+    const go = () => {
+      const err = Account.set($('#in-login').value, $('#in-pin').value);
+      if (err) { toast(err); return; }
+      renderAcct();
+      if (!$('#in-name').value.trim()) $('#in-name').value = cleanName(Account.login);
+      toast('Вхід виконано: ' + Account.login);
+    };
+    $('#btn-login').onclick = go;
+    $('#in-pin').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    $('#in-login').addEventListener('keydown', e => { if (e.key === 'Enter') $('#in-pin').focus(); });
   }
 
   // ---------- останні кімнати (кілька, щоб тест чи нова гра не стирали попередню) ----------
@@ -247,6 +332,7 @@
       b.onclick = e => {
         if (longShown) { e.preventDefault(); longShown = false; return; }   // затиснули — лише показали, хто там
         hideRoomPop();
+        if (!Account.ok) { toast('Спершу увійдіть: логін і PIN'); return; }
         if (r.role === 'host') hostResume(r.state);
         else {
           localStorage.setItem(LS_CLIENT, JSON.stringify({ code: r.code, name: r.name, token: r.token }));
@@ -272,11 +358,13 @@
   function hostCreate(name) {
     const prev = loadJSON(LS_HOST);
     App.code = Net.makeCode();
-    H.seats = [{ token: 'host', name, kind: 'host', online: true }];
+    H.seats = [{ token: Account.roomToken(App.code), name, kind: 'host', online: true }];
+    H.origHost = H.seats[0].token;
     H.game = null;
     H.paused = false; H.pausedLeft = null; H.savedAt = 0;
     H.limit = (prev && prev.limit) || 200;
     H.fx = E.normFx(prev && prev.fx);
+    H.failover = false;
     hostOpen(true);
   }
 
@@ -287,7 +375,8 @@
     H.seats = saved.seats.map(s => ({ ...s, conn: null, online: s.kind !== 'human' }));
     if (!saved.game) H.seats = H.seats.filter(s => s.kind !== 'human');
     const hs = H.seats[meIdx()];
-    if (hs) hs.name = cleanName($('#in-name').value) || hs.name;
+    if (hs) { hs.name = cleanName($('#in-name').value) || hs.name; if (Account.ok) hs.token = Account.roomToken(App.code); }
+    H.origHost = saved.origHost || (hs && hs.token);
     H.game = saved.game || null;
     H.savedAt = saved.savedAt || 0;
     // збережену гру відкриваємо на паузі — поки всі не повернуться
@@ -295,6 +384,7 @@
     H.pausedLeft = saved.pausedLeft != null ? saved.pausedLeft : null;
     H.turnKey = H.paused && H.game ? H.game.round + ':' + (H.game.turnNo || 0) : null;
     H.cdUntil = 0;
+    H.failover = false;
     hostOpen(false);
     // повернулись до гри — 5 секунд, щоб роздивитися стіл і свої карти, далі гра йде сама
     if (H.game && LIVE.includes(H.game.phase)) hostCountdown(5000);
@@ -303,6 +393,7 @@
 
   function hostOpen(fresh) {
     App.role = 'host';
+    App.backup = null;
     document.body.classList.add('is-host');
     H.fresh = fresh;
     H.tries = 0;
@@ -327,11 +418,15 @@
         if (e.type === 'unavailable-id') {
           if (H.fresh && !H.seats.some(s => s.kind === 'human')) {
             App.code = Net.makeCode();
+            const hs = H.seats[meIdx()];
+            if (hs) { hs.token = Account.roomToken(App.code); H.origHost = hs.token; }
             hostChanged();
             reopen(100);
             return;
           }
           H.tries++;
+          // код довго зайнятий — схоже, гру вже веде інший гравець (тимчасовий хост): підключаємось до нього
+          if (H.tries >= (H.failover ? 7 : 3)) { hostYield(); return; }
           App.netState = 'Код кімнати ще зайнятий попереднім підключенням — повторюю…';
           renderAll();
           reopen(Math.min(15000, 2500 * H.tries));
@@ -367,6 +462,14 @@
         s.auto = false;
         if (!H.game) s.name = uniqName(name, i);
         hostChanged();
+        // повернувся той, чия це гра (хост, що вилетів) — тимчасовий хост віддає йому гру назад
+        if (token === H.origHost && meTok() !== H.origHost) {
+          toast(`${s.name} повернувся — віддаю йому хост назад`, 4000);
+          setTimeout(() => {
+            const k = H.seats.findIndex(x => x.token === token);
+            if (k >= 0 && App.role === 'host' && !H.moving) hostTransfer(k);
+          }, 1500);
+        }
         return;
       }
       if (H.game) {
@@ -519,7 +622,7 @@
     const state = {
       code: App.code, limit: H.limit, fx: H.fx, game: H.game, ts: Date.now(),
       seats: H.seats.map(({ conn, ...s }) => s),
-      paused: !!H.paused, pausedLeft: H.paused ? H.pausedLeft : null, savedAt: H.savedAt || 0,
+      paused: !!H.paused, pausedLeft: H.paused ? H.pausedLeft : null, savedAt: H.savedAt || 0, origHost: H.origHost || '',
     };
     try { localStorage.setItem(LS_HOST, JSON.stringify(state)); } catch (e) { /* переповнене сховище — не критично */ }
     upsertRoom(App.code, { role: 'host', state, round: H.game ? H.game.round : 0, players: roomPlayers(H.seats), saved: !!H.savedAt, savedAt: H.savedAt || 0 });
@@ -551,7 +654,46 @@
       if (H.specs.length) { const sv = gameView(-1); H.specs.forEach(x => send(x.conn, { t: 'view', v: sv })); }
       setView(gameView(meIdx()));
     }
+    sendBackup();
     renderAll();
+  }
+
+  // ---------- запасна копія гри: якщо хост вилетить, гру підхопить наступний гравець ----------
+  const meTok = () => { const s = H.seats[meIdx()]; return s ? s.token : ''; };
+  function hostState() {
+    return {
+      code: App.code, limit: H.limit, fx: H.fx, game: H.game, ts: Date.now(),
+      seats: H.seats.map(({ conn, ...s }) => s), origHost: H.origHost || '', savedAt: H.savedAt || 0,
+    };
+  }
+  // наступник — перша людина на зв'язку після хоста
+  function successorIdx() {
+    const n = H.seats.length, mi = meIdx();
+    for (let k = 1; k < n; k++) {
+      const i = (mi + k) % n, s = H.seats[i];
+      if (s.kind === 'human' && s.conn && s.online) return i;
+    }
+    return -1;
+  }
+  function sendBackup() {
+    if (H.backupT) return;
+    H.backupT = setTimeout(() => {
+      H.backupT = null;
+      if (App.role !== 'host' || H.moving) return;
+      const i = successorIdx(), s = i >= 0 ? H.seats[i] : null;
+      if (H.succConn && (!s || H.succConn !== s.conn)) send(H.succConn, { t: 'backup', state: null });   // наступник змінився
+      H.succConn = s ? s.conn : null;
+      if (s) send(s.conn, { t: 'backup', state: hostState() });
+    }, 400);
+  }
+  // код кімнати зайнятий іншим хостом — стаємо гравцем і підключаємось до нього
+  function hostYield() {
+    const st = hostState(), me = H.seats[meIdx()], name = me ? me.name : (cleanName($('#in-name').value) || 'Гравець');
+    stopHost();
+    H.seats = [];
+    App.hostFallback = st;   // якщо там нікого — повернемось хостом
+    toast('Гру вже веде інший гравець — підключаюсь до нього…', 4000);
+    clientJoin(st.code, name, true);
   }
 
   function scheduleBot() {
@@ -668,7 +810,7 @@
     if (H.moving) return;
     if (!t || t.kind !== 'human' || !t.conn || !t.online) { toast('Передати хост можна лише гравцю, який зараз на зв’язку'); return; }
     const mi = meIdx(), me = H.seats[mi];
-    const myToken = rid();
+    const myToken = Account.roomToken(App.code) || rid();
     const seats = H.seats.map((x, k) => {
       const { conn, ...y } = x;
       if (k === mi) return { ...y, kind: 'human', token: myToken, auto: false };
@@ -677,7 +819,7 @@
     });
     H.moving = true;
     clearTimeout(H.botTimer);
-    send(t.conn, { t: 'take-host', state: { code: App.code, limit: H.limit, fx: H.fx, game: H.game, seats } });
+    send(t.conn, { t: 'take-host', state: { code: App.code, limit: H.limit, fx: H.fx, game: H.game, seats, origHost: t.token } });
     H.seats.forEach((x, k) => { if (x.conn && k !== i) send(x.conn, { t: 'host-moving', name: t.name }); });
     H.specs.forEach(x => send(x.conn, { t: 'host-moving', name: t.name }));
     const code = App.code, name = me.name;
@@ -689,7 +831,7 @@
     setTimeout(() => { stopHost(); H.seats = []; H.moving = false; clientJoin(code, name, true); }, 900);
   }
   // мене зробили хостом
-  function hostTakeover(st) {
+  function hostTakeover(st, failover) {
     if (App.client) App.client.close();
     App.client = null;
     App.code = st.code;
@@ -698,9 +840,23 @@
     H.game = st.game || null;
     H.paused = false; H.pausedLeft = null; H.savedAt = 0;
     H.seats = st.seats.map(x => ({ ...x, conn: null, online: x.kind !== 'human' }));
+    H.origHost = st.origHost || meTok();
+    H.failover = !!failover;
     H.moving = false;
-    toast('Тепер ви хост — кнопка «Гравці» вгорі', 4000);
+    App.backup = null;
+    if (!failover) toast('Тепер ви хост — кнопка «Гравці» вгорі', 4000);
     hostOpen(false);
+  }
+  // хост пропав: я наступник — веду гру сам, поки він не повернеться
+  function clientFailover() {
+    const st = App.backup && App.backup.state, myTok = App.token;
+    if (!st || !st.seats || !st.seats.some(x => x.token === myTok)) { App.backup = null; return; }
+    const old = st.seats.find(x => x.kind === 'host');
+    const seats = st.seats.map(x => x.kind === 'host' ? { ...x, kind: 'human', auto: !!st.game }
+      : x.token === myTok ? { ...x, kind: 'host', auto: false } : x);
+    App.backup = null;
+    hostTakeover({ ...st, seats }, true);
+    toast(`${old ? old.name : 'Хост'} відключився — гру тепер ведете ви. Коли повернеться, хост перейде до нього.`, 6000);
   }
   function stopHost() {
     clearTimeout(H.botTimer);
@@ -727,16 +883,27 @@
     if (!keepView) App.view = null;
     document.body.classList.remove('is-host');
     const saved = loadJSON(LS_CLIENT), known = loadRooms().find(r => r.code === code && r.token);
-    const token = saved && saved.code === code && saved.token ? saved.token : known ? known.token : rid();
+    const token = Account.roomToken(code) || (saved && saved.code === code && saved.token ? saved.token : known ? known.token : rid());
+    App.token = token;
+    App.hostLostAt = 0;
     localStorage.setItem(LS_CLIENT, JSON.stringify({ code, name, token }));
     upsertRoom(code, { role: 'client', name, token });
     App.netState = 'Підключення…';
     if (App.client) App.client.close();
     App.client = Net.join(code, {
-      onOpen() { App.netState = 'Підключено до хоста'; App.client.send({ t: 'hello', name, token }); renderAll(); },
+      onOpen() { App.hostLostAt = 0; App.hostFallback = null; App.netState = 'Підключено до хоста'; App.client.send({ t: 'hello', name, token }); renderAll(); },
       onData: clientOnData,
-      onLost() { App.netState = 'Зв’язок з хостом втрачено — перепідключаюсь…'; toast(App.netState); renderAll(); },
+      onLost() { App.hostLostAt = Date.now(); App.netState = 'Зв’язок з хостом втрачено — перепідключаюсь…'; toast(App.netState); renderAll(); },
       onError(e) {
+        // ми щойно були хостом, а кімнати вже нема — знову відкриваємо її самі
+        if (e.type === 'peer-unavailable' && App.hostFallback) {
+          const st = App.hostFallback;
+          App.hostFallback = null;
+          if (App.client) App.client.close();
+          App.client = null;
+          hostResume(st);
+          return;
+        }
         if (e.type === 'ice-timeout') { App.netState = 'Кімнату знайдено, але з’єднатися з хостом напряму не вдається — схоже, мережа блокує прямі з’єднання (мобільний інтернет, роутер провайдера). Повторюю… Спробуйте іншу мережу (Wi-Fi ↔ мобільний).'; renderAll(); return; }
         App.netState = e.type === 'peer-unavailable'
           ? `Кімнату ${code} не знайдено. Перевірте код або чи відкрита гра в хоста. Повторюю…`
@@ -763,6 +930,7 @@
     else if (d.t === 'kicked') { toast('Хост прибрав вас з гри', 4000); removeRoom(App.code); leave(); }
     else if (d.t === 'take-host' && d.state) hostTakeover(d.state);
     else if (d.t === 'host-moving') toast(`Хоста передано: ${d.name}. Перепідключення…`, 4000);
+    else if (d.t === 'backup') App.backup = d.state ? { state: d.state, ts: Date.now() } : null;
   }
 
   // =====================================================================
@@ -777,6 +945,7 @@
     if (App.role === 'host') { hostSave(); stopHost(); }
     if (App.client) App.client.close();
     App.client = null;
+    App.backup = null; App.hostFallback = null; App.hostLostAt = 0;
     App.role = null;
     App.view = null;
     App.lobby = null;
@@ -796,6 +965,7 @@
   // =====================================================================
   function renderAll() {
     keepAwake(!!(App.role && App.view));
+    if (!App.view) renderWinner(null);
     if (!App.role) { show('start'); return; }
     if (App.view) { show('game'); renderGame(App.view); }
     else { show('lobby'); renderLobby(App.lobby); $('#modal-phase').classList.add('hidden'); App.phaseKey = ''; }
@@ -1232,7 +1402,13 @@
     const me = L.includes(v.seat);
     o.innerHTML = `<div class="wb-t">${L.length > 1 ? 'Програли' : 'Програв'}</div><div class="wb-n">😢 ${names}</div>${me ? '<div class="wb-me">Це ви… 😭</div>' : ''}`;
     document.documentElement.style.setProperty('--wb-h', (o.offsetTop + o.offsetHeight * 1.1 + 10) + 'px');
-    if (App.winKey !== key) { App.winKey = key; sadTrombone(); }
+    if (App.winKey !== key) {
+      App.winKey = key; sadTrombone();
+      // банер — лише на кілька секунд, далі лишається таблиця результатів
+      clearTimeout(App.winHideT);
+      App.winHideT = setTimeout(() => { App.winGone = key; const b = document.getElementById('winner-banner'); if (b) b.classList.add('gone'); document.body.classList.remove('has-winner'); }, 7000);
+    }
+    if (App.winGone === key) { o.classList.add('gone'); document.body.classList.remove('has-winner'); }
   }
   function renderGame(v) {
     renderPause(v);
@@ -1674,7 +1850,7 @@
       ? (match ? '<button class="btn primary" data-host="lobby">Нова гра</button>' : '<button class="btn primary" data-host="next">Наступна роздача</button>')
       : '<span class="muted">Чекаємо на хоста…</span>';
     return `<div class="big-msg">${title}</div>
-      <table class="res-table"><tr><th>Гравець</th><th>Карти в руці</th><th class="num">За роздачу</th><th class="num">Всього</th></tr>${rows}</table>
+      <table class="res-table res-main"><tr><th>Гравець</th><th>Карти в руці</th><th class="num">За роздачу</th><th class="num">Всього</th></tr>${rows}</table>
       <p class="muted small">Гра до ${v.limit} очок — програє той, у кого найбільше.</p>
       <div class="row">${btns}</div>`;
   }
@@ -1877,7 +2053,7 @@
       if (o) openInfo(o.dataset.open);
     });
     $('#modal-info').addEventListener('click', e => {
-      if (e.target.id === 'modal-info' || e.target.closest('[data-close]')) { $('#modal-info').classList.add('hidden'); return; }
+      if (e.target.id === 'modal-info' || e.target.closest('[data-close]')) { $('#modal-info').classList.add('hidden'); App.fxEdit = null; renderFxSheet(); return; }
       const kb = e.target.closest('[data-kick]');
       if (kb) {
         // два натиски — щоб не кікнути випадково
@@ -1890,26 +2066,13 @@
         if (k >= 0) { const sp = H.specs.splice(k, 1)[0]; send(sp.conn, { t: 'kicked' }); setTimeout(() => { try { sp.conn.close(); } catch (e) { /* ignore */ } }, 500); hostChanged(); }
         return;
       }
-      if (e.target.closest('[data-fx-reset]') && App.role === 'host' && !H.game) { App.fxPop = null; H.fx = E.normFx(); hostChanged(); openInfo('fx'); return; }
-      // вибір мастей рядка: натиск на карту → віконце під нею
-      const fc = e.target.closest('[data-fxcard]');
-      if (fc && App.role === 'host' && !H.game) {
-        const k = fc.dataset.fxcard, gi = +fc.dataset.gi, p = App.fxPop;
-        App.fxPop = p && p.k === k && p.gi === gi ? null : { k, gi, sel: H.fx[k][gi].suits.split('') };
-        openInfo('fx'); return;
-      }
-      const sp = e.target.closest('[data-sp]');
-      if (sp && App.fxPop) {
-        const c = sp.dataset.sp, sel = App.fxPop.sel;
-        App.fxPop.sel = sel.includes(c) ? sel.filter(x => x !== c) : sel.concat(c);
-        openInfo('fx'); return;
-      }
-      if (e.target.closest('[data-sp-cancel]')) { App.fxPop = null; openInfo('fx'); return; }
-      if (e.target.closest('[data-sp-ok]') && App.fxPop) {
-        const p = App.fxPop;
-        App.fxPop = null;
-        if (p.sel.length) hostSetSuits(p.k, p.gi, p.sel);
-        openInfo('fx'); return;
+      if (e.target.closest('[data-fx-reset]') && App.role === 'host' && !H.game) { App.fxEdit = null; H.fx = E.normFx(); hostChanged(); openInfo('fx'); return; }
+      // редактор карти: натиск на рядок
+      const it = e.target.closest('[data-fxedit]');
+      if (it && !e.target.closest('.fx-ptsbox') && App.role === 'host' && !H.game) {
+        const k = it.dataset.fxedit, gi = +it.dataset.gi, g0 = H.fx[k][gi];
+        App.fxEdit = { k, gi, sel: g0.suits.split(''), g: { take: g0.take, skip: g0.skip, rev: g0.rev, cover: g0.cover, suit: g0.suit, multi: g0.multi } };
+        renderFxSheet(); return;
       }
       const lk = e.target.closest('[data-look]');
       if (lk) { setLook({ [lk.dataset.look]: lk.dataset.key }); return; }
@@ -1960,6 +2123,7 @@
     });
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
+        if (App.fxEdit) { App.fxEdit = null; renderFxSheet(); return; }
         const mi = $('#modal-info');
         if (!mi.classList.contains('hidden')) mi.classList.add('hidden');
         else if (App.role) openInfo('menu');
@@ -1969,6 +2133,11 @@
       if (e.key === 'Enter' && App.sel.length) playSel();
     });
   }
+
+  // наступник: хост мовчить 20 с (вилетів, а не просто перезавантажив сторінку) — підхоплюємо гру
+  setInterval(() => {
+    if (App.role === 'client' && App.backup && App.hostLostAt && Date.now() - App.hostLostAt > 20000) clientFailover();
+  }, 1000);
 
   // ---------- запуск ----------
   if (typeof Peer === 'undefined') {

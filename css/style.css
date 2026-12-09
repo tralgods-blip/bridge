@@ -627,3 +627,90 @@ body:has(#dir-ring) .o-badges { position: absolute; left: 0; right: 0; top: 52px
 body:has(#dir-ring) .o-badges .badge { box-shadow: 0 1px 5px rgba(0, 0, 0, .6); font-weight: 700; }
 body:has(#dir-ring) .o-badges .badge:not(.skip):not(.few) { background: rgba(10, 25, 18, .92); }
 @media (max-width: 600px) { body:has(#dir-ring) .opp .o-tm { font-size: 10px; top: -8px; right: -4px; padding: 0 4px; line-height: 15px; } body:has(#dir-ring) .o-badges { top: 30px; } }
+
+#winner-banner.gone { opacity: 0; pointer-events: none; transition: opacity .8s; }
+
+/* ===== вхід: логін + PIN ===== */
+.acct-box { border: 1px solid rgba(255, 255, 255, .16); border-radius: 12px; padding: 10px 12px; background: rgba(0, 0, 0, .18); margin-bottom: 12px; text-align: left; }
+.acct-h { font-weight: 700; margin-bottom: 6px; }
+.acct-row { display: flex; gap: 6px; margin-bottom: 6px; }
+.acct-row input { min-width: 0; flex: 1 1 0; padding: 9px 10px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, .25); background: rgba(0, 0, 0, .3); color: var(--ink); font: inherit; font-size: 16px; }
+.acct-row #in-pin { flex: 0 0 74px; text-align: center; letter-spacing: 3px; }
+.acct-in { display: flex; align-items: center; gap: 8px; justify-content: center; margin-bottom: 12px; padding: 7px 10px; border-radius: 10px; background: rgba(0, 0, 0, .18); }
+.acct-av { font-size: 18px; }
+
+/* ===== штрафи: список карт ===== */
+.fx-list { display: flex; flex-direction: column; gap: 6px; }
+.fx-item { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 12px; background: rgba(0, 0, 0, .18); border: 1px solid rgba(255, 255, 255, .08); }
+.fx-item.edit { cursor: pointer; transition: border-color .15s, background .15s; }
+.fx-item.edit:hover { border-color: rgba(242, 193, 78, .6); background: rgba(242, 193, 78, .07); }
+.fx-c { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; }
+.modal .fx-list .card.rcard { --cw: 44px; margin: 0; }
+.fx-chips { flex: 1; display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.fxc { font-size: 12.5px; padding: 3px 8px; border-radius: 20px; background: rgba(255, 255, 255, .1); white-space: nowrap; }
+.fxc.take { background: rgba(229, 57, 53, .3); }
+.fxc.skip { background: rgba(142, 36, 36, .5); }
+.fxc.rev { background: rgba(242, 193, 78, .25); }
+.fxc.cover, .fxc.suit { background: rgba(80, 160, 255, .25); }
+.fxc.multi { background: none; border: 1px dashed rgba(255, 255, 255, .25); color: var(--muted); }
+.fxc.none { background: none; color: var(--muted); }
+.fx-ptsbox { flex: 0 0 auto; display: flex; align-items: center; gap: 3px; color: var(--muted); font-size: 12px; }
+.fx-ptsbox .fx-pts { width: 44px; font-size: 15px; padding: 5px 4px; }
+.fx-go { flex: 0 0 auto; color: var(--muted); font-size: 22px; line-height: 1; }
+
+/* вікно карти — шторка */
+.fx-sheet-bg { position: fixed; inset: 0; z-index: 80; background: rgba(0, 0, 0, .55); display: flex; align-items: center; justify-content: center; padding: 16px; animation: feFade .15s; }
+.fx-sheet { width: 100%; max-width: 420px; max-height: 92vh; overflow-y: auto; padding: 16px 18px; border-radius: 16px;
+  background: #123d29; border: 1px solid rgba(255, 255, 255, .18); box-shadow: 0 20px 60px rgba(0, 0, 0, .6); animation: feUp .2s ease-out; }
+@keyframes feFade { from { opacity: 0; } }
+@keyframes feUp { from { transform: translateY(20px); opacity: 0; } }
+.fe-head { display: flex; align-items: center; gap: 12px; }
+.fe-head > div:not(.card) { flex: 1; }
+.fe-head .card.rcard { --cw: 52px; margin: 0; }
+.fe-title { font-size: 19px; font-weight: 800; }
+.fe-sec { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--gold); font-weight: 700; }
+.fx-sheet .sp-suits { display: flex; gap: 6px; margin-bottom: 4px; }
+.fe-tog { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 9px 10px; margin-bottom: 6px; border-radius: 11px; cursor: pointer;
+  background: rgba(0, 0, 0, .2); border: 1px solid rgba(255, 255, 255, .12); color: var(--ink); font: inherit; }
+.fe-tog.on { border-color: var(--gold); background: rgba(242, 193, 78, .12); }
+.fe-box { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 6px; border: 2px solid rgba(255, 255, 255, .4); display: grid; place-items: center; }
+.fe-tog.on .fe-box { background: var(--gold); border-color: var(--gold); }
+.fe-tog.on .fe-box::after { content: '✓'; color: #2a1e00; font-weight: 900; font-size: 15px; }
+.fe-t { display: flex; flex-direction: column; }
+.fe-t small { color: var(--muted); font-size: 12.5px; }
+.fe-sub { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -2px 0 8px 34px; padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, .18); }
+.fe-sub.col { flex-direction: column; align-items: stretch; margin-left: 0; }
+.fe-step { display: flex; align-items: center; gap: 10px; }
+.fe-step b { font-size: 20px; min-width: 22px; text-align: center; }
+.fe-step .btn { width: 36px; height: 36px; padding: 0; font-size: 20px; }
+.fe-seg { display: flex; border-radius: 10px; overflow: hidden; border: 1px solid rgba(255, 255, 255, .2); }
+.fe-seg button { flex: 1; padding: 9px 4px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 13.5px; cursor: pointer; }
+.fe-seg button + button { border-left: 1px solid rgba(255, 255, 255, .2); }
+.fe-seg button.on { background: var(--gold); color: #2a1e00; font-weight: 700; }
+.fe-btns .btn { flex: 1; }
+@media (max-width: 600px) {
+  .fx-sheet-bg { align-items: flex-end; padding: 0; }
+  .fx-sheet { max-width: none; border-radius: 18px 18px 0 0; max-height: 88vh; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .fx-item { gap: 7px; padding: 6px; }
+  .modal .fx-list .card.rcard { --cw: 38px; }
+  .fxc { font-size: 11.5px; padding: 2px 7px; }
+}
+
+/* ===== результати на телефоні: рядок гравця + карти під ним, без прокрутки вбік ===== */
+@media (max-width: 600px) {
+  .res-main, .res-main tbody { display: block; }
+  .res-main tr { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 12px; align-items: center; padding: 7px 2px; border-bottom: 1px solid rgba(255, 255, 255, .1); }
+  .res-main td, .res-main th { border: 0; padding: 0; }
+  .res-main tr:first-child { display: none; }
+  .res-main tr > td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  .res-main tr > td:nth-child(3) { grid-column: 2; grid-row: 1; }
+  .res-main tr > td:nth-child(4) { grid-column: 3; grid-row: 1; min-width: 38px; }
+  .res-main .cards { margin-top: 3px; }
+  .modal.wide { padding: 14px 12px; }
+}
+
+.fe-head .card { flex: 0 0 auto; }
+.fx-sheet .row { display: flex; gap: 10px; margin-top: 14px; }
+.fx-sheet .fe-btns { position: sticky; bottom: -16px; margin: 14px -18px -16px; padding: 12px 18px 16px; background: linear-gradient(transparent, #123d29 30%); }
+@media (max-width: 600px) { .fx-sheet .fe-btns { bottom: calc(-16px - env(safe-area-inset-bottom)); padding-bottom: calc(16px + env(safe-area-inset-bottom)); } }
+@media (max-width: 420px) { .acct-row { flex-wrap: wrap; } .acct-row #btn-login { flex: 1 1 100%; } }

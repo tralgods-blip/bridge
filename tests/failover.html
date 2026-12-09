@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head><meta charset="utf-8"><title>Брідж — тест заміни хоста</title>
+<style>body{margin:0;font:13px monospace;background:#111;color:#ddd}iframe{width:32%;height:560px;border:1px solid #444}pre{padding:8px;white-space:pre-wrap}</style>
+</head>
+<body>
+<pre id="out">старт…</pre>
+<iframe id="a" src="../index.html"></iframe><iframe id="b" src="../index.html"></iframe><iframe id="c" src="../index.html"></iframe>
+<script>
+/* A — хост, B і C — гравці. A «вилітає» (мережа хоста зникає) → B підхоплює гру з запасної копії,
+ * C перепідключається до B → A заходить знову тим самим логіном і PIN (як з телефона) → B віддає хост назад. */
+const out = document.getElementById('out');
+const log = s => { out.textContent += '\n' + s; fetch('/__e2e?' + encodeURIComponent(s)).catch(() => {}); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const W = id => document.getElementById(id).contentWindow;
+async function until(fn, ms, what) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(250); }
+  throw new Error('таймаут: ' + what);
+}
+(async () => {
+  try {
+    await until(() => W('a').BridgeDebug && W('b').BridgeDebug && W('c').BridgeDebug, 15000, 'сторінки');
+    const a = W('a'), b = W('b'), c = W('c');
+    a.localStorage.clear();
+    a.Account.set('хост', '1111', false); b.Account.set('друг', '2222', false); c.Account.set('третій', '3333', false);
+    a.document.getElementById('in-name').value = 'Хост';
+    a.document.getElementById('btn-create').click();
+    await until(() => /відкрита/.test(a.BridgeDebug.App.netState), 30000, 'кімната');
+    const code = a.BridgeDebug.App.code;
+    log('кімната ' + code);
+    for (const [w, n] of [[b, 'Друг'], [c, 'Третій']]) {
+      w.document.getElementById('in-name').value = n; w.document.getElementById('in-code').value = code; w.document.getElementById('btn-join').click();
+    }
+    await until(() => a.BridgeDebug.H.seats.filter(s => s.online).length === 3, 40000, 'двоє підключились');
+    a.BridgeDebug.hostAddBot();
+    a.BridgeDebug.hostStart();
+    await until(() => b.BridgeDebug.App.view && c.BridgeDebug.App.view, 15000, 'стіл');
+    a.BridgeDebug.H.game.limit = 5000;
+    await sleep(1500);
+    const g0 = a.BridgeDebug.H.game, before = g0.players.map(p => p.name + ':' + p.hand.length).join(', ');
+    log('гра йде: ' + before + '; копія в Друга: ' + !!b.BridgeDebug.App.backup + ', у Третього: ' + !!c.BridgeDebug.App.backup);
+
+    // ---- хост «вилітає» ----
+    const t0 = Date.now();
+    a.BridgeDebug.H.net.close();
+    a.BridgeDebug.App.role = null;   // сторінка хоста «мертва»
+    clearTimeout(a.BridgeDebug.H.botTimer); clearTimeout(a.BridgeDebug.H.turnTimer);
+    await until(() => b.BridgeDebug.App.role === 'host', 60000, 'Друг став хостом');
+    log('Друг став хостом через ' + Math.round((Date.now() - t0) / 1000) + ' с');
+    await until(() => /відкрита/.test(b.BridgeDebug.App.netState), 90000, 'кімнату відкрито в Друга');
+    await until(() => b.BridgeDebug.H.seats.find(s => s.name === 'Третій').online && c.BridgeDebug.App.view, 60000, 'Третій перепідключився');
+    const g1 = b.BridgeDebug.H.game;
+    log('гра в Друга: ' + g1.players.map(p => p.name + ':' + p.hand.length).join(', ') + '; місце Хоста: ' + JSON.stringify(b.BridgeDebug.H.seats.find(s => s.name === 'Хост'), ['kind', 'online', 'auto']));
+
+    // ---- хост повертається «з телефона»: той самий логін і PIN ----
+    a.BridgeDebug.App.role = null;
+    a.Account.set('хост', '1111', false);
+    a.document.getElementById('in-name').value = 'Хост';
+    a.document.getElementById('in-code').value = code;
+    a.document.getElementById('btn-join').click();
+    await until(() => a.BridgeDebug.App.role === 'host' && b.BridgeDebug.App.role === 'client', 90000, 'хост повернувся');
+    await until(() => /відкрита/.test(a.BridgeDebug.App.netState), 90000, 'кімната знову в Хоста');
+    await until(() => a.BridgeDebug.H.seats.filter(s => s.kind === 'human' && s.online).length === 2, 60000, 'Друг і Третій у Хоста');
+    const g2 = a.BridgeDebug.H.game;
+    log('Хост знову хост: ' + g2.players.map(p => p.name + ':' + p.hand.length).join(', ') + ', роздача ' + g2.round + ', ходів ' + g2.turnNo);
+    log('РЕЗУЛЬТАТ: OK');
+  } catch (e) { log('ПОМИЛКА: ' + e.message); }
+})();
+</script>
+</body>
+</html>

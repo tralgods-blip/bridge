@@ -5,7 +5,7 @@ const q = new URLSearchParams(location.search), w0 = +q.get('w') || 1300, h0 = +
 const f = document.getElementById('f'); f.style.width = w0 + 'px'; f.style.height = h0 + 'px'; f.src = '../index.html';
 const out = document.getElementById('out'), log = s => out.textContent += s + '\n';
 f.onload = () => { const w = f.contentWindow, d = w.document, D = w.BridgeDebug;
-  d.getElementById('in-name').value = 'Я'; d.getElementById('btn-create').click();
+  w.Account.set('я', '1111', false); d.getElementById('in-name').value = 'Я'; d.getElementById('btn-create').click();
   for (let i = 0; i < 5; i++) D.hostAddBot();
   D.H.seats[0].auto = true; D.hostStart();
   const ring = d.getElementById('dir-ring'), seen = {};

@@ -273,6 +273,14 @@ checks['відмова від «Брідж» — наступному з тіє�
   Engine.act(g, 1, { type: 'play', cards: ['d9'] });
   return 'після 4-ї дев’ятки: ' + p1 + '; після відмови й 5-ї: ' + g.phase + ' (не має бути bridge), хід у ' + g.turn;
 })();
+checks['перший туз на столі — наступний пропускає хід'] = (() => {
+  const g = Engine.newMatch([{ name: 'A' }, { name: 'B' }, { name: 'C' }], {});
+  g.turn = 0; g.phase = 'play'; g.firstMove = true; g.pending = null; g.dir = 1;
+  g.discard = [{ s: 'H', r: 'A', id: 'oa' }]; g.run = { r: 'A', n: 1 };
+  g.players[0].hand = [{ s: 'C', r: '7', id: 'x' }];
+  const e = Engine.act(g, 0, { type: 'pass' });
+  return (e || 'ok') + '; хід у ' + g.turn + ' (має бути 2)';
+})();
 res.avgStepsPerRound = (res.steps / res.rounds).toFixed(1);
 out.className = res.errors.length ? 'bad' : 'ok';
 out.textContent = (res.errors.length ? 'ПОМИЛКИ\n' : 'OK\n') + JSON.stringify({ ...res, checks }, null, 2);

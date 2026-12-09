@@ -7,7 +7,7 @@ const f = document.getElementById('f');
 localStorage.setItem('bridge.name', 'Я');
 f.onload = () => setTimeout(() => {
   const w = f.contentWindow, D = w.BridgeDebug, d = w.document;
-  d.getElementById('btn-create').click();
+  w.Account.set('я', '1111', false); d.getElementById('btn-create').click();
   D.hostAddBot(); D.hostAddBot(); D.hostStart();
   const g = D.H.game;
   const C = (r, s) => ({ r, s, id: '0' + s + r });

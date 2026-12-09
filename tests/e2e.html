@@ -38,6 +38,7 @@ async function until(fn, ms, what) {
       log('режим: лише TURN');
     }
     const a = A(), b = B();
+    a.Account.set('хост', '1111', false); b.Account.set('друг', '2222', false);
     a.document.getElementById('in-name').value = 'Хост';
     a.document.getElementById('btn-create').click();
     await until(() => /відкрита/.test(a.BridgeDebug.App.netState), 30000, 'хост відкрив кімнату');
@@ -76,7 +77,7 @@ async function until(fn, ms, what) {
     // ---- передача хоста: Хост → Друг ----
     const cards = g => g.deck.length + g.discard.length + g.players.reduce((n, p) => n + p.hand.length, 0);
     const before = cards(a.BridgeDebug.H.game);
-    a.BridgeDebug.hostTransfer(1);
+    a.BridgeDebug.hostTransfer(a.BridgeDebug.H.seats.findIndex(s => s.name === 'Друг'));
     await until(() => b.BridgeDebug.App.role === 'host' && /відкрита/.test(b.BridgeDebug.App.netState), 60000, 'Друг став хостом');
     log('Друг тепер хост: ' + b.document.body.classList.contains('is-host') + ', кнопка «Гравці» видна: '
       + (b.getComputedStyle(b.document.querySelector('[data-open="players"]')).display !== 'none'));
@@ -101,7 +102,7 @@ async function until(fn, ms, what) {
 
     // ---- кік: новий хост прибирає старого ----
     const total = cards(b.BridgeDebug.H.game);
-    b.BridgeDebug.hostKick(0);
+    b.BridgeDebug.hostKick(b.BridgeDebug.H.seats.findIndex(s => s.name === 'Хост'));
     await until(() => !a.BridgeDebug.App.role, 15000, 'кікнутий вийшов');
     const g = b.BridgeDebug.H.game;
     log('після кіку гравців: ' + g.players.length + ' (' + g.players.map(p => p.name).join(', ') + '), карт ' + total + ' → ' + cards(g)
@@ -110,6 +111,7 @@ async function until(fn, ms, what) {
 
     // ---- глядач: кікнутий заходить знову під час гри → дивиться → після роздачі сідає замість бота ----
     a.localStorage.removeItem('bridge.client.v1');
+    a.Account.set('новенький', '3333', false);
     a.document.getElementById('in-name').value = 'Новенький';
     a.document.getElementById('in-code').value = code;
     a.document.getElementById('btn-join').click();

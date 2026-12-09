@@ -135,6 +135,7 @@ function uiTable(name, bots, opts) {
       const ce = w.console.error.bind(w.console);
       w.console.error = (...a) => { st.errors.push('console: ' + a.map(String).join(' ').slice(0, 160)); ce(...a); };
       const B = w.BridgeDebug;
+      w.Account.set('я', '1111', false);
       d.getElementById('in-name').value = 'Я';
       d.getElementById('btn-create').click();
       for (let i = 0; i < bots; i++) B.hostAddBot();

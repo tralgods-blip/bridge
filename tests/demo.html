@@ -17,6 +17,7 @@ f.onload = () => {
   const w = f.contentWindow, d = w.document;
   w.addEventListener('error', e => dbg('ERR ' + e.message + ' @' + e.lineno));
   try {
+    w.Account.set('я', '1111', false);
     d.getElementById('in-name').value = 'Я';
     d.getElementById('btn-create').click();
     for (let i = 0; i < (+q.get('bots') || 5); i++) w.BridgeDebug.hostAddBot();
@@ -99,11 +100,12 @@ f.onload = () => {
       w.BridgeDebug.leave();
       setTimeout(() => d.querySelector('.rr-main').dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' })), 300);
     }
-    if (q.has('pop')) {   // розділити 7 на ♥♦ / ♠♣ і відкрити віконце мастей у 8
-      const A = w.BridgeDebug.App;
-      A.fxPop = { k: '7', gi: 0, sel: ['H', 'D'] }; w.BridgeDebug.openInfo('fx');
-      d.querySelector('[data-sp-ok]').click();
-      A.fxPop = { k: '8', gi: 0, sel: ['H', 'D', 'S'] }; w.BridgeDebug.openInfo('fx');
+    if (q.has('edit')) {   // ?lobby&fx&edit=8 — відкрити вікно карти; &split — і зняти ♠♣
+      setTimeout(() => {
+        d.querySelector(`[data-fxedit="${q.get('edit')}"]`).click();
+        if (q.has('split')) { d.querySelector('[data-fe-s="S"]').click(); d.querySelector('[data-fe-s="C"]').click(); d.querySelector('[data-fe="rev"]').click(); d.querySelector('[data-fe-multi="spread"]').click(); }
+        if (q.has('ok')) d.querySelector('[data-fe-ok]').click();
+      }, 200);
     }
   } catch (e) { dbg('EXC ' + e.message + '\n' + e.stack); }
   if (q.has('peek')) setTimeout(() => {

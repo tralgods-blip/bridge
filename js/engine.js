@@ -362,6 +362,11 @@
         if (!st.firstMove || st.phase !== 'play') return 'Невідома дія';
         if (hasPlay(st)) return 'Є чим накрити — ходіть';
         ev(st, { seat: seat, kind: 'firstpass' }, `${p.name} не накриває першу карту — хід далі.`);
+        {
+          // відкрита карта — того, хто починає: якщо вона лише пропускає хід (туз), наступний пропускає хід
+          const oc = top(st), fx = st.fx || DEFAULT_FX, f = fxGroup(fx, oc.r, oc.s);
+          if (f.skip && !f.take) { st.pending = { r: oc.r, n: 1, g: fxGroupIdx(fx, oc.r, oc.s), gn: 1 }; applyEffects(st); }
+        }
         advance(st);
         return null;
       case 'suit':
