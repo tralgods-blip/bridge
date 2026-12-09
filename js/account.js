@@ -1,4 +1,4 @@
-/* Акаунт гравця без сервера: логін + постійний PIN.
+/* Акаунт гравця: логін + постійний PIN. Унікальність логінів — через спільну базу (API нижче), якщо вона задана.
  * З них виводиться ключ гравця — однаковий на будь-якому пристрої, тож з телефона
  * можна повернутися на своє місце в грі, яку почав на ноуті.
  * Хосту надсилається не сам ключ, а ключ для конкретної кімнати (roomToken),
@@ -6,6 +6,20 @@
 (function (root) {
   'use strict';
   const LS = 'cards.account.v1';
+  // спільна база логінів (worker/accounts-worker.js); порожньо — без сервера, унікальність лише в межах кімнати
+  const API = root.ACCOUNTS_API || '';
+  const API_ERR = {
+    pin: 'Невірний PIN — або цей логін уже зайнятий іншим гравцем.',
+    taken: 'Такий логін уже зайнятий іншим гравцем.',
+    limit: 'Забагато невдалих спроб — спробуйте за 15 хвилин.',
+    net: 'Сервер акаунтів недоступний — перевірте інтернет і спробуйте ще раз.',
+  };
+  function api(path, body) {
+    if (!API) return Promise.resolve({ ok: true });
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 9000);
+    return fetch(API.replace(/\/$/, '') + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal })
+      .then(r => r.json()).catch(() => ({ err: 'net' })).finally(() => clearTimeout(t));
+  }
 
   // cyrb128 — швидкий 128-бітний хеш (не криптографія, але для гри між друзями досить)
   function cyrb128(str) {
@@ -30,6 +44,7 @@
   const okPin = s => /^\d{4}$/.test(String(s || ''));
 
   let cur = null;
+  const save = () => { try { localStorage.setItem(LS, JSON.stringify(cur)); } catch (e) { /* ignore */ } };
   try { const x = JSON.parse(localStorage.getItem(LS)); if (x && x.login && x.key) cur = x; } catch (e) { /* ignore */ }
 
   const Account = {
@@ -46,6 +61,31 @@
       if (persist) try { localStorage.setItem(LS, JSON.stringify(cur)); } catch (e) { /* ignore */ }
       return null;
     },
+    // перевірка на сервері (вхід / реєстрація); тоді set
+    async loginRemote(login, pin) {
+      const l = normLogin(login);
+      if (!l) return 'Введіть логін';
+      if (!okPin(pin)) return 'PIN — рівно 4 цифри';
+      const r = await api('/login', { login: l, key: hash(l + '|' + pin) });
+      if (!r.ok) return API_ERR[r.err] || API_ERR.net;
+      Account.set(l, pin); if (cur) { cur.v = 1; save(); }
+      return null;
+    },
+    async renameRemote(newLogin, pin) {
+      const nl = normLogin(newLogin);
+      const r = await api('/rename', { login: cur.login, key: cur.key, newLogin: nl, newKey: hash(nl + '|' + pin) });
+      if (!r.ok) return API_ERR[r.err] || API_ERR.net;
+      Account.set(nl, pin); if (cur) { cur.v = 1; save(); }
+      return null;
+    },
+    async repinRemote(newPin) {
+      const l = cur.login;
+      const r = await api('/repin', { login: l, key: cur.key, newKey: hash(l + '|' + newPin) });
+      if (!r.ok) return API_ERR[r.err] || API_ERR.net;
+      Account.set(l, newPin); if (cur) { cur.v = 1; save(); }
+      return null;
+    },
+    get server() { return !!API; },
     logout() { cur = null; try { localStorage.removeItem(LS); } catch (e) { /* ignore */ } },
     roomToken(code) { return cur ? 'u' + hash(cur.key + '#' + String(code || '').toUpperCase()).slice(0, 40) : ''; },
     // чи цей PIN — справжній для поточного логіна
@@ -114,7 +154,7 @@
       m.innerHTML = `<div class="modal acct-box">${h}</div>`;
     },
     err(t) { const m = document.querySelector('#acct-modal .acct-err') || (() => { const d = document.createElement('div'); d.className = 'acct-err'; document.querySelector('#acct-modal .row').before(d); return d; })(); m.textContent = t; },
-    click(e) {
+    async click(e) {
       const m = document.getElementById('acct-modal'), v = id => (document.getElementById(id) || {}).value || '';
       if (e.target === m || e.target.closest('[data-a-close]')) { ui.close(); return; }
       if (e.target.closest('[data-a-back]')) { ui.view = 'main'; ui.render(); return; }
@@ -124,8 +164,10 @@
       const ok = e.target.closest('[data-a-ok]');
       if (!ok) return;
       const w = ok.dataset.aOk;
+      if (ok.disabled) return;
+      const wait = async p => { ok.disabled = true; const t = ok.textContent; ok.textContent = 'Перевіряю…'; try { return await p; } finally { ok.disabled = false; ok.textContent = t; } };
       if (w === 'login') {
-        const err = Account.set(v('a-login'), v('a-pin'));
+        const err = await wait(Account.loginRemote(v('a-login'), v('a-pin')));
         if (err) return ui.err(err);
         changed();
         const f = ui.after; ui.close();
@@ -136,13 +178,17 @@
         const nl = normLogin(v('a-new'));
         if (!nl) return ui.err('Введіть новий логін');
         if (nl === cur.login) return ui.err('Це той самий логін');
-        Account.set(nl, v('a-pin')); changed(); ui.view = 'main'; ui.render();
+        const err = await wait(Account.renameRemote(nl, v('a-pin')));
+        if (err) return ui.err(err);
+        changed(); ui.view = 'main'; ui.render();
       } else if (w === 'chpin') {
         if (Account.isBusy()) return ui.err('Спершу вийдіть з кімнати');
         if (!Account.checkPin(v('a-pin'))) return ui.err('Невірний поточний PIN');
         if (!okPin(v('a-new'))) return ui.err('Новий PIN — рівно 4 цифри');
         if (v('a-new') !== v('a-new2')) return ui.err('Нові PIN не збігаються');
-        Account.set(cur.login, v('a-new')); changed(); ui.view = 'main'; ui.render();
+        const err = await wait(Account.repinRemote(v('a-new')));
+        if (err) return ui.err(err);
+        changed(); ui.view = 'main'; ui.render();
       }
     },
   };
@@ -151,5 +197,18 @@
   Account.set = function () { const r = _set.apply(Account, arguments); if (!r) ui.paint(); return r; };
   Account.logout = function () { _out(); ui.paint(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ui.mount); else ui.mount();
+  // акаунт, створений до появи сервера (або без перевірки), — реєструємо тихо; якщо логін уже чужий — просимо інший
+  if (API && cur && !cur.v) {
+    const c0 = cur;
+    api('/login', { login: c0.login, key: c0.key }).then(r => {
+      if (cur !== c0) return;
+      if (r.ok) { cur.v = 1; save(); return; }
+      if (r.err === 'pin' && !Account.isBusy()) {
+        Account.logout(); changed();
+        const go = () => { ui.open(); ui.err(`Логін «${c0.login}» уже зайнятий іншим гравцем — оберіть інший.`); };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+      }
+    });
+  }
   root.Account = Account;
 })(window);

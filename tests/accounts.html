@@ -1,0 +1,38 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>акаунти: сервер</title></head><body><pre id="o"></pre>
+<script type="module">
+/* worker/accounts-worker.js у браузері з імітацією KV + js/account.js, що ходить у нього через підмінений fetch */
+import W from '../worker/accounts-worker.js';
+const o = document.getElementById('o');
+const log = s => { o.textContent += s + '\n'; fetch('/__e2e?' + encodeURIComponent(s)).catch(() => {}); };
+const store = new Map();
+const KV = { get: async (k, t) => { const v = store.has(k) ? store.get(k) : null; return v && t === 'json' ? JSON.parse(v) : v; }, put: async (k, v) => { store.set(k, v); }, delete: async k => { store.delete(k); } };
+const realFetch = window.fetch.bind(window);
+window.ACCOUNTS_API = 'https://mock.accounts';
+window.fetch = async (url, init) => {
+  if (!String(url).startsWith('https://mock.accounts')) return realFetch(url, init);
+  const req = { method: init.method, url: String(url), headers: new Headers({ Origin: 'http://127.0.0.1:8765' }), json: async () => JSON.parse(init.body) };
+  return W.fetch(req, { ACCOUNTS: KV });
+};
+localStorage.removeItem('cards.account.v1');
+await new Promise(r => { const s = document.createElement('script'); s.src = '../js/account.js?' + Date.now(); s.onload = r; document.head.appendChild(s); });
+const A = window.Account, ok = (c, m) => log((c ? 'OK  ' : 'FAIL') + ' ' + m);
+let e;
+e = await A.loginRemote('Ostap', '1111'); ok(!e && A.login === 'ostap', 'новий логін реєструється');
+A.logout();
+e = await A.loginRemote('ostap', '2222'); ok(e && /Невірний PIN/.test(e) && !A.ok, 'чужий PIN на зайнятий логін — відмова: ' + e);
+e = await A.loginRemote('  OSTAP ', '1111'); ok(!e && A.ok, 'свій PIN — вхід (регістр/пробіли не важать)');
+e = await A.loginRemote('drug', '3333'); ok(!e, 'другий акаунт drug');
+e = await A.renameRemote('ostap', '3333'); ok(e && /зайнятий/.test(e) && A.login === 'drug', 'перейменувати на зайнятий — відмова: ' + e);
+e = await A.renameRemote('drug2', '3333'); ok(!e && A.login === 'drug2' && !store.has('u:drug') && store.has('u:drug2'), 'перейменування drug → drug2, старий логін звільнено');
+e = await A.repinRemote('4444'); ok(!e && A.checkPin('4444'), 'зміна PIN');
+A.logout();
+e = await A.loginRemote('drug2', '3333'); ok(!!e, 'старий PIN більше не підходить');
+e = await A.loginRemote('drug2', '4444'); ok(!e, 'новий PIN підходить');
+A.logout();
+for (let i = 0; i < 8; i++) await A.loginRemote('ostap', '000' + (i % 10));
+e = await A.loginRemote('ostap', '1111'); ok(e && /Забагато/.test(e), 'після 8 невдалих спроб — блок: ' + e);
+ok(![...store.values()].some(v => /1111|4444/.test(v)), 'PIN у сховищі немає');
+const r = await W.fetch({ method: 'POST', url: 'https://x/login', headers: new Headers({ Origin: 'https://evil.example' }), json: async () => ({}) }, { ACCOUNTS: KV });
+ok(r.status === 403, 'чужий сайт — 403');
+log('КІНЕЦЬ');
+</script></body></html>
