@@ -459,9 +459,9 @@ body.paused #actions, body.paused #hand { opacity: .55; pointer-events: none; }
 body.has-winner #modal-phase { align-items: flex-start; padding-top: var(--wb-h, 30vh); }
 body.has-winner #modal-phase .modal { max-height: calc(100vh - var(--wb-h, 30vh) - 16px); overflow: auto; }
 /* анімації: карти в польоті */
-.flyer { position: fixed !important; z-index: 80; pointer-events: none; margin: 0 !important; box-shadow: 0 10px 24px rgba(0, 0, 0, .5); }
+.flyer { position: fixed !important; z-index: 45; pointer-events: none; margin: 0 !important; box-shadow: 0 10px 24px rgba(0, 0, 0, .5); }
 .fly-bubble {
-  position: fixed; z-index: 85; pointer-events: none; padding: 4px 12px; border-radius: 16px; white-space: nowrap;
+  position: fixed; z-index: 46; pointer-events: none; padding: 4px 12px; border-radius: 16px; white-space: nowrap;
   font: 800 20px/1.2 system-ui, sans-serif; color: #fff; background: #c0392b; box-shadow: 0 4px 14px rgba(0, 0, 0, .5);
 }
 .fly-bubble.skip { background: #3a6ea5; font-size: 15px; }

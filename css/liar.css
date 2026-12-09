@@ -63,7 +63,7 @@ body.liar #hand.active .card:not(.ok):not(.sel) { filter: none; }
 #feed .fd.hit { border-left: 3px solid #ff4d3d; background: rgba(255, 77, 61, .12); }
 #feed .fd.miss { border-left: 3px solid #9aa1ab; }
 .call-word { color: #ff6b5a; }
-.call-bubble { position: fixed; z-index: 85; pointer-events: none; padding: 6px 16px; border-radius: 18px; white-space: nowrap;
+.call-bubble { position: fixed; z-index: 46; pointer-events: none; padding: 6px 16px; border-radius: 18px; white-space: nowrap;
   font: 900 22px/1.1 Georgia, serif; color: #fff; background: #b3261e; border: 2px solid #ffb3a8; box-shadow: 0 6px 20px rgba(0, 0, 0, .55); }
 
 /* револьвер на весь екран */
