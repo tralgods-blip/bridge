@@ -131,7 +131,7 @@ body.is-host .client-only { display: none !important; }
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas: "top top top" "left center right";
 }
-.opp-row { grid-area: top; display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.opp-row { grid-area: top; align-self: start; display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
 .opp-col { display: flex; flex-direction: column; justify-content: center; gap: 8px; }
 #opp-left { grid-area: left; }
 #opp-right { grid-area: right; }
@@ -618,3 +618,12 @@ body.has-winner #modal-phase .modal { max-height: calc(100vh - var(--wb-h, 30vh)
   #center:has(#dir-ring) #status { min-height: 50px; }
   #center:has(#dir-ring) #g-timer.hidden { display: block !important; visibility: hidden; }
 }
+
+/* картка суперника не змінює висоту: таймер і позначки — накладками */
+body:has(#dir-ring) .opp .o-tm { position: absolute; top: -9px; right: -6px; z-index: 2; padding: 0 6px; border-radius: 8px; line-height: 17px;
+  background: #0f2e20; border: 1px solid var(--gold); box-shadow: 0 2px 6px rgba(0, 0, 0, .5); }
+body:has(#dir-ring) .opp .o-tm:empty { display: none; }
+body:has(#dir-ring) .o-badges { position: absolute; left: 0; right: 0; top: 52px; z-index: 2; pointer-events: none; }
+body:has(#dir-ring) .o-badges .badge { box-shadow: 0 1px 5px rgba(0, 0, 0, .6); font-weight: 700; }
+body:has(#dir-ring) .o-badges .badge:not(.skip):not(.few) { background: rgba(10, 25, 18, .92); }
+@media (max-width: 600px) { body:has(#dir-ring) .opp .o-tm { font-size: 10px; top: -8px; right: -4px; padding: 0 4px; line-height: 15px; } body:has(#dir-ring) .o-badges { top: 30px; } }

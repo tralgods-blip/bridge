@@ -1140,15 +1140,34 @@
   }
   // рамка напрямку ходу: на ПК — панель навколо колоди й відбою, на телефоні — по краю прямокутника столу.
   // По рамці в бік ходу біжать два вогники, на кожній стороні пульсують стрілки ››
+  // розміри, що лише ростуть (до зміни вікна/кількості гравців): верхній ряд суперників і вміст центру,
+  // щоб стіл і рамка не смикались, коли в когось з'являється позначка чи другий рядок статусу
+  const STAB = { key: '', top: 0, ch: 0, cw: 0 };
+  function stabilize() {
+    const arena = $('#arena'), row = $('.opp-row'), center = $('#center'), phone = innerWidth <= 600;
+    const key = innerWidth + 'x' + innerHeight + ':' + document.querySelectorAll('.opp').length;
+    if (STAB.key !== key) {
+      Object.assign(STAB, { key, top: 0, ch: 0, cw: 0 });
+      arena.style.gridTemplateRows = ''; center.style.justifyContent = ''; center.style.paddingTop = '';
+    }
+    const th = row ? row.offsetHeight : 0;
+    if (th && th > STAB.top) { STAB.top = th; arena.style.gridTemplateRows = STAB.top + 'px minmax(0, 1fr)'; }
+    if (phone) return;
+    const t = $('#table').getBoundingClientRect(), tm = $('#g-timer').getBoundingClientRect();
+    STAB.ch = Math.max(STAB.ch, Math.round(tm.bottom - t.top), Math.round(t.height + 150));
+    STAB.cw = Math.max(STAB.cw, Math.round(t.width), 300);
+    center.style.justifyContent = 'flex-start';
+    center.style.paddingTop = Math.max(26, Math.round((center.clientHeight - STAB.ch) / 2)) + 'px';
+  }
   function drawRing(ring) {
     const center = $('#center'), phone = innerWidth <= 600;
     let x = 0, y = 0, W = center.clientWidth, Hh = center.clientHeight;
     if (!phone) {
-      // від колоди до таймера включно; місця під підказку/статус/таймер зарезервовані в CSS, тож рамка не стрибає
-      const c = center.getBoundingClientRect(), t = $('#table').getBoundingClientRect(), tm = $('#g-timer').getBoundingClientRect();
-      const px = 34, py = 18, w0 = Math.max(t.width, 300);
+      // від колоди до таймера включно; розміри — найбільші за гру (STAB), тож рамка стоїть на місці
+      const c = center.getBoundingClientRect(), t = $('#table').getBoundingClientRect();
+      const px = 34, py = 18, w0 = STAB.cw || 300;
       x = Math.round(c.width / 2 - w0 / 2 - px); y = Math.round(t.top - c.top - py);
-      W = Math.round(w0 + px * 2); Hh = Math.round(tm.bottom - t.top + py + 14);
+      W = Math.round(w0 + px * 2); Hh = Math.round(STAB.ch + py + 14);
     }
     if (!W || !Hh) return;
     const key = [x, y, W, Hh, phone].join(',');
@@ -1236,7 +1255,7 @@
     $('#g-code').textContent = App.code;
     $('#g-round').textContent = `Роздача ${v.round} · гра до ${v.limit} · хід ${v.dir === -1 ? '↺' : '↻'}`;
     const ring = $('#dir-ring');
-    requestAnimationFrame(() => drawRing(ring));   // після того, як статус і таймер уже намальовані
+    requestAnimationFrame(() => { stabilize(); drawRing(ring); });   // після того, як статус і таймер уже намальовані
     ring.classList.toggle('ccw', v.dir === -1);
     ring.title = v.dir === -1 ? 'Хід іде проти годинникової стрілки' : 'Хід іде за годинниковою стрілкою';
 

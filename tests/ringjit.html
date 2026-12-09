@@ -1,0 +1,16 @@
+<!DOCTYPE html><html><body><pre id="out"></pre>
+<iframe id="f" src="" style="border:0"></iframe>
+<script>
+const q = new URLSearchParams(location.search), w0 = +q.get('w') || 1300, h0 = +q.get('h') || 850;
+const f = document.getElementById('f'); f.style.width = w0 + 'px'; f.style.height = h0 + 'px'; f.src = '../index.html';
+const out = document.getElementById('out'), log = s => out.textContent += s + '\n';
+f.onload = () => { const w = f.contentWindow, d = w.document, D = w.BridgeDebug;
+  d.getElementById('in-name').value = 'Я'; d.getElementById('btn-create').click();
+  for (let i = 0; i < 5; i++) D.hostAddBot();
+  D.H.seats[0].auto = true; D.hostStart();
+  const ring = d.getElementById('dir-ring'), seen = {};
+  let last = '';
+  setInterval(() => { const k = ring.dataset.size + ' tbl=' + Math.round(d.getElementById('table').getBoundingClientRect().top) + ' tw=' + Math.round(d.getElementById('table').getBoundingClientRect().width) + ' ch=' + d.getElementById('center').clientHeight + ' me=' + d.getElementById('me').offsetHeight + ' top=' + d.querySelector('.opp-row').offsetHeight + ' meHTML=' + [...d.getElementById('me').children].map(x => x.id + ':' + x.offsetHeight).join('/');
+    if (k !== last) { log(k); last = k; } }, 50);
+};
+</script></body></html>
