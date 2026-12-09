@@ -1,0 +1,25 @@
+<!DOCTYPE html><meta charset="utf-8"><pre id="out"></pre>
+<iframe id="a" src="../index.html?menu" style="width:900px;height:600px"></iframe>
+<iframe id="b" src="../liar.html" style="width:900px;height:600px"></iframe>
+<script>
+// Кнопка «Головне меню» в лобі обох ігор веде до вибору гри
+const out = document.getElementById('out'), log = s => out.textContent += s + '\n';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  await sleep(1500);
+  const a = document.getElementById('a').contentWindow, b = document.getElementById('b').contentWindow;
+  a.document.getElementById('go-bridge').click();
+  a.document.getElementById('in-name').value = 'Т'; a.document.getElementById('btn-create').click();
+  await sleep(300);
+  log('брідж лобі: ' + !a.document.getElementById('lobby').classList.contains('hidden'));
+  a.document.getElementById('btn-home').click();
+  await sleep(300);
+  log('брідж меню ігор: ' + !a.document.getElementById('games').classList.contains('hidden') + ', старт: ' + !a.document.getElementById('start').classList.contains('hidden'));
+  b.document.getElementById('in-name').value = 'Т'; b.document.getElementById('btn-create').click();
+  await sleep(300);
+  log('брехун лобі: ' + !b.document.getElementById('lobby').classList.contains('hidden'));
+  b.document.getElementById('btn-home').click();
+  await sleep(1500);
+  log('брехун → ' + document.getElementById('b').contentWindow.location.search + ' меню: ' + !document.getElementById('b').contentWindow.document.getElementById('games').classList.contains('hidden'));
+})();
+</script>

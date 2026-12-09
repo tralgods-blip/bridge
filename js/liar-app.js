@@ -831,6 +831,7 @@
     $('#btn-addbot').onclick = hostAddBot;
     $('#btn-start').onclick = hostStart;
     $('#btn-leave').onclick = leave;
+    $('#btn-home').onclick = () => { leave(); location.href = 'index.html?menu'; };
     $('#btn-copy').onclick = () => {
       const url = location.origin + location.pathname + '?room=' + App.code;
       (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast('Посилання скопійовано'), () => toast(url, 6000));

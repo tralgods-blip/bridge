@@ -1652,6 +1652,7 @@
     $('#btn-addbot').onclick = hostAddBot;
     $('#btn-start').onclick = hostStart;
     $('#btn-leave').onclick = leave;
+    $('#btn-home').onclick = () => { leave(); if (window.showGames) window.showGames(); };
     const setLimit = val => {
       if (App.role !== 'host') return;
       H.limit = Math.max(10, Math.min(99999, Math.round(+val || 200)));
