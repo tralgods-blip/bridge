@@ -303,7 +303,8 @@
       endRound(st, 'out');
       return;
     }
-    if (st.run.n >= bridgeNeedFor(st.decks || decksFor(st.players.length))) { st.phase = 'bridge'; return; }
+    // «Брідж» пропонується раз на серію: хтось відмовився — далі ці самі карти вже не питають
+    if (!st.run.declined && st.run.n >= bridgeNeedFor(st.decks || decksFor(st.players.length))) { st.phase = 'bridge'; return; }
     resolvePending(st);
   }
 
@@ -398,6 +399,7 @@
           endRound(st, 'bridge');
           return null;
         }
+        st.run.declined = true;
         ev(st, { seat: seat, kind: 'nobridge' }, `${p.name} не каже «Брідж», гра триває.`);
         resolvePending(st);
         return null;
@@ -512,7 +514,7 @@
     const d = st.discard, t = d[d.length - 1];
     let k = 0;
     for (let j = d.length - 1; j >= 0 && d[j].r === t.r; j--) k++;
-    st.run = { r: t.r, n: k };
+    st.run = { r: t.r, n: k, declined: !!(st.run && st.run.r === t.r && st.run.declined) };
     st.pending = null;
     ev(st, { seat: i, kind: 'timeout', n: ids.length, ids, cover: true, back: back.map(c => c.id), six: { ...six } },
       `${p.name} не встиг накрити ${cardName(six)}` + (ids.length ? ` — бере ${ids.length} ${cardsWord(ids.length)}` : '')

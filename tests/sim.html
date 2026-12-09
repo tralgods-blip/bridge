@@ -262,6 +262,17 @@ checks['пересадка між роздачами'] = (() => {
   const ok = g.feed.every(e => !(e.seat >= 0) || g.players[e.seat].name === e.name);
   return before + ' → ' + g.players.map(p => p.name + ':' + p.total).join(',') + '; стрічка узгоджена: ' + ok + '; змінилось: ' + !perm.every((x, i) => x === i);
 })();
+checks['відмова від «Брідж» — наступному з тією ж картою не пропонують'] = (() => {
+  const g = mk3();
+  g.players[0].hand = [{ s: 'H', r: '9', id: 'h9' }, { s: 'C', r: 'Q', id: 'q' }];
+  g.players[1].hand = [{ s: 'D', r: '9', id: 'd9' }, { s: 'C', r: 'K', id: 'k' }];
+  g.discard.push({ s: 'S', r: '9', id: 'a' }, { s: 'C', r: '9', id: 'b' }, { s: 'D', r: '9', id: 'c' }); g.run = { r: '9', n: 3 };
+  Engine.act(g, 0, { type: 'play', cards: ['h9'] });
+  const p1 = g.phase;
+  Engine.act(g, 0, { type: 'bridge', call: false });
+  Engine.act(g, 1, { type: 'play', cards: ['d9'] });
+  return 'після 4-ї дев’ятки: ' + p1 + '; після відмови й 5-ї: ' + g.phase + ' (не має бути bridge), хід у ' + g.turn;
+})();
 res.avgStepsPerRound = (res.steps / res.rounds).toFixed(1);
 out.className = res.errors.length ? 'bad' : 'ok';
 out.textContent = (res.errors.length ? 'ПОМИЛКИ\n' : 'OK\n') + JSON.stringify({ ...res, checks }, null, 2);
