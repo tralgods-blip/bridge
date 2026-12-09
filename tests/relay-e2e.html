@@ -1,0 +1,6 @@
+<!DOCTYPE html><meta charset="utf-8"><script>
+// e2e лише через TURN (без прямого з'єднання): вмикає net.relayOnly і запускає звичайний e2e
+localStorage.setItem('net.relayOnly', '1');
+localStorage.setItem('net.turnSrc', new URLSearchParams(location.search).get('src') || '');
+location.replace('e2e.html');
+</script>

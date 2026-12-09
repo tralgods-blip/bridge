@@ -1,9 +1,9 @@
 /* TURN-сервер — пересилає дані, коли браузери не можуть з'єднатися напряму (мобільний інтернет, CGNAT).
- * Основний: Cloudflare (1000 ГБ/міс безкоштовно) — тимчасові дані беремо з нашого Worker'а (worker/turn-worker.js),
- * секретний ключ лежить лише там. Запасний: Metered (50 ГБ/міс), якщо Worker недоступний.
- * Дані Metered — фронтендні, їх і так бачить кожен гравець у браузері. */
+ * Основний: ExpressTURN (безкоштовно 1 ТБ/міс). Metered (безкоштовно лише 500 МБ/міс) — не використовується, лишився про запас.
+ * Якщо колись буде Cloudflare: вписати адресу Worker'а (worker/turn-worker.js) у CF_URL — він матиме пріоритет.
+ * Ці дані фронтендні: їх і так бачить кожен гравець у браузері. */
 (function () {
-  // адреса Worker'а; порожньо — лише Metered
+  // адреса Worker'а Cloudflare; порожньо — ExpressTURN
   const CF_URL = '';
   const U = '05eaa9f69c1b338d4cf521a6', C = 'HZzmyOMfGBAs0lDV';
   const METERED = [
@@ -13,9 +13,16 @@
     { urls: 'turn:global.relay.metered.ca:443', username: U, credential: C },
     { urls: 'turns:global.relay.metered.ca:443?transport=tcp', username: U, credential: C },
   ];
+  const EXPRESS = [
+    { urls: 'turn:free.expressturn.com:3478', username: '000000002112279164', credential: 'a3LTxNsPFgm+fRirPiU5qILG7mI=' },
+    { urls: 'turn:free.expressturn.com:3478?transport=tcp', username: '000000002112279164', credential: 'a3LTxNsPFgm+fRirPiU5qILG7mI=' },
+  ];
+  window.TURN_BACKUP = METERED;
   const LS = 'net.turn.cf.v1';
-  window.TURN_SERVERS = METERED;
-  window.TURN_SOURCE = 'metered';
+  window.TURN_SERVERS = EXPRESS;
+  window.TURN_SOURCE = 'expressturn';
+  // для перевірки: localStorage net.turnSrc=metered — лише Metered
+  try { if (localStorage.getItem('net.turnSrc') === 'metered') { window.TURN_SERVERS = METERED; window.TURN_SOURCE = 'metered'; return; } } catch (e) { /* ignore */ }
   const use = d => { window.TURN_SERVERS = d.iceServers; window.TURN_SOURCE = 'cloudflare'; };
   if (!CF_URL) return;
   // збережені дані ще живі (з запасом 2 год) — беремо одразу, без очікування мережі
@@ -25,7 +32,7 @@
     fetch(CF_URL, { signal: ctl.signal, cache: 'no-store' })
       .then(r => r.ok ? r.json() : Promise.reject(r.status))
       .then(d => { if (!Array.isArray(d.iceServers) || !d.iceServers.length) return; use(d); try { localStorage.setItem(LS, JSON.stringify(d)); } catch (e) { /* ignore */ } })
-      .catch(() => { /* лишається Metered */ })
+      .catch(() => { /* лишається ExpressTURN */ })
       .finally(() => clearTimeout(t));
   }
   load();

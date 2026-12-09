@@ -1,0 +1,20 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>relay ping</title></head><body><pre id="o"></pre>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="../js/turn.js"></script><script src="../js/net.js"></script>
+<script>
+/* Скільки живе з'єднання лише через TURN: хост шле пінг кожні 2 с, гравець рахує. ?src=express|metered */
+const src = new URLSearchParams(location.search).get('src') || 'express';
+if (src === 'metered') window.TURN_SERVERS = window.TURN_BACKUP;
+localStorage.setItem('net.relayOnly', '1');
+const log = s => { document.getElementById('o').textContent += s + '\n'; fetch('/__e2e?' + encodeURIComponent(s)).catch(() => {}); };
+const code = Net.makeCode(); let got = 0, last = Date.now(), t0 = Date.now(), n = 0, conns = [];
+const h = Net.host(code, { onOpen() { log(src + ': кімната ' + code); startClient(); }, onConn(c) { conns.push(c); log('хост: підключився гравець (' + Math.round((Date.now() - t0) / 1000) + ' с)'); },
+  onData(c, d) {}, onClose() { log('хост: гравець відпав на ' + Math.round((Date.now() - t0) / 1000) + ' с'); }, onError(e) { log('хост помилка ' + e.type); } });
+setInterval(() => conns.forEach(c => { try { c.open && c.send({ n: ++n, pad: 'x'.repeat(3000) }); } catch (e) {} }), 2000);
+function startClient() {
+  Net.join(code, { onOpen() { log('гравець: відкрито (' + Math.round((Date.now() - t0) / 1000) + ' с)'); }, onData(d) { got++; last = Date.now(); },
+    onLost() { log('гравець: втрачено на ' + Math.round((Date.now() - t0) / 1000) + ' с, отримано ' + got); }, onError(e) { log('гравець помилка ' + e.type); } });
+}
+setInterval(() => log('t=' + Math.round((Date.now() - t0) / 1000) + ' отримано ' + got + ', тиша ' + Math.round((Date.now() - last) / 1000) + ' с'), 20000);
+setTimeout(() => log('КІНЕЦЬ'), 240000);
+</script></body></html>
