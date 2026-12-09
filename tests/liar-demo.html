@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="uk"><head><meta charset="utf-8"><title>Брехун — демо</title>
 <style>html,body{margin:0;height:100%;background:#000}iframe{border:0;width:100%;height:100%}</style></head>
 <body><iframe id="f"></iframe>
@@ -50,3 +50,14 @@ f.onload = () => {
 if (q.has('w')) { f.style.width = q.get('w') + 'px'; f.style.height = (q.get('h') || 844) + 'px'; }
 f.src = '../liar.html';
 </script></body></html>
+<script>
+// &newgame — кінець гри, потім «Нова гра»: фінального вікна не має лишитись
+if (new URLSearchParams(location.search).has('newgame')) setTimeout(() => {
+  const w = document.getElementById('f').contentWindow, d = w.document;
+  const btn = d.querySelector('#modal-phase [data-host="lobby"]');
+  if (btn) btn.click();
+  const pre = document.createElement('pre'); pre.id = 'ng';
+  pre.textContent = 'btn=' + !!btn + ' lobby=' + !d.getElementById('lobby').classList.contains('hidden') + ' modal=' + !d.getElementById('modal-phase').classList.contains('hidden') + ' banner=' + !!d.getElementById('winner-banner');
+  document.body.appendChild(pre);
+}, 3000);
+</script>

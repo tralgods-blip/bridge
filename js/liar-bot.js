@@ -14,7 +14,7 @@
     // ---- перевіряти попереднього? ----
     if (v.canCall && v.last) {
       const n = v.last.n;
-      const totalTrue = v.sets * 8;                 // 6 карт столу + 2 джокери на набір
+      const totalTrue = v.comp[table] + v.comp.X;   // скільки «чесних» карт у цій роздачі
       const unknownTrue = totalTrue - truthy.length; // скільки «чесних» карт може бути в інших
       if (n > unknownTrue) return { type: 'call' };  // точно бреше
       // шанс брехні: чим більше поклав і чим більше «чесних» у мене — тим підозріліше

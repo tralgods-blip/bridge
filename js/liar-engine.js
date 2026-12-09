@@ -1,6 +1,6 @@
 /* «Брехун» — правила гри (без інтерфейсу й мережі).
- * Колода: на кожні 4 гравці — набір з 20 карт: 6 королів, 6 дам, 6 тузів і 2 джокери.
- * Кожному 5 карт. Раунд: випадкова «карта столу» (К, Д або Т). По черзі кладеш 1–3 карти сорочкою
+ * Колода щораунду рівно під живих гравців: по 5 карт на кожного, усі карти роздаються.
+ * Джокерів — приблизно кожна десята карта, решта порівну королі/дами/тузи. Раунд: випадкова «карта столу» (К, Д або Т). По черзі кладеш 1–3 карти сорочкою
  * й кажеш, що це карти столу (можна брехати). Наступний або кладе свої, або каже «Брехун!».
  * Відкривають останні покладені: є хоч одна не та (джокер — завжди «та») — стріляє той, хто клав;
  * усе чесно — стріляє той, хто звинуватив. Револьвер: 6 гнізд, 1 набій. Влучило — гравець вибуває.
@@ -17,14 +17,22 @@
   const MIN_PLAYERS = 2, MAX_PLAYERS = 12, HAND = 5, CHAMBERS = 6;
   const TURN_MS = 60000;   // хвилина на хід
 
-  const setsFor = n => Math.max(1, Math.ceil(n / 4));   // 2–4 гравці: 20 карт, 5–8: 40, 9–12: 60
-  const deckSizeFor = n => setsFor(n) * 20;
+  // склад колоди на n гравців: 5n карт; джокери ≈ 10 %, решта порівну К/Д/Т (зайві 1–2 карти — випадковим номіналам)
+  function deckFor(n, rnd) {
+    const total = n * HAND, X = Math.max(1, Math.round(total / 10)), rest = total - X;
+    const c = { K: Math.floor(rest / 3), Q: Math.floor(rest / 3), A: Math.floor(rest / 3), X };
+    const extra = shuffle(TABLE_RANKS.slice(), rnd).slice(0, rest % 3);
+    extra.forEach(r => c[r]++);
+    return c;
+  }
+  const deckSizeFor = n => n * HAND;
   const isTrue = (c, table) => c.r === 'X' || c.r === table;
   const cardsWord = n => (n % 10 === 1 && n % 100 !== 11) ? 'карту' : ([2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100)) ? 'карти' : 'карт';
   const cardsWordN = n => (n % 10 === 1 && n % 100 !== 11) ? 'карта' : ([2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100)) ? 'карти' : 'карт';
 
-  function shuffle(a) {
-    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  function shuffle(a, rnd) {
+    const R = rnd || Math.random;
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
     return a;
   }
 
@@ -33,7 +41,7 @@
       players: players.map(p => ({ name: p.name, isBot: !!p.isBot, hand: [], alive: true, shots: 0, bullet: 1 + Math.floor(Math.random() * CHAMBERS) })),
       round: 0, turn: Math.floor(Math.random() * players.length), phase: 'play',
       table: 'K', pile: [], last: null, reveal: null, result: null,
-      feed: [], log: [], seq: 0, turnNo: 0, sets: setsFor(players.length),
+      feed: [], log: [], seq: 0, turnNo: 0, comp: null,
     };
     startRound(st, st.turn);
     return st;
@@ -52,12 +60,12 @@
     st.round++;
     st.turnNo++;
     const n = st.players.length;
+    const live = st.players.filter(p => p.alive).length;
+    const comp = deckFor(live);
     const deck = [];
     let id = 0;
-    for (let s = 0; s < st.sets; s++) {
-      for (const r of TABLE_RANKS) for (let k = 0; k < 6; k++) deck.push({ r, s: SUITS[(k + s) % 4], id: 'c' + (id++) });
-      deck.push({ r: 'X', s: 'H', id: 'c' + (id++) }, { r: 'X', s: 'S', id: 'c' + (id++) });
-    }
+    for (const r of ['K', 'Q', 'A', 'X']) for (let k = 0; k < comp[r]; k++) deck.push({ r, s: r === 'X' ? (k % 2 ? 'S' : 'H') : SUITS[k % 4], id: 'c' + (id++) });
+    st.comp = comp;
     shuffle(deck);
     st.players.forEach(p => { p.hand = p.alive ? deck.splice(0, HAND) : []; });
     st.table = TABLE_RANKS[Math.floor(Math.random() * TABLE_RANKS.length)];
@@ -67,8 +75,8 @@
     let t = starter;
     for (let k = 0; k < n && !st.players[t].alive; k++) t = (t + 1) % n;
     st.turn = t;
-    ev(st, { kind: 'start', seat: t, table: st.table },
-      `— Раунд ${st.round}. Карта столу — ${RANK_NAME[st.table]}. Починає ${st.players[t].name}.`);
+    ev(st, { kind: 'start', seat: t, table: st.table, comp: { ...comp } },
+      `— Раунд ${st.round}. Колода ${comp.K + comp.Q + comp.A + comp.X} карт (К ${comp.K}, Д ${comp.Q}, Т ${comp.A}, джокерів ${comp.X}). Карта столу — ${RANK_NAME[st.table]}. Починає ${st.players[t].name}.`);
   }
 
   // хто ходить після seat: наступний живий з картами; якщо таких нема — наступний живий (лише перевіряє)
@@ -182,13 +190,13 @@
       canPlay: !!me && me.alive && st.phase === 'play' && st.turn === seat && me.hand.length > 0 && !mustCall(st, seat),
       canCall: !!me && canCall(st, seat),
       mustCall: !!me && mustCall(st, seat),
-      result: st.result, feed: st.feed.slice(-120), seq: st.seq, sets: st.sets, deckSize: st.sets * 20,
+      result: st.result, feed: st.feed.slice(-120), seq: st.seq, comp: { ...st.comp }, deckSize: st.comp.K + st.comp.Q + st.comp.A + st.comp.X,
     };
   }
 
   const LiarEngine = {
     TABLE_RANKS, RANK_NAME, RANK_PLURAL, RANK_SHORT, SUIT_SYM, MIN_PLAYERS, MAX_PLAYERS, HAND, CHAMBERS, TURN_MS,
-    setsFor, deckSizeFor, isTrue, cardsWord, cardsWordN, newMatch, startRound, act, proceed, timeoutTurn, removePlayer, view,
+    deckFor, deckSizeFor, isTrue, cardsWord, cardsWordN, newMatch, startRound, act, proceed, timeoutTurn, removePlayer, view,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = LiarEngine;
   else root.LiarEngine = LiarEngine;

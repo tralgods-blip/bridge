@@ -419,6 +419,13 @@
   // =====================================================================
   function renderAll() {
     renderSoundBtn();
+    if (!App.view) {
+      $('#modal-phase').classList.add('hidden');
+      renderWinner(null);
+      App.gunId = (App.gunId || 0) + 1;
+      document.querySelectorAll('#gun-overlay, .cart-fly, #confetti').forEach(x => x.remove());
+      App.winKey = null; App.seenSeq = 0; App.animReady = false; App.feedInit = false;
+    }
     if (!App.role) { show('start'); renderResume(); return; }
     if (App.view) { show('game'); renderGame(App.view); return; }
     show('lobby');
@@ -454,9 +461,9 @@
         ${host && s.kind !== 'host' ? `<button class="btn small x" data-rm="${i}" title="Прибрати">✕</button>` : ''}
       </li>`).join('') : '<li class="muted">Чекаємо на зв’язок з хостом…</li>';
     $('#btn-addbot').disabled = seats.length >= E.MAX_PLAYERS;
-    const n = Math.max(2, seats.length), sets = E.setsFor(n);
+    const c = E.deckFor(Math.max(2, seats.length), () => 0);
     $('#l-deck').textContent = seats.length >= 2
-      ? `Колода: ${sets * 20} карт — по ${sets * 6} королів, дам і тузів + ${sets * 2} джокери. Кожному по 5.`
+      ? `Колода під ${seats.length} гравців: ${seats.length * E.HAND} карт — по 5 кожному (≈ К ${c.K}, Д ${c.Q}, Т ${c.A}, джокерів ${c.X}). Хтось вибуває — наступна колода менша.`
       : 'Потрібно щонайменше 2 гравці';
     $('#btn-start').disabled = seats.length < E.MIN_PLAYERS;
   }
@@ -518,7 +525,8 @@
     // карта столу
     const tc = TABLE_SHOW[v.table];
     $('#table-card').innerHTML = `<div class="tc-label">Карта столу</div>${cardHTML({ ...tc, id: 'table' }, 'tc-card')}
-      <div class="tc-name">${E.RANK_PLURAL[v.table]}</div><div class="tc-sub muted small">+ джокери</div>`;
+      <div class="tc-name">${E.RANK_PLURAL[v.table]}</div><div class="tc-sub muted small">+ джокери</div>
+      ${v.comp ? `<div class="tc-deck" title="Склад колоди цієї роздачі">у колоді ${v.deckSize}: К ${v.comp.K} · Д ${v.comp.Q} · Т ${v.comp.A} · ★ ${v.comp.X}</div>` : ''}`;
 
     // стос: усе покладене за раунд — сорочкою; останній хід зверху віялом; при перевірці — відкритий
     const pile = $('#pile');
@@ -578,7 +586,7 @@
   function feedHTML(e, v) {
     const who = nameOf(v, e.seat);
     switch (e.kind) {
-      case 'start': return `Раунд ${e.round}: карта столу — <b class="tc-inline">${E.RANK_PLURAL[e.table]}</b>. Починає ${who}`;
+      case 'start': return `Раунд ${e.round}: карта столу — <b class="tc-inline">${E.RANK_PLURAL[e.table]}</b>${e.comp ? ` (у колоді К ${e.comp.K}, Д ${e.comp.Q}, Т ${e.comp.A}, ★ ${e.comp.X})` : ''}. Починає ${who}`;
       case 'play': return `${who} кладе ${e.n} ${E.cardsWord(e.n)}: «${e.n === 1 ? E.RANK_NAME[e.table] : e.n + ' × ' + E.RANK_NAME[e.table]}»`;
       case 'call': return `${who}: <b class="call-word">«Брехун!»</b> → ${nameOf(v, e.target)}`;
       case 'reveal': return `${who} ${e.liar ? '<span class="st-bad">збрехав</span>' : '<span class="st-good">сказав правду</span>'}: ${e.cards.map(c => cardHTML(c, 'mini')).join('')}`;

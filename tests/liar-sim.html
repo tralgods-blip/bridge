@@ -15,7 +15,7 @@ for (let m = 0; m < 3000; m++) {
       const alive = st.players.filter(p => p.alive).length;
       const inHands = st.players.reduce((s, p) => s + p.hand.length, 0);
       if (st.round !== kickRound && inHands + st.pile.length !== alive * 5) throw new Error(`карти: ${inHands}+${st.pile.length} != ${alive * 5}`);
-      if (alive * 5 > st.sets * 20) throw new Error('колоди не вистачає');
+      if (st.round !== kickRound && alive * 5 !== st.comp.K + st.comp.Q + st.comp.A + st.comp.X) throw new Error('колода не під гравців');
       const ids = new Set(); st.players.forEach(p => p.hand.forEach(c => { if (ids.has(c.id)) throw new Error('дубль'); ids.add(c.id); }));
       if (!st.players[st.turn].alive) throw new Error('ходить мертвий');
       if (m % 50 === 7 && guard === 30) { const k = st.players.findIndex((p, i) => p.alive && i !== st.turn); if (k >= 0) { E.removePlayer(st, k); kickRound = st.round; R.kicks++; continue; } }
