@@ -29,6 +29,14 @@ async function until(fn, ms, what) {
   try {
     await until(() => A().BridgeDebug && B().BridgeDebug, 15000, 'сторінки');
     A().localStorage.clear();
+    // ?relay — лише через TURN (як у друзів з іншої мережі); сторінки перезавантажуються з цим налаштуванням
+    if (new URLSearchParams(location.search).has('relay') && A().localStorage.getItem('net.relayOnly') !== '1') {
+      A().localStorage.setItem('net.relayOnly', '1');
+      document.getElementById('a').contentWindow.location.reload(); document.getElementById('b').contentWindow.location.reload();
+      await sleep(2500);
+      await until(() => A().BridgeDebug && B().BridgeDebug, 15000, 'сторінки');
+      log('режим: лише TURN');
+    }
     const a = A(), b = B();
     a.document.getElementById('in-name').value = 'Хост';
     a.document.getElementById('btn-create').click();

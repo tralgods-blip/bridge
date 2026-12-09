@@ -18,6 +18,8 @@
     return {
       debug: 1,
       config: {
+        // для перевірки: localStorage net.relayOnly=1 — лише через TURN, без прямого з'єднання
+        iceTransportPolicy: (() => { try { return localStorage.getItem('net.relayOnly') === '1' ? 'relay' : 'all'; } catch (e) { return 'all'; } })(),
         iceServers: [
           { urls: 'stun:stun.l.google.com:19302' },
           { urls: 'stun:stun1.l.google.com:19302' },
