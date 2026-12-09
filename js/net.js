@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
 
-  const PREFIX = 'bridge-cards-ua-';
+  const PREFIX = root.NET_PREFIX || 'bridge-cards-ua-';   // у кожної гри свої кімнати
   const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
   function makeCode() {

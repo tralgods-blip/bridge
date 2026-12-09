@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Брехун</title>
+<link rel="icon" href="img/icon-tab.svg?v=3" type="image/svg+xml">
+<link rel="icon" href="img/icon-tab-32.png?v=3" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="img/icon-180.png?v=2">
+<meta name="theme-color" content="#0b4a2c">
+<link rel="stylesheet" href="css/style.css?v=41">
+<link rel="stylesheet" href="css/liar.css?v=41">
+</head>
+<body class="liar">
+
+<!-- ============ Старт ============ -->
+<section id="start" class="screen">
+  <div class="start-box">
+    <h1 class="logo"><span>★</span>Брехун<span class="red">♦</span></h1>
+    <label class="field">
+      <span>Ваше ім'я</span>
+      <input id="in-name" maxlength="16" autocomplete="nickname" placeholder="Наприклад, Остап">
+    </label>
+    <button id="btn-create" class="btn primary big">Створити гру</button>
+    <div class="or">або</div>
+    <div class="join-row">
+      <input id="in-code" maxlength="8" placeholder="Код кімнати" autocapitalize="characters" spellcheck="false">
+      <button id="btn-join" class="btn big">Приєднатися</button>
+    </div>
+    <div id="resume" class="resume hidden"></div>
+    <div class="start-links">
+      <a class="btn link" href="index.html?menu">← Інші ігри</a>
+      <button class="btn link" data-open="rules">Правила гри</button>
+      <button class="btn link" data-open="look">Вигляд столу</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Лобі ============ -->
+<section id="lobby" class="screen hidden">
+  <div class="lobby-box">
+    <div class="lobby-head">
+      <div>
+        <div class="muted small">Код кімнати · Брехун</div>
+        <div id="l-code" class="room-code">·····</div>
+      </div>
+      <div class="lobby-share">
+        <button id="btn-copy" class="btn">Скопіювати посилання</button>
+        <div id="l-net" class="muted small"></div>
+      </div>
+    </div>
+    <h2>Гравці <span id="l-count" class="muted"></span></h2>
+    <ul id="l-seats" class="seats"></ul>
+    <div class="host-only lobby-tools">
+      <button id="btn-addbot" class="btn">+ Додати бота</button>
+    </div>
+    <div id="l-deck" class="muted small"></div>
+    <div class="lobby-actions">
+      <button id="btn-leave" class="btn">← Вийти</button>
+      <button class="btn" data-open="rules">Правила</button>
+      <button id="btn-start" class="btn primary host-only">Почати гру</button>
+      <div id="l-wait" class="muted client-only">Чекаємо, поки хост почне гру…</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Гра ============ -->
+<section id="game" class="screen hidden">
+  <header class="bar">
+    <button id="btn-menu" class="btn small" title="Меню">☰</button>
+    <span class="bar-code"><span class="bar-label">Кімната </span><b id="g-code"></b></span>
+    <span id="g-round" class="muted"></span>
+    <span class="grow"></span>
+    <button id="btn-sound" class="btn small icon" title="Звук"></button>
+    <button class="btn small host-only" data-open="players">Гравці</button>
+    <button class="btn small" data-open="log">Журнал</button>
+    <button class="btn small" data-open="rules">Правила</button>
+  </header>
+
+  <section id="arena">
+    <div id="opp-top" class="opp-row"></div>
+    <div id="opp-left" class="opp-col"></div>
+    <div id="center">
+      <div id="table">
+        <div id="table-card"></div>
+        <div id="pile"></div>
+      </div>
+      <div id="status"></div>
+      <div id="g-timer" class="hidden"></div>
+    </div>
+    <div id="opp-right" class="opp-col"></div>
+  </section>
+
+  <section id="me">
+    <div id="hand"></div>
+    <div id="me-line"></div>
+    <div id="actions">
+      <button id="btn-play" class="btn primary">Покласти</button>
+      <button id="btn-call" class="btn call">Брехун!</button>
+    </div>
+  </section>
+
+  <div id="moves-backdrop"></div>
+  <aside id="moves">
+    <button id="moves-tab" title="Ходи"><span>Ходи</span></button>
+    <div class="moves-title">Ходи</div>
+    <div id="feed"></div>
+  </aside>
+</section>
+
+<div id="modal-info" class="overlay hidden"><div class="modal"></div></div>
+<div id="modal-phase" class="overlay hidden"><div class="modal"></div></div>
+<div id="toast" class="toast hidden"></div>
+
+<template id="rules-tpl">
+  <h2>Правила «Брехуна»</h2>
+  <p>Кожен раунд вибирається <b>карта столу</b> — король, дама або туз. Усі гравці кажуть, що кладуть саме її. Брехати можна.</p>
+  <h3>Колода</h3>
+  <p>Набір з 20 карт: 6 королів, 6 дам, 6 тузів і 2 <b>джокери</b>. Джокер завжди рахується як карта столу.
+     2–4 гравці — 1 набір (20 карт), 5–8 — 2 набори (40), 9–12 — 3 набори (60). Кожному роздають по 5 карт.</p>
+  <h3>Хід</h3>
+  <ul>
+    <li>Кладеш на стіл сорочкою вгору <b>від 1 до 3 карт</b> і кажеш, що це карти столу.</li>
+    <li>Наступний гравець або кладе свої карти (тобто вірить), або каже <b>«Брехун!»</b>.</li>
+    <li>Хто вже без карт — пропускається. Якщо карти лишились лише в тебе — ходити нікому, тож мусиш перевірити попереднього.</li>
+    <li>На хід — хвилина. Не встиг — за тебе походить бот.</li>
+  </ul>
+  <h3>«Брехун!»</h3>
+  <ul>
+    <li>Останні покладені карти відкривають. Якщо серед них є хоч одна не карта столу (і не джокер) — він збрехав, і стріляє <b>він</b>.</li>
+    <li>Якщо все чесно — стріляє той, хто <b>звинуватив</b>.</li>
+  </ul>
+  <h3>Револьвер</h3>
+  <p>У кожного свій револьвер: 6 гнізд, 1 набій у невідомому місці. Кожна спроба — наступне гніздо, тож шанс щоразу більший
+     (на плитці гравця видно, скільки вже клацало). Влучило — гравець вибуває й далі лише дивиться.</p>
+  <p>Після кожної перевірки — нова роздача й нова карта столу. Починає той, хто стріляв (якщо живий).
+     <b>Перемагає останній живий.</b></p>
+</template>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>window.NET_PREFIX = 'brehun-cards-ua-';</script>
+<script src="js/liar-engine.js?v=41"></script>
+<script src="js/liar-bot.js?v=41"></script>
+<script src="js/look.js?v=41"></script>
+<script src="js/net.js?v=41"></script>
+<script src="js/liar-app.js?v=41"></script>
+</body>
+</html>

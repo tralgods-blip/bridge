@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head><meta charset="utf-8"><title>Брехун — тест мережі</title>
+<style>body{margin:0;font:13px monospace;background:#111;color:#ddd}iframe{width:49%;height:640px;border:1px solid #444}pre{padding:8px;white-space:pre-wrap}</style>
+</head>
+<body>
+<pre id="out">старт…</pre>
+<iframe id="a" src="../liar.html"></iframe>
+<iframe id="b" src="../liar.html"></iframe>
+<script src="../js/liar-engine.js"></script>
+<script src="../js/liar-bot.js"></script>
+<script>
+/* Хост (A) створює кімнату «Брехуна», гравець (B) підключається через PeerJS, + 2 боти; люди ходять як бот, доки гра не скінчиться. */
+const out = document.getElementById('out');
+const log = s => { out.textContent += String.fromCharCode(10) + s; fetch('/__e2e?' + encodeURIComponent(s)).catch(() => {}); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const A = () => document.getElementById('a').contentWindow, B = () => document.getElementById('b').contentWindow;
+async function until(fn, ms, what) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(200); }
+  throw new Error('таймаут: ' + what);
+}
+(async () => {
+  try {
+    await until(() => A().LiarDebug && B().LiarDebug, 15000, 'сторінки');
+    A().localStorage.removeItem('liar.host.v1'); A().localStorage.removeItem('liar.client.v1');
+    const a = A(), b = B();
+    a.document.getElementById('in-name').value = 'Хост';
+    a.document.getElementById('btn-create').click();
+    await until(() => /відкрита/.test(a.LiarDebug.App.netState), 30000, 'хост відкрив кімнату');
+    const code = a.LiarDebug.App.code;
+    log('кімната ' + code);
+    b.document.getElementById('in-name').value = 'Друг';
+    b.document.getElementById('in-code').value = code;
+    b.document.getElementById('btn-join').click();
+    await until(() => a.LiarDebug.H.seats.length === 2 && b.LiarDebug.App.lobby, 40000, 'гравець підключився');
+    log('гравець у лобі: ' + b.LiarDebug.App.lobby.seats.map(s => s.name).join(', '));
+    a.LiarDebug.hostAddBot(); a.LiarDebug.hostAddBot();
+    a.LiarDebug.hostStart();
+    await until(() => b.LiarDebug.App.view, 15000, 'гравець отримав стіл');
+    log('гра почалась, у гравця ' + b.LiarDebug.App.view.hand.length + ' карт, карта столу ' + b.LiarDebug.App.view.table);
+    let moves = 0, shots = 0, lastRound = 0;
+    const t0 = Date.now();
+    while (Date.now() - t0 < 240000) {
+      const hv = a.LiarDebug.App.view;
+      if (hv.phase === 'matchOver') break;
+      if (hv.round !== lastRound) { lastRound = hv.round; }
+      for (const w of [a, b]) {
+        const v = w.LiarDebug.App.view;
+        if (v && v.turn === v.seat && v.phase === 'play' && v.seat >= 0) {
+          const act = LiarBot.decide(v);
+          if (act) { w.LiarDebug.act(act); moves++; }
+        }
+      }
+      // не чекати 7.6 с анімації — продовжуємо одразу
+      if (hv.phase === 'reveal') { shots++; await sleep(400); clearTimeout(a.LiarDebug.H.revealTimer); a.LiarDebug.hostProceed(); }
+      await sleep(250);
+    }
+    const hv = a.LiarDebug.App.view, bv = b.LiarDebug.App.view;
+    log(`ходів людей ${moves}, перевірок ${shots}, раундів ${hv.round}, фаза ${hv.phase}`);
+    log('у гравця та сама фаза: ' + (bv.phase === hv.phase) + ', переможець: ' + (hv.result ? hv.players[hv.result.winners[0]].name : '—'));
+    log('гравець бачить лише свої карти: ' + (!('hand' in bv.players[0])));
+    log(hv.phase === 'matchOver' && bv.phase === 'matchOver' ? 'E2E OK' : 'E2E FAIL');
+  } catch (e) { log('ПОМИЛКА: ' + e.message); }
+})();
+</script>
+</body>
+</html>

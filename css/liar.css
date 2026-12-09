@@ -1,0 +1,115 @@
+/* «Брехун» — доповнення до css/style.css (стіл, кнопки, вікна — спільні з «Бріджем») */
+
+/* центр столу: карта столу + стос покладених */
+body.liar #table { gap: 36px; align-items: center; }
+#table-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 12px 10px; border-radius: 14px;
+  background: rgba(0, 0, 0, .22); border: 2px solid rgba(242, 193, 78, .55); box-shadow: 0 0 22px rgba(242, 193, 78, .18); }
+#table-card .tc-label { font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+#table-card .tc-card { --cw: 64px; }
+#table-card .tc-name { font: 800 17px/1.1 Georgia, serif; color: var(--gold); text-transform: uppercase; letter-spacing: 1px; }
+#table-card .tc-sub { margin-top: -2px; }
+.tc-inline { color: var(--gold); text-transform: lowercase; }
+
+#pile { position: relative; width: calc(var(--cw) * 2.6); min-height: calc(var(--cw) * 1.42 + 34px); display: flex; flex-direction: column; align-items: center; }
+#pile .pile-under { position: absolute; left: 50%; top: 6px; width: var(--cw); height: calc(var(--cw) * 1.42); transform: translateX(-50%); }
+#pile .pile-under .back { position: absolute; left: 0; top: 0; }
+#pile .pile-under .back:nth-child(2) { transform: translate(3px, -2px) rotate(4deg); }
+#pile .pile-under .back:nth-child(3) { transform: translate(-3px, -3px) rotate(-5deg); }
+#pile .pile-under .back:nth-child(4) { transform: translate(5px, -5px) rotate(8deg); }
+#pile .pile-under .back:nth-child(5) { transform: translate(-5px, -6px) rotate(-9deg); }
+#pile .pile-top { position: relative; height: calc(var(--cw) * 1.42 + 12px); width: 100%; z-index: 2; }
+#pile .pile-top > * { position: absolute; left: 50%; top: 2px; transform: translate(calc(-50% + var(--k, 0) * var(--cw) * .42), 6px) rotate(calc(var(--k, 0) * 7deg)); }
+#pile .pile-top .back { box-shadow: 0 6px 14px rgba(0, 0, 0, .55); }
+#pile .pile-n { margin-top: 6px; text-align: center; min-height: 18px; position: relative; z-index: 3; }
+/* відкриті при перевірці */
+#pile .pile-top.reveal .card { animation: flipIn .55s cubic-bezier(.3, .8, .3, 1.2) both; animation-delay: calc((var(--k, 0) + 1.5) * .12s); }
+@keyframes flipIn { from { transform: translate(calc(-50% + var(--k, 0) * var(--cw) * .42), 6px) rotateY(90deg) scale(.9); } }
+.card.ok-card { box-shadow: 0 0 0 3px #3ddc84, 0 0 16px rgba(61, 220, 132, .8); }
+.card.bad-card { box-shadow: 0 0 0 3px #ff4d3d, 0 0 18px rgba(255, 77, 61, .9); }
+.st-good { color: #5ef09a; font-weight: 800; }
+.st-bad { color: #ff6b5a; font-weight: 800; }
+
+/* джокер */
+.card.joker { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden;
+  background: radial-gradient(circle at 50% 40%, #fff7d6, #f3e2a6 60%, #d9b75e); color: #6a2bb0; border: 1px solid #b9953f; }
+.card.joker .j-star { font-size: calc(var(--cw) * .5); line-height: 1; color: #7b2fc9; text-shadow: 0 2px 0 #f2c14e, 0 0 8px rgba(123, 47, 201, .35); }
+.card.joker .j-name { font: 900 calc(var(--cw) * .13)/1 Georgia, serif; letter-spacing: 1px; color: #5a1f96; margin-top: 2px; }
+.card.joker .c-tl, .card.joker .c-br { color: #7b2fc9; }
+#feed .card.joker .j-name { display: none; }
+
+/* рука: що збігається з картою столу — тонка золота смужка знизу */
+body.liar #hand .card.truthy::after { content: ''; position: absolute; z-index: 2; left: 8%; width: 45%; bottom: 3px; height: 4px; border-radius: 2px; background: var(--gold); box-shadow: 0 0 6px rgba(242, 193, 78, .9); }
+body.liar #hand .card:not(.ok) { cursor: default; }
+body.liar #hand.active .card:not(.ok):not(.sel) { filter: none; }
+
+/* кнопка «Брехун!» */
+.btn.call { background: #8e1f1f; border-color: #ff6b5a; color: #fff; font-weight: 800; letter-spacing: .5px; }
+.btn.call:disabled { background: rgba(0, 0, 0, .25); border-color: rgba(255, 255, 255, .15); color: rgba(255, 255, 255, .4); font-weight: 600; }
+.btn.call.must { animation: must 1.2s ease-in-out infinite; }
+
+/* револьвер: 6 гнізд */
+.chambers { display: inline-flex; gap: 2px; vertical-align: middle; margin-left: 4px; }
+.chambers i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, .18); border: 1px solid rgba(255, 255, 255, .35); }
+.chambers i.used { background: #ff6b5a; border-color: #ffb3a8; box-shadow: 0 0 4px rgba(255, 90, 70, .7); }
+.chambers.big { gap: 4px; }
+.chambers.big i { width: 11px; height: 11px; }
+
+/* плитки суперників */
+.opp.dead { filter: grayscale(1); opacity: .5; }
+.opp .o-out { font-size: 12px; color: #ff8a80; font-weight: 700; letter-spacing: .5px; }
+.badge.laid { background: rgba(242, 193, 78, .25); color: var(--gold); border: 1px solid rgba(242, 193, 78, .5); }
+
+/* ходи */
+#feed .fd.hit { border-left: 3px solid #ff4d3d; background: rgba(255, 77, 61, .12); }
+#feed .fd.miss { border-left: 3px solid #9aa1ab; }
+.call-word { color: #ff6b5a; }
+.call-bubble { position: fixed; z-index: 85; pointer-events: none; padding: 6px 16px; border-radius: 18px; white-space: nowrap;
+  font: 900 22px/1.1 Georgia, serif; color: #fff; background: #b3261e; border: 2px solid #ffb3a8; box-shadow: 0 6px 20px rgba(0, 0, 0, .55); }
+
+/* револьвер на весь екран */
+#gun-overlay { position: fixed; inset: 0; z-index: 92; display: grid; place-items: center; pointer-events: none;
+  background: radial-gradient(circle, rgba(0, 0, 0, .35), rgba(0, 0, 0, .78)); opacity: 0; animation: gunIn .35s ease-out 1.3s forwards; }
+#gun-overlay.out { animation: gunOut .45s ease-in forwards; }
+@keyframes gunIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gunOut { from { opacity: 1; } to { opacity: 0; } }
+#gun-overlay .gun-box { text-align: center; color: #fff; padding: 10px 20px; }
+#gun-overlay .gun-who { font-size: clamp(18px, 3.4vw, 26px); margin-bottom: 6px; text-shadow: 0 2px 8px #000; }
+#gun-overlay .gun { width: min(78vw, 440px); height: auto; filter: drop-shadow(0 10px 30px rgba(0, 0, 0, .8)); overflow: visible; }
+#gun-overlay .gun .cyl { transform-box: fill-box; transform-origin: center; }
+#gun-overlay.spin .gun .cyl { animation: cylSpin .22s linear infinite; }
+#gun-overlay.spin .gun { animation: gunShake .3s ease-in-out infinite; }
+@keyframes cylSpin { to { transform: rotate(360deg); } }
+@keyframes gunShake { 50% { transform: rotate(-1.5deg); } }
+#gun-overlay .gun .flash { opacity: 0; }
+#gun-overlay.bang .gun .flash { animation: flash .5s ease-out both; }
+#gun-overlay.bang .gun { animation: recoil .45s ease-out; }
+@keyframes flash { 0% { opacity: 1; transform: scale(.6); } 40% { opacity: 1; transform: scale(1.3); } 100% { opacity: 0; transform: scale(1.6); } }
+@keyframes recoil { 0% { transform: translate(0, 0) rotate(0); } 20% { transform: translate(-28px, -6px) rotate(-9deg); } 100% { transform: translate(0, 0) rotate(0); } }
+#gun-overlay.bang { background: radial-gradient(circle, rgba(255, 60, 40, .45), rgba(40, 0, 0, .9)); }
+#gun-overlay.bang::before { content: ''; position: absolute; inset: 0; background: #fff; animation: whiteFlash .35s ease-out forwards; }
+@keyframes whiteFlash { from { opacity: .9; } to { opacity: 0; } }
+#gun-overlay .gun-res { min-height: 70px; margin-top: 4px; font-size: clamp(16px, 3vw, 22px); text-shadow: 0 2px 8px #000; }
+#gun-overlay .bang-word { font: 900 clamp(56px, 13vw, 120px)/1 Georgia, serif; color: #ffd54a;
+  text-shadow: 0 0 20px #ff5a2a, 0 6px 0 #8a1c10; animation: bangPop .5s cubic-bezier(.2, .9, .3, 1.4) both; }
+#gun-overlay .click-word { font: 900 clamp(40px, 9vw, 80px)/1 Georgia, serif; color: #cfd6df; letter-spacing: 3px; animation: bangPop .4s ease-out both; }
+@keyframes bangPop { from { transform: scale(.3); opacity: 0; } }
+#gun-overlay .gun-ch { margin-top: 6px; }
+
+/* кінець гри */
+.end-row { display: flex; justify-content: flex-end; margin-top: 12px; }
+body.liar .plist .pl-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+body.liar .modal .log { max-height: 60vh; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+body.liar .modal .log .card.mini { --cw: 22px; display: inline-flex; vertical-align: middle; }
+
+@media (max-width: 600px) {
+  body.liar #table { gap: 16px; }
+  #table-card { padding: 6px 8px; }
+  #table-card .tc-card { --cw: 46px; }
+  #table-card .tc-name { font-size: 14px; }
+  #pile { width: calc(var(--cw) * 2.3); }
+}
+.opp .o-gun { line-height: 1; margin-top: 2px; }
+.opp .o-gun .chambers { margin-left: 0; }
+@media (max-width: 600px) {
+  .opp .o-gun .chambers i { width: 6px; height: 6px; }
+}

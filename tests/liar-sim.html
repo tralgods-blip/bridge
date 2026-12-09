@@ -1,0 +1,38 @@
+<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><title>Брехун — тест рушія</title><style>body{font:14px monospace;background:#111;color:#ddd;padding:20px}</style></head><body><pre id="out">виконується…</pre>
+<script src="../js/liar-engine.js"></script><script src="../js/liar-bot.js"></script><script>
+const E = LiarEngine, Bot = LiarBot; const _log = []; const console = { log: s => _log.push(s) };
+const R = { matches: 0, rounds: 0, calls: 0, liarCaught: 0, hits: 0, steps: 0, kicks: 0, maxRounds: 0, errs: [] };
+for (let m = 0; m < 3000; m++) {
+  const n = 2 + (m % 11);
+  const st = E.newMatch(Array.from({ length: n }, (_, i) => ({ name: 'P' + i, isBot: true })));
+  let guard = 0, kickRound = -1;
+  try {
+    for (;;) {
+      if (++guard > 20000) throw new Error('завис');
+      if (st.phase === 'matchOver') break;
+      if (st.phase === 'reveal') { R.calls++; if (st.reveal.liar) R.liarCaught++; if (st.reveal.hit) R.hits++; if (E.proceed(st)) throw new Error('proceed'); continue; }
+      // інваріант: карт у руках + у стосі = колода (живим роздали 5)
+      const alive = st.players.filter(p => p.alive).length;
+      const inHands = st.players.reduce((s, p) => s + p.hand.length, 0);
+      if (st.round !== kickRound && inHands + st.pile.length !== alive * 5) throw new Error(`карти: ${inHands}+${st.pile.length} != ${alive * 5}`);
+      if (alive * 5 > st.sets * 20) throw new Error('колоди не вистачає');
+      const ids = new Set(); st.players.forEach(p => p.hand.forEach(c => { if (ids.has(c.id)) throw new Error('дубль'); ids.add(c.id); }));
+      if (!st.players[st.turn].alive) throw new Error('ходить мертвий');
+      if (m % 50 === 7 && guard === 30) { const k = st.players.findIndex((p, i) => p.alive && i !== st.turn); if (k >= 0) { E.removePlayer(st, k); kickRound = st.round; R.kicks++; continue; } }
+      const v = E.view(st, st.turn);
+      if (!v.canPlay && !v.canCall) throw new Error('нема ходу: ' + JSON.stringify({ hand: v.hand.length, last: v.last }));
+      const a = m % 13 === 0 && guard % 5 === 0 ? null : Bot.decide(v);
+      if (!a) { if (E.timeoutTurn(st)) throw new Error('timeout err'); }
+      else { const e = E.act(st, st.turn, a); if (e) throw new Error('бот: ' + e + ' ' + JSON.stringify(a)); }
+      R.steps++;
+    }
+    const live = st.players.filter(p => p.alive).length;
+    if (live !== 1) throw new Error('живих у кінці: ' + live);
+    if (!st.result || st.result.winners.length !== 1) throw new Error('нема переможця');
+    R.matches++; R.rounds += st.round; R.maxRounds = Math.max(R.maxRounds, st.round);
+  } catch (e) { R.errs.push(`гра ${m} (n=${n}): ${e.message}`); if (R.errs.length > 5) break; }
+}
+console.log(JSON.stringify({ ...R, errs: R.errs.length, avgRounds: (R.rounds / R.matches).toFixed(1), liarShare: (R.liarCaught / R.calls).toFixed(2) }));
+R.errs.forEach(e => console.log(e));
+document.getElementById('out').textContent = _log.join(String.fromCharCode(10));
+</script></body></html>

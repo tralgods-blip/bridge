@@ -8,9 +8,40 @@
 <link rel="icon" href="img/icon-tab-32.png?v=3" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/icon-180.png?v=2">
 <meta name="theme-color" content="#0b4a2c">
-<link rel="stylesheet" href="css/style.css?v=40">
+<link rel="stylesheet" href="css/style.css?v=41">
 </head>
 <body>
+
+<!-- ============ Вибір гри ============ -->
+<section id="games" class="hidden">
+  <div class="games-box">
+    <h1 class="logo">Ігри</h1>
+    <div class="muted games-sub">Карти з друзями — без реєстрації, просто кодом кімнати</div>
+    <div class="games-list">
+      <button class="game-tile" id="go-bridge">
+        <span class="gt-ico">♠<span class="red">♥</span></span>
+        <b>Брідж</b><span class="muted">Скинь усі карти першим. Шістки, вальти, тузи, «Брідж!»</span>
+      </button>
+      <a class="game-tile" href="liar.html">
+        <span class="gt-ico">★<span class="red">♦</span></span>
+        <b>Брехун</b><span class="muted">Клади карти сорочкою й блефуй. Спіймали — тягни курок</span>
+      </a>
+    </div>
+  </div>
+</section>
+<script>
+  (function () {
+    var q = new URLSearchParams(location.search), g = document.getElementById('games');
+    document.getElementById('go-bridge').onclick = function () {
+      sessionStorage.setItem('games.pick', 'bridge');
+      g.classList.add('hidden');
+      if (q.has('menu')) history.replaceState(null, '', location.pathname);
+    };
+    window.showGames = function () { sessionStorage.removeItem('games.pick'); g.classList.remove('hidden'); };
+    if (q.has('room') || window !== window.top || (!q.has('menu') && sessionStorage.getItem('games.pick') === 'bridge')) return;
+    g.classList.remove('hidden');
+  })();
+</script>
 
 <!-- ============ Старт ============ -->
 <section id="start" class="screen">
@@ -27,7 +58,7 @@
       <button id="btn-join" class="btn big">Приєднатися</button>
     </div>
     <div id="resume" class="resume hidden"></div>
-    <div class="start-links"><button class="btn link" data-open="rules">Правила гри</button><button class="btn link" data-open="look">Вигляд столу</button></div>
+    <div class="start-links"><button class="btn link" id="btn-games">← Ігри</button><button class="btn link" data-open="rules">Правила гри</button><button class="btn link" data-open="look">Вигляд столу</button></div>
   </div>
 </section>
 
@@ -212,9 +243,10 @@
 </template>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/engine.js?v=40"></script>
-<script src="js/bot.js?v=40"></script>
-<script src="js/net.js?v=40"></script>
-<script src="js/app.js?v=40"></script>
+<script src="js/engine.js?v=41"></script>
+<script src="js/bot.js?v=41"></script>
+<script src="js/look.js?v=41"></script>
+<script src="js/net.js?v=41"></script>
+<script src="js/app.js?v=41"></script>
 </body>
 </html>
