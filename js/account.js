@@ -5,7 +5,9 @@
  * тож інші гравці не можуть ним скористатися в інших іграх. */
 (function (root) {
   'use strict';
-  const LS = 'cards.account.v1';
+  const LS = 'cards.account.v1', LS_NAME = 'bridge.name';
+  // сховане поле #in-name на стартовому екрані гри — гра бере ім'я звідти
+  const syncName = () => { const i = document.getElementById('in-name'); if (i) i.value = Account.name.slice(0, 16); };
   // спільна база логінів (worker/accounts-worker.js); порожньо — без сервера, унікальність лише в межах кімнати
   // на сайті — спільна база; локально (тести) — лише якщо задано window.ACCOUNTS_API, щоб не засмічувати базу
   const API = root.ACCOUNTS_API !== undefined ? root.ACCOUNTS_API
@@ -88,6 +90,9 @@
       return null;
     },
     get server() { return !!API; },
+    // ім'я в грі (бачать інші гравці) — спільне для всіх ігор; порожнє — логін
+    get name() { let n = ''; try { n = localStorage.getItem(LS_NAME) || ''; } catch (e) { /* ignore */ } return n || (cur ? cur.login : ''); },
+    setName(n) { n = String(n || '').trim().replace(/\s+/g, ' ').slice(0, 16); try { if (n) localStorage.setItem(LS_NAME, n); else localStorage.removeItem(LS_NAME); } catch (e) { /* ignore */ } syncName(); },
     logout() { cur = null; try { localStorage.removeItem(LS); } catch (e) { /* ignore */ } },
     roomToken(code) { return cur ? 'u' + hash(cur.key + '#' + String(code || '').toUpperCase()).slice(0, 40) : ''; },
     // чи цей PIN — справжній для поточного логіна
@@ -96,7 +101,7 @@
     onChange: [],
     open: (after) => ui.open(after),
   };
-  const changed = () => { ui.paint(); Account.onChange.forEach(f => { try { f(); } catch (e) { /* ignore */ } }); };
+  const changed = () => { syncName(); ui.paint(); Account.onChange.forEach(f => { try { f(); } catch (e) { /* ignore */ } }); };
 
   // ---------- інтерфейс: кнопка вгорі праворуч + вікно акаунта (одне на всі ігри) ----------
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -114,6 +119,7 @@
       m.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { const n = e.target.closest('label').nextElementSibling; const inp = n && n.querySelector('input'); if (inp) inp.focus(); else { const ok = m.querySelector('[data-a-ok]'); if (ok) ok.click(); } } if (e.key === 'Escape') ui.close(); });
       document.body.appendChild(m);
       ui.paint();
+      syncName();
     },
     paint() {
       const b = document.getElementById('acct-fab');
@@ -126,13 +132,17 @@
     close() { ui.after = null; document.getElementById('acct-modal').classList.add('hidden'); },
     focus() { setTimeout(() => { const i = document.querySelector('#acct-modal input'); if (i) i.focus(); }, 50); },
     field: (id, label, pin, ph) => `<label class="field"><span>${label}</span><input id="${id}" ${pin ? 'maxlength="4" inputmode="numeric" type="password" autocomplete="off" placeholder="••••"' : `maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="${ph || ''}"`}></label>`,
+    nameField(busy) {
+      let n = ''; try { n = localStorage.getItem(LS_NAME) || ''; } catch (e) { /* ignore */ }
+      return `<label class="field"><span>Ім'я в грі <span class="muted">(його бачать інші гравці)</span></span><input id="a-name" maxlength="16" autocomplete="nickname" placeholder="${esc(cur ? cur.login : 'Наприклад, Остап')}" value="${esc(n)}"${busy ? ' disabled' : ''}></label>`;
+    },
     render() {
       const m = document.getElementById('acct-modal'), busy = Account.isBusy();
       let h = '<button class="btn small close" data-a-close>✕</button>';
       if (ui.view === 'login') {
         h += `<h2>Вхід</h2><p class="muted small">Один акаунт на всі ігри. Логін і PIN із 4 цифр — постійні: придумайте їх один раз.
           З іншого пристрою (наприклад, з телефона) введіть ті самі — і повернетесь на своє місце в грі.</p>
-          ${ui.field('a-login', 'Логін', false, 'Наприклад, ostap')}${ui.field('a-pin', 'PIN', true)}
+          ${ui.field('a-login', 'Логін', false, 'Наприклад, ostap')}${ui.field('a-pin', 'PIN', true)}${ui.nameField(busy)}
           <div class="row"><button class="btn" data-a-close>Скасувати</button><button class="btn primary" data-a-ok="login">Увійти</button></div>`;
       } else if (ui.view === 'chlogin') {
         h += `<h2>Змінити логін</h2><p class="muted small">Зараз: <b>${esc(cur.login)}</b>. PIN лишається той самий.</p>
@@ -145,7 +155,8 @@
       } else {
         h += `<h2>Акаунт</h2><div class="acct-in"><span class="acct-av">👤</span><span>Ви увійшли як <b>${esc(cur.login)}</b></span></div>
           <p class="muted small">Один акаунт на всі ігри. З іншого пристрою введіть той самий логін і PIN — і повернетесь на своє місце в грі (код кімнати — той самий).</p>
-          ${busy ? '<p class="acct-busy">Ви зараз у кімнаті — змінити логін, PIN чи вийти можна, коли вийдете з неї.</p>' : ''}
+          ${ui.nameField(busy)}<button class="btn small acct-save-name" data-a-ok="name"${busy ? ' disabled' : ''}>Зберегти ім'я</button>
+          ${busy ? '<p class="acct-busy">Ви зараз у кімнаті — змінити ім’я, логін, PIN чи вийти можна, коли вийдете з неї.</p>' : ''}
           <div class="acct-acts">
             <button class="btn" data-a-go="chlogin"${busy ? ' disabled' : ''}>✏️ Змінити логін</button>
             <button class="btn" data-a-go="chpin"${busy ? ' disabled' : ''}>🔑 Змінити PIN</button>
@@ -168,9 +179,16 @@
       const w = ok.dataset.aOk;
       if (ok.disabled) return;
       const wait = async p => { ok.disabled = true; const t = ok.textContent; ok.textContent = 'Перевіряю…'; try { return await p; } finally { ok.disabled = false; ok.textContent = t; } };
+      if (w === 'name') {
+        if (Account.isBusy()) return ui.err('Спершу вийдіть з кімнати');
+        Account.setName(v('a-name')); changed(); ui.render(); ui.err('✓ Ім’я збережено: ' + Account.name); document.querySelector('#acct-modal .acct-err').classList.add('ok');
+        return;
+      }
       if (w === 'login') {
+        const nm = v('a-name');
         const err = await wait(Account.loginRemote(v('a-login'), v('a-pin')));
         if (err) return ui.err(err);
+        if (nm.trim()) Account.setName(nm);
         changed();
         const f = ui.after; ui.close();
         if (f) setTimeout(f, 50);

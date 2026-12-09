@@ -762,3 +762,7 @@ body.in-game .acct-fab { display: none; }
 .acct-acts .btn { text-align: left; }
 .acct-err { color: #ff8a80; font-size: 14px; margin-top: 6px; }
 .acct-busy { color: var(--gold); font-size: 13px; }
+/* кнопку акаунта не видно поверх вікон (налаштування, штрафи, результати…) */
+body:has(.overlay:not(.hidden)) .acct-fab, body:has(.fx-sheet-bg) .acct-fab, body:has(#gun-overlay) .acct-fab { display: none; }
+.acct-save-name { margin: -2px 0 6px; }
+.acct-err.ok { color: #7ef29d; }

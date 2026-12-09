@@ -215,8 +215,8 @@
   }
   function needName(after) {
     if (!needLogin(after)) return null;
-    const n = cleanName($('#in-name').value);
-    if (!n) { toast("Введіть своє ім'я"); $('#in-name').focus(); return null; }
+    const n = cleanName($('#in-name').value) || cleanName(Account.name);
+    if (!n) { toast("Вкажіть ім'я в грі у вікні акаунта"); Account.open(after); return null; }
     localStorage.setItem(LS_NAME, n);
     return n;
   }

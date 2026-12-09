@@ -1,0 +1,10 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;display:flex;gap:10px;background:#333}iframe{border:0;width:390px;height:760px}</style></head><body>
+<iframe id="a" src="../index.html"></iframe><iframe id="b" src="../liar.html"></iframe><iframe id="c" src="../index.html"></iframe>
+<script>
+/* вікно акаунта з ім'ям; вікно входу; лобі з відкритими штрафами — кнопки акаунта не видно */
+const g = id => document.getElementById(id);
+g('a').onload = () => { const w = g('a').contentWindow; w.Account.set('ostap', '1111', false); w.Account.open(); };
+g('b').onload = () => { const w = g('b').contentWindow; w.Account.logout(); w.Account.open(); };
+g('c').onload = () => { const w = g('c').contentWindow; w.Account.set('drug', '2222', false); w.document.getElementById('btn-create').click();
+  setTimeout(() => { const b = [...w.document.querySelectorAll('button')].find(x => /Штрафи/.test(x.textContent)); b && b.click(); }, 800); };
+</script></body></html>

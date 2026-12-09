@@ -310,7 +310,7 @@
   }
   function hostChanged() {
     syncTurnTimer();
-    if (H.game && H.game.phase === 'reveal' && !H.revealTimer) H.revealTimer = setTimeout(hostProceed, REVEAL_MS);
+    if (H.game && H.game.phase === 'reveal' && !H.revealTimer) H.revealTimer = setTimeout(hostProceed, REVEAL_MS + Math.max(0, ((H.game.reveal && H.game.reveal.shots) || 1) - 1) * 520);   // більше набоїв — довше заряджає
     hostSave();
     if (H.game) {
       H.seats.forEach((s, i) => { if (s.kind === 'human' && s.conn) send(s.conn, { t: 'view', v: gameView(i) }); });
@@ -722,11 +722,13 @@
       <path d="M462 85 l52 -30 l-16 24 l44 6 l-44 8 l18 26 l-54 -26 z" fill="#ffd54a"/><circle cx="466" cy="85" r="11" fill="#fffbe0"/></g>
     <g class="smoke"><circle cx="470" cy="80" r="10"/><circle cx="482" cy="72" r="14"/><circle cx="496" cy="62" r="18"/></g>
   </svg>`;
-  // барабан спереду (відкритий) — 6 гнізд; patron — у верхньому гнізді
+  // барабан спереду (відкритий) — 6 гнізд; набої rd0…rd5 — по гніздах за годинниковою стрілкою від верхнього
   const CYL_SVG = (() => {
-    let ch = '', fl = '';
+    let ch = '', fl = '', rd = '';
     for (let k = 0; k < 6; k++) {
       const a = (k * 60 - 90) * Math.PI / 180, b = (k * 60 - 60) * Math.PI / 180;
+      const x = (100 + 52 * Math.cos(a)).toFixed(1), y = (100 + 52 * Math.sin(a)).toFixed(1);
+      rd += `<g class="round rd${k}" opacity="0"><circle cx="${x}" cy="${y}" r="17" fill="url(#cBrass)" stroke="#5a3c08" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="6.5" fill="#c9a050" stroke="#6b4a10" stroke-width="1.5"/><circle cx="${(+x - 2).toFixed(1)}" cy="${(+y - 2).toFixed(1)}" r="2" fill="#fff8d8"/></g>`;
       ch += `<circle class="ch ch${k}" cx="${(100 + 52 * Math.cos(a)).toFixed(1)}" cy="${(100 + 52 * Math.sin(a)).toFixed(1)}" r="19" fill="url(#cHole)" stroke="#0d0f12" stroke-width="2"/>`;
       fl += `<ellipse cx="${(100 + 88 * Math.cos(b)).toFixed(1)}" cy="${(100 + 88 * Math.sin(b)).toFixed(1)}" rx="9" ry="14" transform="rotate(${k * 60 + 30} ${(100 + 88 * Math.cos(b)).toFixed(1)} ${(100 + 88 * Math.sin(b)).toFixed(1)})" fill="#1c2026"/>`;
     }
@@ -735,7 +737,7 @@
       <radialGradient id="cHole" cx=".6" cy=".65" r=".7"><stop offset="0" stop-color="#2b3038"/><stop offset=".6" stop-color="#0b0c0e"/><stop offset="1" stop-color="#000"/></radialGradient>
       <radialGradient id="cBrass" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff4c4"/><stop offset=".4" stop-color="#e2b24a"/><stop offset="1" stop-color="#7d5510"/></radialGradient></defs>
       <g class="cyl-rot"><circle cx="100" cy="100" r="94" fill="url(#cFace)" stroke="#15181c" stroke-width="3"/>${fl}${ch}
-        <g class="round" opacity="0"><circle cx="100" cy="48" r="17" fill="url(#cBrass)" stroke="#5a3c08" stroke-width="1.5"/><circle cx="100" cy="48" r="6.5" fill="#c9a050" stroke="#6b4a10" stroke-width="1.5"/><circle cx="98" cy="46" r="2" fill="#fff8d8"/></g>
+${rd}
         <circle cx="100" cy="100" r="16" fill="url(#cFace)" stroke="#15181c" stroke-width="2"/><circle cx="100" cy="100" r="5" fill="#1c2026"/></g></svg>`;
   })();
   const CART_SVG = `<svg viewBox="0 0 132 40" aria-hidden="true"><defs>
@@ -773,7 +775,8 @@
         <div class="gun-ch">${chambers(Math.max(0, e.shots - 1), 'big')}</div></div>`;
       document.body.appendChild(o);
       const g3 = o.querySelector('.gun-3d'), face = o.querySelector('.cyl-face'), who = o.querySelector('.gun-who');
-      const hammer = o.querySelector('.hammer'), rot = o.querySelector('.cyl-rot'), round = o.querySelector('.round');
+      const hammer = o.querySelector('.hammer'), rot = o.querySelector('.cyl-rot');
+      const nb = Math.max(1, Math.min(E.CHAMBERS, e.shots || 1)), LOAD = 520, X = (nb - 1) * LOAD;   // скільки набоїв і на скільки довше заряджати
       const REST = 'rotateY(-22deg) rotateX(8deg) rotateZ(-2deg)';
       const FACE0 = 'translate(-50%,-50%) scale(.22) rotate(-90deg)', FACE1 = 'translate(-50%,-50%) translate(62%, 52%) scale(1) rotate(0deg)';
       // 1) дістає
@@ -787,10 +790,12 @@
         anim(g3, [{ transform: REST }, { transform: 'rotateY(-30deg) rotateX(14deg) rotateZ(-8deg)' }], { duration: 350, fill: 'forwards' });
         anim(face, [{ transform: FACE0, opacity: 0 }, { transform: FACE1, opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,.9,.3,1.25)', fill: 'forwards' });
       });
-      // 3) вставляє патрон у верхнє гніздо
-      at(1350, () => {
-        who.innerHTML = mine ? '<span class="me-nick">Ви</span> заряджаєте патрон…' : `${nameOf(v, e.seat)} заряджає патрон…`;
-        const hole = o.querySelector('.ch0').getBoundingClientRect();
+      // 3) вставляє nb набоїв — по одному в гнізда підряд
+      const word = n => n === 1 ? 'набій' : n < 5 ? 'набої' : 'набоїв';
+      who.dataset.n = nb;
+      for (let j = 0; j < nb; j++) at(1350 + j * LOAD, () => {
+        who.innerHTML = (mine ? '<span class="me-nick">Ви</span> заряджаєте ' : `${nameOf(v, e.seat)} заряджає `) + `<b>${nb}</b> ${word(nb)}` + (nb > 1 ? ` <span class="muted">(${j + 1}/${nb})</span>` : '') + '…';
+        const hole = o.querySelector('.ch' + j).getBoundingClientRect();
         const c = document.createElement('div');
         c.className = 'cart-fly';
         c.innerHTML = CART_SVG;
@@ -802,30 +807,30 @@
           { transform: 'translate(0, -30%) rotate(-90deg) scale(.55)', opacity: 1, offset: .85 },
           { transform: 'translate(0, 0) rotate(-90deg) scale(.32)', opacity: 0 }],
           { duration: 800, easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'forwards' }).finished.then(() => c.remove(), () => c.remove());
-        at(780, () => { round.setAttribute('opacity', '1'); sfx.insert(); anim(face, [{ transform: FACE1 }, { transform: FACE1 + ' scale(1.05)' }, { transform: FACE1 }], { duration: 220 }); });
+        at(780, () => { o.querySelector('.rd' + j).setAttribute('opacity', '1'); sfx.insert(); anim(face, [{ transform: FACE1 }, { transform: FACE1 + ' scale(1.05)' }, { transform: FACE1 }], { duration: 220 }); });
       });
       // 4) крутить барабан
-      at(2350, () => {
+      at(2350 + X, () => {
         who.innerHTML = mine ? '<span class="me-nick">Ви</span> крутите барабан…' : `${nameOf(v, e.seat)} крутить барабан…`;
         sfx.spin();
         const turns = 720 + 60 * Math.floor(Math.random() * 6) + 360;
         anim(rot, [{ transform: 'rotate(0deg)' }, { transform: `rotate(${turns}deg)` }], { duration: 1350, easing: 'cubic-bezier(.15,.6,.25,1)', fill: 'forwards' });
       });
       // 5) закриває
-      at(3800, () => {
+      at(3800 + X, () => {
         sfx.snap();
         anim(face, [{ transform: FACE1, opacity: 1 }, { transform: FACE0, opacity: 0 }], { duration: 300, easing: 'ease-in', fill: 'forwards' });
         anim(g3, [{ transform: 'rotateY(-30deg) rotateX(14deg) rotateZ(-8deg)' }, { transform: 'rotateY(-22deg) rotateX(8deg) rotateZ(6deg)', offset: .5 }, { transform: REST }], { duration: 380, fill: 'forwards' });
       });
       // 6) зводить курок, тиша
-      at(4350, () => {
+      at(4350 + X, () => {
         who.innerHTML = mine ? '<span class="me-nick">Ви</span> натискаєте на курок…' : `${nameOf(v, e.seat)} натискає на курок…`;
         sfx.cock();
         anim(hammer, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(-28deg)' }], { duration: 220, fill: 'forwards' });
         o.classList.add('tense');
       });
       // 7) результат
-      at(5300, () => {
+      at(5300 + X, () => {
         o.classList.remove('tense');
         anim(hammer, [{ transform: 'rotate(-28deg)' }, { transform: 'rotate(4deg)' }, { transform: 'rotate(0deg)' }], { duration: 120, fill: 'forwards' });
         const res = o.querySelector('.gun-res');
@@ -843,7 +848,7 @@
           sfx.click();
         }
       });
-      at(8000, () => { o.classList.add('out'); setTimeout(() => o.remove(), 500); });
+      at(8000 + X, () => { o.classList.add('out'); setTimeout(() => o.remove(), 500); });
     });
   }
 
@@ -951,8 +956,8 @@
     if (room) $('#in-code').value = room;
     const needName = (after) => {
       if (!Account.ok) { Account.open(after); return null; }
-      const n = cleanName(inName.value);
-      if (!n) { toast('Введіть своє ім’я'); inName.focus(); return null; }
+      const n = cleanName(inName.value) || cleanName(Account.name);
+      if (!n) { toast('Вкажіть ім’я в грі у вікні акаунта'); Account.open(after); return null; }
       localStorage.setItem(LS_NAME, n);
       return n;
     };

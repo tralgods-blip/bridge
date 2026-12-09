@@ -3,7 +3,7 @@
 <style>html,body{margin:0;height:100%;background:#000}iframe{border:0;width:100%;height:100%}</style></head>
 <body><iframe id="f"></iframe>
 <script>
-// ?n=6 гравців · &w=ширина · &step=кроків ботів · &gun=hit|miss · &end · &reveal · &spec (я вибув)
+// ?n=6 гравців · &w=ширина · &step=кроків ботів · &gun=hit|miss · &shots=2 · &end · &reveal · &spec (я вибув)
 const q = new URLSearchParams(location.search), n = +(q.get('n') || 6);
 localStorage.setItem('bridge.name', 'Я');
 localStorage.removeItem('liar.host.v1');
@@ -29,11 +29,10 @@ f.onload = () => {
   if (q.has('reveal') || q.has('gun')) {
     if (!g.last) { const t = g.turn; E.act(g, t, { type: 'play', cards: [g.players[t].hand[0].id, g.players[t].hand[1].id] }); }
     const lp = g.players[g.turn];
-    if (q.get('gun') === 'hit') lp.bullet = 99;
     const seat = g.turn;
     const liarSeat = g.last.seat;
-    if (q.get('gun') === 'hit') g.players[liarSeat].bullet = g.players[liarSeat].shots + 1; else if (q.get('gun') === 'miss') g.players[liarSeat].bullet = 6;
-    g.players[seat].bullet = q.get('gun') === 'hit' ? g.players[seat].shots + 1 : 6;
+    if (q.has('shots')) g.players[liarSeat].shots = g.players[seat].shots = +q.get('shots');   // скільки вже стріляли → набоїв буде shots+1
+    g.players[liarSeat].force = g.players[seat].force = q.get('gun') === 'hit' ? 'hit' : 'miss';
     w.LiarDebug.App.animReady = true;
     E.act(g, seat, { type: 'call' });
   }
