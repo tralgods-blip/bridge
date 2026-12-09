@@ -1,0 +1,21 @@
+<!DOCTYPE html><html><body><pre id="out"></pre>
+<iframe id="f" src="../index.html" style="width:1200px;height:800px"></iframe>
+<script>
+const out = document.getElementById('out'), log = s => out.textContent += s + '\n';
+document.getElementById('f').onload = () => { const w = document.getElementById('f').contentWindow, d = w.document, D = w.BridgeDebug;
+  try {
+    d.getElementById('in-name').value = 'Я'; d.getElementById('btn-create').click();
+    for (let i = 0; i < 4; i++) D.hostAddBot();
+    D.hostStart();
+    const names = () => D.H.seats.map(s => s.name).join(',') + ' | гра: ' + D.H.game.players.map(p => p.name).join(',');
+    log('старт: ' + names());
+    for (let k = 0; k < 3; k++) {
+      D.H.game.phase = 'roundOver'; D.H.game.result = { reason: 'out', hands: [] };
+      D.hostNextRound();
+      const ok = D.H.seats.every((s, i) => s.name === D.H.game.players[i].name);
+      log('роздача ' + D.H.game.round + ': ' + names() + ' — збіг: ' + ok + ', я на місці ' + D.H.seats.findIndex(s => s.kind === 'host') + ', фаза ' + D.H.game.phase);
+    }
+    log('на екрані: ' + [...d.querySelectorAll('.opp .n')].map(x => x.textContent).join(','));
+  } catch (e) { log('ERR ' + e.message); }
+};
+</script></body></html>

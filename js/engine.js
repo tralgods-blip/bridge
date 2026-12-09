@@ -170,6 +170,24 @@
     if (first.r === 'J') { st.phase = 'suit'; st.firstMove = false; }
   }
 
+  // пересадка між роздачами: новий порядок місць perm (newIdx → oldIdx); у стрічці номери місць переписуються
+  function reseat(st, perm) {
+    const inv = []; perm.forEach((o, k) => { inv[o] = k; });
+    st.players = perm.map(o => st.players[o]);
+    (st.feed || []).forEach(e => { if (e.seat >= 0 && inv[e.seat] !== undefined) e.seat = inv[e.seat]; });
+    if (st.turn >= 0 && inv[st.turn] !== undefined) st.turn = inv[st.turn];
+    if (st.starter >= 0 && inv[st.starter] !== undefined) st.starter = inv[st.starter];
+    if (st.result) st.result = null;
+    return inv;
+  }
+  // випадкова перестановка, що справді щось міняє (для 3+ гравців — хоч хтось на новому місці)
+  function seatShuffle(n) {
+    const p = [...Array(n).keys()];
+    if (n < 3) return p;
+    do { shuffle(p); } while (p.every((x, i) => x === i));
+    return p;
+  }
+
   function nextRound(st) {
     if (st.phase !== 'roundOver') return 'Роздачу ще не завершено';
     startRound(st);
@@ -575,7 +593,7 @@
   const Engine = {
     SUITS, RANKS, SUIT_SYM, SUIT_NAME, RANK_SHORT, MIN_PLAYERS, MAX_PLAYERS,
     decksFor, bridgeNeedFor, FX_KEYS, DEFAULT_FX, normFx, fxGroup, cardPoints, handPoints, cardName, cardsWord,
-    newMatch, startRound, nextRound, act, view, removePlayer, timeoutTurn, TURN_MS,
+    newMatch, startRound, nextRound, reseat, seatShuffle, act, view, removePlayer, timeoutTurn, TURN_MS,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else root.Engine = Engine;

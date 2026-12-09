@@ -611,3 +611,10 @@ body.has-winner #modal-phase .modal { max-height: calc(100vh - var(--wb-h, 30vh)
   box-shadow: 0 8px 26px rgba(0, 0, 0, .55); }
 .rev-bubble span { display: block; font: 600 13px/1.2 system-ui, sans-serif; color: #5a3d00; }
 @media (max-width: 600px) { #center { border-color: transparent !important; } #dir-ring .dr-comet { stroke-width: 3; } .rev-bubble { font-size: 19px; } }
+
+/* ПК: фіксовані місця під підказку, статус і таймер — стіл і рамка напрямку не стрибають */
+@media (min-width: 601px) {
+  #center:has(#dir-ring) #t-info { min-height: 30px; align-items: center; }
+  #center:has(#dir-ring) #status { min-height: 50px; }
+  #center:has(#dir-ring) #g-timer.hidden { display: block !important; visibility: hidden; }
+}

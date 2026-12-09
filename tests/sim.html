@@ -253,6 +253,15 @@ checks['кінець гри — програвший з найбільшими �
   Engine.act(g, 0, { type: 'play', cards: ['last'] });
   return 'фаза ' + g.phase + ', програв: ' + JSON.stringify(g.result.losers) + ' (має бути [1])';
 })();
+checks['пересадка між роздачами'] = (() => {
+  const g = mk3(); g.players[0].total = 10; g.players[1].total = 20; g.players[2].total = 30;
+  Engine.act(g, 0, { type: 'pass' });
+  const before = g.players.map(p => p.name + ':' + p.total).join(','), fs = g.feed.map(e => e.name + '@' + g.players[e.seat]?.name);
+  const perm = Engine.seatShuffle(3);
+  Engine.reseat(g, perm);
+  const ok = g.feed.every(e => !(e.seat >= 0) || g.players[e.seat].name === e.name);
+  return before + ' → ' + g.players.map(p => p.name + ':' + p.total).join(',') + '; стрічка узгоджена: ' + ok + '; змінилось: ' + !perm.every((x, i) => x === i);
+})();
 res.avgStepsPerRound = (res.steps / res.rounds).toFixed(1);
 out.className = res.errors.length ? 'bad' : 'ok';
 out.textContent = (res.errors.length ? 'ПОМИЛКИ\n' : 'OK\n') + JSON.stringify({ ...res, checks }, null, 2);

@@ -598,6 +598,7 @@
   }
   function hostStart() {
     if (H.seats.length < E.MIN_PLAYERS) { toast('Потрібно щонайменше 2 гравці — додайте бота'); return; }
+    { const perm = E.seatShuffle(H.seats.length); H.seats = perm.map(k => H.seats[k]); }   // нова гра — люди пересідають
     H.game = E.newMatch(H.seats.map(s => ({ name: s.name, isBot: isBotSeat(s) })), { limit: H.limit, fx: H.fx });
     App.sel = [];
     hostChanged();
@@ -605,7 +606,17 @@
   function hostNextRound() {
     if (!H.game) return;
     seatSpectators();
+    if (H.game.phase === 'roundOver') hostReseat();
     if (!E.nextRound(H.game)) hostChanged();
+  }
+  // нова роздача — гравці пересідають за столом (разом з рахунком)
+  function hostReseat() {
+    const perm = E.seatShuffle(H.seats.length);
+    if (perm.every((x, i) => x === i)) return;
+    H.seats = perm.map(k => H.seats[k]);
+    E.reseat(H.game, perm);
+    H.game.log.push('Гравці пересідають: ' + H.game.players.map(p => p.name).join(' → ') + '.');
+    toast('🔀 Гравці пересіли за столом', 3000);
   }
   // глядачі займають місця ботів (з їхнім рахунком)
   function seatSpectators() {
@@ -1133,10 +1144,11 @@
     const center = $('#center'), phone = innerWidth <= 600;
     let x = 0, y = 0, W = center.clientWidth, Hh = center.clientHeight;
     if (!phone) {
-      const c = center.getBoundingClientRect(), t = $('#table').getBoundingClientRect();
-      const px = 30, py = 20;
-      x = Math.round(t.left - c.left - px); y = Math.round(t.top - c.top - py);
-      W = Math.round(t.width + px * 2); Hh = Math.round(t.height + py * 2);
+      // від колоди до таймера включно; місця під підказку/статус/таймер зарезервовані в CSS, тож рамка не стрибає
+      const c = center.getBoundingClientRect(), t = $('#table').getBoundingClientRect(), tm = $('#g-timer').getBoundingClientRect();
+      const px = 34, py = 18, w0 = Math.max(t.width, 300);
+      x = Math.round(c.width / 2 - w0 / 2 - px); y = Math.round(t.top - c.top - py);
+      W = Math.round(w0 + px * 2); Hh = Math.round(tm.bottom - t.top + py + 14);
     }
     if (!W || !Hh) return;
     const key = [x, y, W, Hh, phone].join(',');
@@ -1224,7 +1236,7 @@
     $('#g-code').textContent = App.code;
     $('#g-round').textContent = `Роздача ${v.round} · гра до ${v.limit} · хід ${v.dir === -1 ? '↺' : '↻'}`;
     const ring = $('#dir-ring');
-    drawRing(ring);
+    requestAnimationFrame(() => drawRing(ring));   // після того, як статус і таймер уже намальовані
     ring.classList.toggle('ccw', v.dir === -1);
     ring.title = v.dir === -1 ? 'Хід іде проти годинникової стрілки' : 'Хід іде за годинниковою стрілкою';
 
