@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head><meta charset="utf-8"><title>Брехун — тест заміни хоста</title>
+<style>body{margin:0;font:13px monospace;background:#111;color:#ddd}iframe{width:32%;height:560px;border:1px solid #444}pre{padding:8px;white-space:pre-wrap}</style>
+</head>
+<body>
+<pre id="out">старт…</pre>
+<iframe id="a" src="../liar.html"></iframe><iframe id="b" src="../liar.html"></iframe><iframe id="c" src="../liar.html"></iframe>
+<script>
+/* A — хост, B і C — гравці. A «вилітає» (мережа хоста зникає) → B підхоплює гру з запасної копії,
+ * C перепідключається до B → A заходить знову тим самим логіном і PIN (як з телефона) → B віддає хост назад. */
+const out = document.getElementById('out');
+const log = s => { out.textContent += '\n' + s; fetch('/__e2e?' + encodeURIComponent(s)).catch(() => {}); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const W = id => document.getElementById(id).contentWindow;
+async function until(fn, ms, what) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(250); }
+  throw new Error('таймаут: ' + what);
+}
+(async () => {
+  try {
+    await until(() => W('a').LiarDebug && W('b').LiarDebug && W('c').LiarDebug, 15000, 'сторінки');
+    const a = W('a');
+    let b = W('b'), c = W('c');
+    a.localStorage.clear();
+    a.Account.set('хост', '1111', false); b.Account.set('друг', '2222', false); c.Account.set('третій', '3333', false);
+    a.document.getElementById('in-name').value = 'Хост';
+    a.document.getElementById('btn-create').click();
+    await until(() => /відкрита/.test(a.LiarDebug.App.netState), 30000, 'кімната');
+    const code = a.LiarDebug.App.code;
+    log('кімната ' + code);
+    for (const [w, n] of [[b, 'Друг'], [c, 'Третій']]) {
+      w.document.getElementById('in-name').value = n; w.document.getElementById('in-code').value = code; w.document.getElementById('btn-join').click();
+    }
+    await until(() => a.LiarDebug.H.seats.filter(s => s.online).length === 3, 40000, 'двоє підключились');
+    a.LiarDebug.hostAddBot();
+    a.LiarDebug.hostStart();
+    await until(() => b.LiarDebug.App.view && c.LiarDebug.App.view, 15000, 'стіл');
+    await sleep(1500);
+    const g0 = a.LiarDebug.H.game, before = g0.players.map(p => p.name + ':' + p.hand.length).join(', ');
+    await until(() => b.LiarDebug.App.backup || c.LiarDebug.App.backup, 10000, 'запасна копія');
+    if (!b.LiarDebug.App.backup) [b, c] = [c, b];   // наступник — той, у кого копія; далі «Друг» = він
+    const NB = b.LiarDebug.H && b.document.getElementById('in-name').value, NC = c.document.getElementById('in-name').value;
+    log('гра йде: ' + before + '; копія в Друга: ' + !!b.LiarDebug.App.backup + ', у Третього: ' + !!c.LiarDebug.App.backup);
+
+    // ---- хост «вилітає» ----
+    const t0 = Date.now();
+    a.LiarDebug.H.net.close();
+    a.LiarDebug.App.role = null;   // сторінка хоста «мертва»
+    clearTimeout(a.LiarDebug.H.botTimer); clearTimeout(a.LiarDebug.H.turnTimer);
+    await until(() => b.LiarDebug.App.role === 'host', 60000, 'Друг став хостом');
+    log('Друг став хостом через ' + Math.round((Date.now() - t0) / 1000) + ' с');
+    await until(() => /відкрита/.test(b.LiarDebug.App.netState), 90000, 'кімнату відкрито в Друга');
+    await until(() => b.LiarDebug.H.seats.find(s => s.name === NC).online && c.LiarDebug.App.view, 60000, 'Третій перепідключився');
+    const g1 = b.LiarDebug.H.game;
+    log('гра в Друга: ' + g1.players.map(p => p.name + ':' + p.hand.length).join(', ') + '; місце Хоста: ' + JSON.stringify(b.LiarDebug.H.seats.find(s => s.name === 'Хост'), ['kind', 'online', 'auto']));
+
+    // ---- хост повертається «з телефона»: той самий логін і PIN ----
+    a.LiarDebug.App.role = null;
+    a.Account.set('хост', '1111', false);
+    a.document.getElementById('in-name').value = 'Хост';
+    a.document.getElementById('in-code').value = code;
+    a.document.getElementById('btn-join').click();
+    await until(() => a.LiarDebug.App.role === 'host' && b.LiarDebug.App.role === 'client', 90000, 'хост повернувся');
+    await until(() => /відкрита/.test(a.LiarDebug.App.netState), 90000, 'кімната знову в Хоста');
+    await until(() => a.LiarDebug.H.seats.filter(s => s.kind === 'human' && s.online).length === 2, 60000, 'Друг і Третій у Хоста');
+    const g2 = a.LiarDebug.H.game;
+    log('Хост знову хост: ' + g2.players.map(p => p.name + ':' + p.hand.length).join(', ') + ', роздача ' + g2.round + ', ходів ' + g2.turnNo);
+    log('РЕЗУЛЬТАТ: OK');
+  } catch (e) { const st = w => { try { const D = w.LiarDebug; return 'role=' + D.App.role + ' net=' + D.App.netState + ' tries=' + D.H.tries + ' seats=' + (D.H.seats || []).map(x => x.name + '/' + x.kind + '/' + x.online).join(','); } catch (q) { return q.message; } }; log('ПОМИЛКА: ' + e.message + ' | A ' + st(W('a')) + ' | B ' + st(W('b')) + ' | C ' + st(W('c'))); }
+})();
+</script>
+</body>
+</html>

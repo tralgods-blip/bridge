@@ -21,8 +21,12 @@
   const LS = 'net.turn.cf.v1';
   window.TURN_SERVERS = EXPRESS;
   window.TURN_SOURCE = 'expressturn';
-  // для перевірки: localStorage net.turnSrc=metered — лише Metered
-  try { if (localStorage.getItem('net.turnSrc') === 'metered') { window.TURN_SERVERS = METERED; window.TURN_SOURCE = 'metered'; return; } } catch (e) { /* ignore */ }
+  // для перевірки: localStorage net.turnSrc=metered|none
+  try {
+    const t = localStorage.getItem('net.turnSrc');
+    if (t === 'metered') { window.TURN_SERVERS = METERED; window.TURN_SOURCE = 'metered'; return; }
+    if (t === 'none') { window.TURN_SERVERS = []; window.TURN_SOURCE = 'none'; return; }   // без TURN — лише для перевірки
+  } catch (e) { /* ignore */ }
   const use = d => { window.TURN_SERVERS = d.iceServers; window.TURN_SOURCE = 'cloudflare'; };
   if (!CF_URL) return;
   // збережені дані ще живі (з запасом 2 год) — беремо одразу, без очікування мережі

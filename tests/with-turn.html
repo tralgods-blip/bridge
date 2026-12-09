@@ -1,0 +1,7 @@
+<!DOCTYPE html><meta charset="utf-8"><script>
+// ?src=none|metered|express&t=e2e — ставить джерело TURN і відкриває тест
+const q = new URLSearchParams(location.search);
+localStorage.setItem('net.turnSrc', q.get('src') === 'express' ? '' : q.get('src') || '');
+localStorage.removeItem('net.relayOnly');
+location.replace((q.get('t') || 'e2e') + '.html');
+</script>

@@ -90,6 +90,17 @@
       return null;
     },
     get server() { return !!API; },
+    // у якій кімнаті ця вкладка (переживає оновлення сторінки, але не нову вкладку) — щоб після F5 одразу повернутися в гру.
+    // Ключ — з window.name: він теж переживає оновлення й різний у кожної вкладки/iframe.
+    live(game, val) {
+      if (!/^cards-/.test(window.name || '')) window.name = 'cards-' + Math.random().toString(36).slice(2, 10);
+      const k = 'cards.live.' + game + '.' + window.name;
+      try {
+        if (val === undefined) return JSON.parse(sessionStorage.getItem(k) || 'null');
+        if (val) sessionStorage.setItem(k, JSON.stringify(val)); else sessionStorage.removeItem(k);
+      } catch (e) { /* ignore */ }
+      return null;
+    },
     // ім'я в грі (бачать інші гравці) — спільне для всіх ігор; порожнє — логін
     get name() { let n = ''; try { n = localStorage.getItem(LS_NAME) || ''; } catch (e) { /* ignore */ } return n || (cur ? cur.login : ''); },
     setName(n) { n = String(n || '').trim().replace(/\s+/g, ' ').slice(0, 16); try { if (n) localStorage.setItem(LS_NAME, n); else localStorage.removeItem(LS_NAME); } catch (e) { /* ignore */ } syncName(); },

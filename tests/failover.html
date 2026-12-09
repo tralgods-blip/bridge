@@ -21,7 +21,8 @@ async function until(fn, ms, what) {
 (async () => {
   try {
     await until(() => W('a').BridgeDebug && W('b').BridgeDebug && W('c').BridgeDebug, 15000, 'сторінки');
-    const a = W('a'), b = W('b'), c = W('c');
+    const a = W('a');
+    let b = W('b'), c = W('c');
     a.localStorage.clear();
     a.Account.set('хост', '1111', false); b.Account.set('друг', '2222', false); c.Account.set('третій', '3333', false);
     a.document.getElementById('in-name').value = 'Хост';
@@ -39,6 +40,9 @@ async function until(fn, ms, what) {
     a.BridgeDebug.H.game.limit = 5000;
     await sleep(1500);
     const g0 = a.BridgeDebug.H.game, before = g0.players.map(p => p.name + ':' + p.hand.length).join(', ');
+    await until(() => b.BridgeDebug.App.backup || c.BridgeDebug.App.backup, 10000, 'запасна копія');
+    if (!b.BridgeDebug.App.backup) [b, c] = [c, b];   // наступник — той, у кого копія; далі «Друг» = він
+    const NB = b.BridgeDebug.H && b.document.getElementById('in-name').value, NC = c.document.getElementById('in-name').value;
     log('гра йде: ' + before + '; копія в Друга: ' + !!b.BridgeDebug.App.backup + ', у Третього: ' + !!c.BridgeDebug.App.backup);
 
     // ---- хост «вилітає» ----
@@ -49,7 +53,7 @@ async function until(fn, ms, what) {
     await until(() => b.BridgeDebug.App.role === 'host', 60000, 'Друг став хостом');
     log('Друг став хостом через ' + Math.round((Date.now() - t0) / 1000) + ' с');
     await until(() => /відкрита/.test(b.BridgeDebug.App.netState), 90000, 'кімнату відкрито в Друга');
-    await until(() => b.BridgeDebug.H.seats.find(s => s.name === 'Третій').online && c.BridgeDebug.App.view, 60000, 'Третій перепідключився');
+    await until(() => b.BridgeDebug.H.seats.find(s => s.name === NC).online && c.BridgeDebug.App.view, 60000, 'Третій перепідключився');
     const g1 = b.BridgeDebug.H.game;
     log('гра в Друга: ' + g1.players.map(p => p.name + ':' + p.hand.length).join(', ') + '; місце Хоста: ' + JSON.stringify(b.BridgeDebug.H.seats.find(s => s.name === 'Хост'), ['kind', 'online', 'auto']));
 

@@ -950,6 +950,7 @@
   //                             МАЛЮВАННЯ
   // =====================================================================
   function renderAll() {
+    Account.live('bridge', App.role && App.code ? { role: App.role, code: App.code } : null);
     keepAwake(!!(App.role && App.view));
     if (!App.view) renderWinner(null);
     if (!App.role) { show('start'); return; }
@@ -2131,9 +2132,16 @@
   if (typeof Peer === 'undefined') {
     document.addEventListener('DOMContentLoaded', () => toast('Не вдалося завантажити PeerJS — перевірте інтернет', 8000));
   }
+  const live = Account.live('bridge');   // до першого renderAll — він перезапише
   initStart();
   bindEvents();
   renderAll();
+  // оновили сторінку посеред гри — одразу назад у кімнату
+  if (live && live.code && Account.ok) {
+    const r = loadRooms().find(x => x.code === live.code);
+    if (live.role === 'host' && r && r.state) hostResume(r.state);
+    else if (live.role === 'client') clientJoin(live.code, cleanName($('#in-name').value) || cleanName(Account.name) || (r && r.name) || 'Гравець');
+  }
   // для тестів (tests/e2e.html) і налагодження з консолі
   window.BridgeDebug = { App, H, act, hostAddBot, hostStart, hostNextRound, hostChanged, hostKick, hostTransfer, openInfo, showPeek, leave, upsertRoom, hostTogglePause, hostSaveGame, hostResume, hostCountdown, renderWinner, confetti };
 })();

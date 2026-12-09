@@ -132,7 +132,9 @@
   function hostCreate(name) {
     App.code = Net.makeCode();
     H.seats = [{ token: Account.roomToken(App.code), name, kind: 'host', online: true, login: Account.login }];
+    H.origHost = H.seats[0].token;
     H.game = null;
+    H.failover = false;
     hostOpen(true);
   }
   function hostResume(saved) {
@@ -141,12 +143,15 @@
     if (!saved.game) H.seats = H.seats.filter(s => s.kind !== 'human');
     const hs = H.seats.find(s => s.kind === 'host');
     if (hs && Account.ok) { hs.token = Account.roomToken(App.code); hs.login = Account.login; }
+    H.origHost = saved.origHost || (hs && hs.token);
     H.game = saved.game || null;
+    H.failover = false;
     hostOpen(false);
     if (H.game && H.game.phase === 'reveal') H.revealTimer = setTimeout(hostProceed, 2500);
   }
   function hostOpen(fresh) {
     App.role = 'host';
+    App.backup = null;
     document.body.classList.add('is-host');
     H.fresh = fresh;
     H.tries = 0;
@@ -168,8 +173,15 @@
       onClose: hostOnClose,
       onError(e) {
         if (e.type === 'unavailable-id') {
-          if (H.fresh && !H.seats.some(s => s.kind === 'human')) { App.code = Net.makeCode(); hostChanged(); reopen(100); return; }
+          if (H.fresh && !H.seats.some(s => s.kind === 'human')) {
+            App.code = Net.makeCode();
+            const hs = H.seats[meIdx()];
+            if (hs && Account.ok) { hs.token = Account.roomToken(App.code); H.origHost = hs.token; }
+            hostChanged(); reopen(100); return;
+          }
           H.tries++;
+          // код довго зайнятий — схоже, гру вже веде інший гравець (тимчасовий хост): підключаємось до нього
+          if (H.tries >= (H.failover ? 7 : 3)) { hostYield(); return; }
           App.netState = 'Код кімнати ще зайнятий попереднім підключенням — повторюю…';
           renderAll();
           reopen(Math.min(15000, 2500 * H.tries));
@@ -207,6 +219,11 @@
         s.conn = conn; s.online = true;
         if (!H.game) s.name = uniqName(name, i);
         hostChanged();
+        // повернувся той, чия це гра (хост, що вилетів) — тимчасовий хост віддає йому гру назад
+        if (token === H.origHost && meTok() !== H.origHost) {
+          toast(`${s.name} повернувся — віддаю йому хост назад`, 4000);
+          setTimeout(() => { const k = H.seats.findIndex(x => x.token === token); if (k >= 0 && App.role === 'host' && !H.moving) hostTransfer(k); }, 1500);
+        }
         return;
       }
       if (H.game) {   // гра вже йде — дивиться
@@ -242,7 +259,7 @@
   }
 
   function hostAct(i, a) {
-    if (!H.game) return;
+    if (!H.game || H.moving) return;
     if (H.paused) { const m = 'Гра на паузі'; if (H.seats[i] && H.seats[i].kind === 'host') toast(m); else send(H.seats[i] && H.seats[i].conn, { t: 'err', msg: m }); return; }
     const err = E.act(H.game, i, a);
     if (err) {
@@ -265,7 +282,7 @@
     clearTimeout(H.botTimer);
     H.botTimer = null;
     const g = H.game;
-    if (!g || g.phase !== 'play' || !autoSeat(g.turn) || H.paused) return;
+    if (!g || g.phase !== 'play' || !autoSeat(g.turn) || H.paused || H.moving) return;
     const delay = 1500 + Math.random() * 1200 + (H.seats[g.turn].kind === 'human' ? 2500 : 0);
     H.botTimer = setTimeout(() => {
       const g2 = H.game;
@@ -289,7 +306,7 @@
     clearTimeout(H.turnTimer);
     H.turnTimer = setTimeout(() => {
       const g2 = H.game;
-      if (!g2 || H.turnKey !== key || g2.phase !== 'play') return;
+      if (!g2 || H.turnKey !== key || g2.phase !== 'play' || H.moving) return;
       E.timeoutShot(g2);   // не встиг — стріляє
       hostChanged();
     }, ms);
@@ -297,7 +314,7 @@
 
   function hostSave() {
     try {
-      localStorage.setItem(LS_HOST, JSON.stringify({ code: App.code, game: H.game, ts: Date.now(), seats: H.seats.map(({ conn, ...s }) => s) }));
+      localStorage.setItem(LS_HOST, JSON.stringify(hostState()));
     } catch (e) { /* */ }
   }
   function lobbyPayload() {
@@ -326,7 +343,94 @@
       App.view = null;
     }
     scheduleBot();
+    sendBackup();
     renderAll();
+  }
+
+  // ---------- запасна копія гри: якщо хост вилетить, гру підхопить наступний гравець (як у «Бріджі») ----------
+  const meTok = () => { const x = H.seats[meIdx()]; return x ? x.token : ''; };
+  function hostState() {
+    return { code: App.code, game: H.game, ts: Date.now(), seats: H.seats.map(({ conn, ...x }) => x), origHost: H.origHost || '' };
+  }
+  // наступник — перша людина на зв'язку після хоста
+  function successorIdx() {
+    const n = H.seats.length, mi = meIdx();
+    for (let k = 1; k < n; k++) { const i = (mi + k) % n, x = H.seats[i]; if (x.kind === 'human' && x.conn && x.online) return i; }
+    return -1;
+  }
+  function sendBackup() {
+    if (H.backupT) return;
+    H.backupT = setTimeout(() => {
+      H.backupT = null;
+      if (App.role !== 'host' || H.moving) return;
+      const i = successorIdx(), x = i >= 0 ? H.seats[i] : null;
+      if (H.succConn && (!x || H.succConn !== x.conn)) send(H.succConn, { t: 'backup', state: null });   // наступник змінився
+      H.succConn = x ? x.conn : null;
+      if (x) send(x.conn, { t: 'backup', state: hostState() });
+    }, 400);
+  }
+  // код кімнати зайнятий іншим хостом — стаємо гравцем і підключаємось до нього
+  function hostYield() {
+    const st = hostState(), me = H.seats[meIdx()], name = me ? me.name : (cleanName(Account.name) || 'Гравець');
+    stopHost();
+    H.seats = [];
+    App.hostFallback = st;   // якщо там нікого — повернемось хостом
+    toast('Гру вже веде інший гравець — підключаюсь до нього…', 4000);
+    clientJoin(st.code, name, true);
+  }
+  // передати хост: віддаємо стан гри вибраному гравцю, самі стаємо звичайним гравцем
+  function hostTransfer(i) {
+    const t = H.seats[i];
+    if (H.moving) return;
+    if (!t || t.kind !== 'human' || !t.conn || !t.online) { toast('Передати хост можна лише гравцю, який зараз на зв’язку'); return; }
+    const mi = meIdx(), me = H.seats[mi];
+    const myToken = Account.roomToken(App.code) || rid();
+    const seats = H.seats.map((x, k) => {
+      const { conn, ...y } = x;
+      if (k === mi) return { ...y, kind: 'human', token: myToken };
+      if (k === i) return { ...y, kind: 'host' };
+      return y;
+    });
+    H.moving = true;
+    clearTimeout(H.botTimer); clearTimeout(H.turnTimer); clearTimeout(H.revealTimer); H.revealTimer = null;
+    send(t.conn, { t: 'take-host', state: { code: App.code, game: H.game, seats, origHost: t.token } });
+    H.seats.forEach((x, k) => { if (x.conn && k !== i) send(x.conn, { t: 'host-moving', name: t.name }); });
+    H.specs.forEach(x => send(x.conn, { t: 'host-moving', name: t.name }));
+    const code = App.code, name = me.name;
+    localStorage.removeItem(LS_HOST);
+    localStorage.setItem(LS_CLIENT, JSON.stringify({ code, name, token: myToken, ts: Date.now() }));
+    $('#modal-info').classList.add('hidden');
+    toast(`Хост тепер — ${t.name}. Перепідключаюсь як гравець…`, 4000);
+    setTimeout(() => { stopHost(); H.seats = []; H.moving = false; clientJoin(code, name, true); }, 900);
+  }
+  // мене зробили хостом
+  function hostTakeover(st, failover) {
+    if (App.client) App.client.close();
+    App.client = null;
+    App.code = st.code;
+    H.game = st.game || null;
+    H.paused = false; H.pausedLeft = H.resumeLeft = null; H.proceedPending = false;
+    H.seats = st.seats.map(x => ({ ...x, conn: null, online: x.kind !== 'human' }));
+    H.origHost = st.origHost || meTok();
+    H.failover = !!failover;
+    H.moving = false;
+    H.specs = [];
+    App.backup = null;
+    localStorage.removeItem(LS_CLIENT);
+    if (!failover) toast('Тепер ви хост — кнопка «Гравці» вгорі', 4000);
+    hostOpen(false);
+    // перевірка, що почалась до передачі, — доводимо до кінця
+    if (H.game && H.game.phase === 'reveal') { clearTimeout(H.revealTimer); H.revealTimer = setTimeout(hostProceed, 4000); }
+  }
+  // хост пропав: я наступник — веду гру сам, поки він не повернеться
+  function clientFailover() {
+    const st = App.backup && App.backup.state, myTok = App.token;
+    if (!st || !st.seats || !st.seats.some(x => x.token === myTok)) { App.backup = null; return; }
+    const old = st.seats.find(x => x.kind === 'host');
+    const seats = st.seats.map(x => x.kind === 'host' ? { ...x, kind: 'human' } : x.token === myTok ? { ...x, kind: 'host' } : x);
+    App.backup = null;
+    hostTakeover({ ...st, seats }, true);
+    toast(`${old ? old.name : 'Хост'} відключився — гру тепер ведете ви. Коли повернеться, хост перейде до нього.`, 6000);
   }
   function hostAddBot() {
     if (H.game || H.seats.length >= E.MAX_PLAYERS) return;
@@ -376,6 +480,7 @@
     hostChanged();
   }
   function stopHost() {
+    clearTimeout(H.backupT); H.backupT = null; H.succConn = null;
     clearTimeout(H.botTimer); clearTimeout(H.turnTimer); clearTimeout(H.revealTimer); clearTimeout(H.reopenTimer);
     H.revealTimer = null; H.turnKey = null; H.deadline = 0;
     H.paused = false; H.pausedLeft = H.resumeLeft = null; H.proceedPending = false;
@@ -390,19 +495,30 @@
   // =====================================================================
   //                              ГРАВЕЦЬ
   // =====================================================================
-  function clientJoin(code, name) {
-    App.role = 'client'; App.code = code; App.lobby = null; App.view = null;
+  function clientJoin(code, name, keepView) {
+    App.role = 'client'; App.code = code; App.lobby = null; if (!keepView) App.view = null;
     document.body.classList.remove('is-host');
     const saved = loadJSON(LS_CLIENT);
     const token = Account.roomToken(code) || (saved && saved.code === code && saved.token ? saved.token : rid());
+    App.token = token;
+    App.hostLostAt = 0;
     localStorage.setItem(LS_CLIENT, JSON.stringify({ code, name, token, ts: Date.now() }));
     App.netState = 'Підключення…';
     if (App.client) App.client.close();
     App.client = Net.join(code, {
-      onOpen() { App.netState = 'Підключено до хоста'; App.client.send({ t: 'hello', name, token, login: Account.login }); renderAll(); },
+      onOpen() { App.hostLostAt = 0; App.hostFallback = null; App.netState = 'Підключено до хоста'; App.client.send({ t: 'hello', name, token, login: Account.login }); renderAll(); },
       onData: clientOnData,
-      onLost() { App.netState = 'Зв’язок з хостом втрачено — перепідключаюсь…'; toast(App.netState); renderAll(); },
+      onLost() { App.hostLostAt = Date.now(); App.netState = 'Зв’язок з хостом втрачено — перепідключаюсь…'; toast(App.netState); renderAll(); },
       onError(e) {
+        // ми щойно були хостом, а кімнати вже нема — знову відкриваємо її самі
+        if (e.type === 'peer-unavailable' && App.hostFallback) {
+          const st = App.hostFallback;
+          App.hostFallback = null;
+          if (App.client) App.client.close();
+          App.client = null;
+          hostResume(st);
+          return;
+        }
         if (e.type === 'ice-timeout') { App.netState = 'Кімнату знайдено, але з’єднатися з хостом напряму не вдається — схоже, мережа блокує прямі з’єднання (мобільний інтернет, роутер провайдера). Повторюю… Спробуйте іншу мережу (Wi-Fi ↔ мобільний).'; renderAll(); return; }
         App.netState = e.type === 'peer-unavailable' ? `Кімнату ${code} не знайдено. Перевірте код або чи відкрита гра в хоста. Повторюю…` : 'Проблема з мережею (' + e.type + '), повторюю…';
         renderAll();
@@ -417,6 +533,9 @@
     else if (d.t === 'view') { setView(d.v); renderAll(); }
     else if (d.t === 'err') { toast(d.msg, 4000); if (d.fatal) leave(); }
     else if (d.t === 'kicked') { toast('Хост прибрав вас з гри', 4000); localStorage.removeItem(LS_CLIENT); leave(); }
+    else if (d.t === 'take-host' && d.state) hostTakeover(d.state);
+    else if (d.t === 'host-moving') toast(`Хоста передано: ${d.name}. Перепідключення…`, 4000);
+    else if (d.t === 'backup') App.backup = d.state ? { state: d.state, ts: Date.now() } : null;
   }
 
   function act(a) {
@@ -427,6 +546,7 @@
     if (App.role === 'host') { hostSave(); stopHost(); }
     if (App.client) App.client.close();
     App.client = null; App.role = null; App.view = null; App.lobby = null;
+    App.backup = null; App.hostFallback = null; App.hostLostAt = 0;
     $('#modal-phase').classList.add('hidden');
     $('#modal-info').classList.add('hidden');
     document.body.classList.remove('is-host');
@@ -450,6 +570,7 @@
   //                              МАЛЮВАННЯ
   // =====================================================================
   function renderAll() {
+    Account.live('liar', App.role && App.code ? { role: App.role, code: App.code } : null);
     renderSoundBtn();
     if (!App.view) {
       $('#modal-phase').classList.add('hidden');
@@ -490,6 +611,7 @@
       <li class="${s.online ? '' : 'off'}">
         <span class="ico">${s.kind === 'host' ? '👑' : s.kind === 'bot' ? '🤖' : '👤'}</span>
         <span class="nm">${esc(s.name)}${L.me === i ? ' <span class="muted">(ви)</span>' : ''}${s.kind === 'bot' ? ' <span class="muted small">бот</span>' : ''}</span>
+        ${host && s.kind === 'human' && s.online ? `<button class="btn small x" data-tohost="${i}" title="Передати хост">👑</button>` : ''}
         ${host && s.kind !== 'host' ? `<button class="btn small x" data-rm="${i}" title="Прибрати">✕</button>` : ''}
       </li>`).join('') : '<li class="muted">Чекаємо на зв’язок з хостом…</li>';
     $('#btn-addbot').disabled = seats.length >= E.MAX_PLAYERS;
@@ -955,7 +1077,8 @@ ${rd}
         const p = H.game && H.game.players[i];
         return `<div class="pl-row"><span>${s.kind === 'host' ? '👑' : s.kind === 'bot' ? '🤖' : s.kind === 'gone' ? '🚪' : '👤'} <b>${esc(s.name)}</b>
           <span class="muted small">${s.kind === 'human' ? (s.online ? 'онлайн' : 'офлайн — ходить бот') : s.kind === 'bot' ? 'бот' : s.kind === 'gone' ? 'вийшов' : 'хост (ви)'}${p ? (p.alive ? ` · ${p.hand.length} ${E.cardsWordN(p.hand.length)}` : ' · вибув') : ''}</span></span>
-          ${s.kind !== 'host' && s.kind !== 'gone' ? `<button class="btn small danger" data-kick="${i}">Кікнути</button>` : ''}</div>`;
+          <span class="pl-btns">${s.kind !== 'host' && s.kind !== 'gone' ? `<button class="btn small danger" data-kick="${i}">Кікнути</button>` : ''}
+          ${s.kind === 'human' ? `<button class="btn small" data-tohost="${i}" ${s.online ? '' : 'disabled'}>Передати хост</button>` : ''}</span></div>`;
       }).join('') + '</div>' + (H.specs.length ? `<p class="muted small">Дивляться: ${H.specs.map(x => esc(x.name)).join(', ')}</p>` : '')
         + (H.game && H.game.phase !== 'matchOver' ? `<div class="row"><button class="btn ${H.paused ? 'primary' : ''}" data-host="pause">${H.paused ? '▶ Продовжити гру' : '⏸ Пауза'}</button></div>` : '');
     } else return;
@@ -974,6 +1097,7 @@ ${rd}
   //                                 ПОДІЇ
   // =====================================================================
   function init() {
+    const live = Account.live('liar');   // до першого renderAll — він перезапише
     const inName = $('#in-name');
     inName.value = localStorage.getItem(LS_NAME) || '';
     const q = new URLSearchParams(location.search);
@@ -1001,7 +1125,14 @@ ${rd}
       const url = location.origin + location.pathname + '?room=' + App.code;
       (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast('Посилання скопійовано'), () => toast(url, 6000));
     };
-    $('#l-seats').onclick = e => { const b = e.target.closest('[data-rm]'); if (b && App.role === 'host') hostKick(+b.dataset.rm); };
+    $('#l-seats').onclick = e => {
+      if (App.role !== 'host') return;
+      const t = e.target.closest('[data-tohost]');
+      if (t) { hostTransfer(+t.dataset.tohost); return; }
+      const b = e.target.closest('[data-rm]'); if (b) hostKick(+b.dataset.rm);
+    };
+    // хост пропав понад 20 с, а в мене його копія гри — підхоплюю гру
+    setInterval(() => { if (App.role === 'client' && App.backup && App.hostLostAt && Date.now() - App.hostLostAt > 20000) clientFailover(); }, 2000);
     $('#btn-menu').onclick = () => openInfo('menu');
     $('#btn-sound').onclick = () => { App.sound = !App.sound; localStorage.setItem('bridge.sound', App.sound ? '1' : '0'); if (App.sound) sfx.ding(); renderSoundBtn(); };
     $('#btn-play').onclick = () => { if (App.sel.length) { act({ type: 'play', cards: App.sel.slice() }); App.sel = []; } };
@@ -1023,6 +1154,8 @@ ${rd}
         if (k.dataset.sure) { hostKick(+k.dataset.kick); openInfo('players'); } else { k.dataset.sure = '1'; k.textContent = 'Точно?'; }
         return;
       }
+      const th = e.target.closest('[data-tohost]');
+      if (th && App.role === 'host') { hostTransfer(+th.dataset.tohost); return; }
       const lk = e.target.closest('[data-look]');
       if (lk) { setLook({ [lk.dataset.look]: lk.dataset.key }); return; }
       const ld = e.target.closest('[data-look-del]');
@@ -1045,12 +1178,18 @@ ${rd}
       if (!mi.classList.contains('hidden')) mi.classList.add('hidden'); else if (App.role) openInfo('menu');
     });
     renderAll();
-    if (room && cleanName(inName.value)) {
+    const nm = cleanName(inName.value) || cleanName(Account.name);
+    // оновили сторінку посеред гри — одразу назад у кімнату
+    if (live && live.code && Account.ok) {
       const h = loadJSON(LS_HOST);
-      if (h && h.code === room) hostResume(h); else clientJoin(room, cleanName(inName.value));
+      if (live.role === 'host' && h && h.code === live.code) hostResume(h);
+      else if (live.role === 'client') clientJoin(live.code, nm || 'Гравець');
+    } else if (room && nm && Account.ok) {
+      const h = loadJSON(LS_HOST);
+      if (h && h.code === room) hostResume(h); else clientJoin(room, nm);
     }
   }
 
-  window.LiarDebug = { App, H, E, act, hostCreate, hostAddBot, hostStart, hostChanged, hostKick, hostProceed, hostToLobby, hostTogglePause, openInfo, leave, showGun };
+  window.LiarDebug = { App, H, E, act, hostTransfer, clientFailover, hostResume, clientJoin, hostCreate, hostAddBot, hostStart, hostChanged, hostKick, hostProceed, hostToLobby, hostTogglePause, openInfo, leave, showGun };
   init();
 })();

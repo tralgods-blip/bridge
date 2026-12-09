@@ -1,0 +1,51 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>оновлення сторінки</title>
+<style>body{margin:0;font:13px monospace;background:#111;color:#ddd}iframe{width:49%;height:520px;border:1px solid #444}pre{white-space:pre-wrap}</style></head>
+<body><pre id="out"></pre><iframe id="a"></iframe><iframe id="b"></iframe>
+<script>
+/* ?game=liar|bridge: гравець оновлює сторінку → одразу в грі; хост оновлює → знову хост із тією ж грою */
+const game = new URLSearchParams(location.search).get('game') || 'liar';
+const page = game === 'liar' ? '../liar.html' : '../index.html', DBG = game === 'liar' ? 'LiarDebug' : 'BridgeDebug';
+const log = s => { document.getElementById('out').textContent += s + '\n'; fetch('/__e2e?' + encodeURIComponent(game + ': ' + s)).catch(() => {}); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const W = id => document.getElementById(id).contentWindow;
+async function until(fn, ms, what) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(250); } throw new Error('таймаут: ' + what); }
+const load = (id, src) => new Promise(r => { const f = document.getElementById(id); f.onload = () => r(); f.src = src; });
+const reload = id => new Promise(r => { const f = document.getElementById(id); f.onload = () => r(); f.contentWindow.location.reload(); });
+(async () => {
+  try {
+    localStorage.removeItem('cards.account.v1');
+    await load('a', page); await load('b', page);
+    let a = W('a'), b = W('b');
+    a.Account.set('host-t', '1111', false);
+    b.Account.set('drug-t', '2222');            // гравець — збережений акаунт (переживе оновлення)
+    a.document.getElementById('btn-create').click();
+    await until(() => /відкрита/.test(a[DBG].App.netState), 30000, 'кімната');
+    const code = a[DBG].App.code;
+    b.document.getElementById('in-code').value = code;
+    b.document.getElementById('btn-join').click();
+    await until(() => a[DBG].H.seats.length === 2, 40000, 'гравець');
+    a[DBG].hostAddBot(); a[DBG].hostStart();
+    await until(() => b[DBG].App.view, 15000, 'стіл у гравця');
+    const seatB = b[DBG].App.view.seat;
+    log('гра почалась, кімната ' + code + ', гравець на місці ' + seatB);
+    // 1) гравець оновлює сторінку
+    await reload('b'); b = W('b');
+    await until(() => b[DBG] && b[DBG].App.view, 30000, 'гравець знову за столом');
+    log('гравець після оновлення: роль ' + b[DBG].App.role + ', за столом ' + !!b[DBG].App.view + ', місце ' + b[DBG].App.view.seat + ' (було ' + seatB + '), людей у хоста ' + a[DBG].H.seats.filter(s => s.kind === 'human').length);
+    // 2) хост оновлює сторінку (акаунт хоста — тепер збережений)
+    a.Account.set('host-t', '1111');
+    if (game === 'bridge') {   // у тесті вкладки ділять localStorage: гравець не має перезаписати кімнату хоста
+      b[DBG].App.roomNoteTs = Date.now() + 1e9;
+      a[DBG].hostChanged(); await sleep(600);
+    }
+    const round0 = a[DBG].H.game.round;
+    await reload('a'); a = W('a');
+    await until(() => a[DBG] && a[DBG].App.role === 'host' && a[DBG].H.game, 30000, 'хост знову хост');
+    log('хост після оновлення: роль ' + a[DBG].App.role + ', гра є: ' + !!a[DBG].H.game + ', роздача ' + a[DBG].H.game.round + ' (була ' + round0 + ')');
+    await until(() => a[DBG].H.seats.some(s => s.kind === 'human' && s.online), 60000, 'гравець перепідключився до хоста');
+    log('гравець перепідключився до хоста: так');
+    log('РЕЗУЛЬТАТ: OK');
+  } catch (e) { const A = W('a'); let x = ''; try { x = ' | A: role=' + A[DBG].App.role + ' net=' + A[DBG].App.netState + ' live=' + JSON.stringify(A.Account.live(game === 'liar' ? 'liar' : 'bridge')) + ' acct=' + A.Account.login + ' rooms=' + A.localStorage.getItem('bridge.rooms.v1').slice(0, 300); } catch (q) { x = ' ' + q.message; } log('ПОМИЛКА: ' + e.message + x); }
+  localStorage.removeItem('cards.account.v1');
+})();
+</script></body></html>
