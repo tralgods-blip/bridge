@@ -850,7 +850,6 @@
     <g class="hammer"><path d="M114 60 L92 34 Q86 26 95 24 L104 26 L128 52 L128 60 Z" fill="url(#gDark)"/><path d="M93 27 l8 1" stroke="#fff" stroke-opacity=".5" stroke-width="2"/></g>
     <!-- спусковий гачок і скоба -->
     <path d="M148 138 Q144 190 196 184 Q222 180 212 140" fill="none" stroke="url(#gSteel)" stroke-width="8" stroke-linecap="round"/>
-    <path class="trigger" d="M170 138 Q164 160 176 174 Q186 158 184 138 Z" fill="url(#gDark)"/>
     <!-- руків'я -->
     <path d="M106 132 L150 142 Q142 196 130 236 Q125 252 106 250 L70 246 Q52 243 58 226 Q80 178 96 134 Z" fill="url(#gWood)"/>
     <path d="M96 134 Q80 180 58 226" fill="none" stroke="url(#gDark)" stroke-width="6" stroke-linecap="round"/>
@@ -875,6 +874,9 @@
       <radialGradient id="fNail" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#fff3ec"/><stop offset=".6" stop-color="#f2cdbd"/><stop offset="1" stop-color="#d59d88"/></radialGradient>
     </defs>
     <g class="hand" opacity="0">
+      <!-- мізинець -->
+      <path d="M96 236 C110 232 124 233 133 238 C140 242 139 251 132 253 C120 255 108 253 94 254 Z" fill="url(#fSkinD)" stroke="#7d4a32" stroke-width="1.3"/>
+      <path d="M124 234 q4 9 0 18" fill="none" stroke="#9b5f45" stroke-opacity=".6" stroke-width="1.2"/>
       <!-- безіменний -->
       <path d="M100 214 C118 209 140 210 152 216 C160 220 160 232 151 234 C138 236 118 234 98 236 Z" fill="url(#fSkinD)" stroke="#7d4a32" stroke-width="1.3"/>
       <path d="M140 213 q4 10 0 21" fill="none" stroke="#9b5f45" stroke-opacity=".6" stroke-width="1.2"/>
@@ -898,12 +900,14 @@
       <!-- тінь під пальцем на рамці -->
       <path d="M120 163 C140 160 160 159 172 162" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="2"/>
     </g>
+    <!-- гачок поверх вказівного пальця: палець заходить за нього -->
+    <path class="trigger" d="M170 138 Q164 160 176 174 Q186 158 184 138 Z" fill="url(#gDark)"/>
     <g class="hand palm" opacity="0">
       <!-- тильний бік долоні з кісточками: пальці виходять з неї -->
-      <path d="M62 156 C66 140 92 134 118 139 C128 141 131 149 126 156 C131 162 131 180 128 190 C135 196 134 210 127 214 C134 220 132 234 121 238 C104 246 82 248 68 241 C57 234 54 206 57 186 Z"
+      <path d="M62 156 C66 140 92 134 118 139 C128 141 131 149 126 156 C131 162 131 180 128 190 C135 196 134 210 127 214 C134 220 132 234 121 238 C128 242 127 252 117 256 C100 262 80 258 68 248 C57 238 54 206 57 186 Z"
         fill="url(#fSkinD)" stroke="#7d4a32" stroke-width="1.4" stroke-linejoin="round"/>
       <path d="M70 150 C86 142 104 140 118 143" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3" stroke-linecap="round"/>
-      <path d="M118 150 q5 4 3 9 M121 196 q5 4 2 9 M119 219 q5 4 2 9" fill="none" stroke="#9b5f45" stroke-opacity=".55" stroke-width="1.3" stroke-linecap="round"/>
+      <path d="M118 150 q5 4 3 9 M121 196 q5 4 2 9 M119 219 q5 4 2 9 M116 241 q5 4 2 9" fill="none" stroke="#9b5f45" stroke-opacity=".55" stroke-width="1.3" stroke-linecap="round"/>
       <path d="M78 200 q14 -6 26 -2 M76 220 q14 -5 24 -1" fill="none" stroke="#9b5f45" stroke-opacity=".35" stroke-width="1.2" stroke-linecap="round"/>
     </g>
     <g class="flash"><circle cx="478" cy="85" r="42" fill="url(#gFlash)"/>
