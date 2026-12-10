@@ -1,0 +1,12 @@
+<!DOCTYPE html><meta charset="utf-8"><iframe id="f" src="liar-demo.html?gun=miss" style="width:1000px;height:700px"></iframe><script>
+/* живий час: чи з'являється рука і чи гачок натискається, без помилок */
+const t0 = Date.now(), log = s => fetch('/__e2e?' + encodeURIComponent(s)); let errs = [];
+const iv = setInterval(() => {
+  const d = document.getElementById('f').contentWindow; const inner = d && d.document.getElementById('f'); const w = inner ? inner.contentWindow : null;
+  if (w && !w.__hooked) { w.__hooked = 1; w.addEventListener('error', e => errs.push(e.message)); }
+  const o = w && w.document.getElementById('gun-overlay');
+  if (o) { const h = [...o.querySelectorAll('.hand')].map(x => w.getComputedStyle(x).opacity).join('/'), f = w.getComputedStyle(o.querySelector('.finger')).transform, tr = w.getComputedStyle(o.querySelector('.trigger')).transform;
+    log(((Date.now() - t0) / 1000).toFixed(1) + 's ' + o.querySelector('.gun-who').textContent.slice(0, 28) + ' | hand ' + h + ' finger ' + f.slice(0, 28) + ' trig ' + tr.slice(0, 22) + ' errs ' + errs.length); }
+  if (Date.now() - t0 > 13000) { clearInterval(iv); log('КІНЕЦЬ errs=' + JSON.stringify(errs)); }
+}, 400);
+</script>

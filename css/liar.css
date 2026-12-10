@@ -136,7 +136,8 @@ body.liar .modal .log .card.mini { --cw: 22px; display: inline-flex; vertical-al
 
 /* спусковий гачок і палець */
 #gun-overlay .trigger { transform-box: fill-box; transform-origin: 50% 0%; }
-#gun-overlay .finger { transform-box: view-box; }
+#gun-overlay .finger { transform-box: fill-box; transform-origin: 0% 50%; }
+#gun-overlay .hand { transform-box: view-box; }
 /* я вибув — чорна віньєтка від країв до центру */
 body.liar-out::after { content: ''; position: fixed; inset: 0; z-index: 30; pointer-events: none;
   background: radial-gradient(ellipse at center, transparent 18%, rgba(0, 0, 0, .55) 52%, rgba(0, 0, 0, .85) 78%, #000 100%);

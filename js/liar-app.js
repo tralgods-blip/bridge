@@ -868,12 +868,44 @@
       <rect x="158" y="98" width="64" height="2" rx="1" fill="#fff" opacity=".35"/>
     </g>
     <!-- спалах і дим -->
-    <!-- палець на спусковому гачку (з'являється, коли зводить курок) -->
+    <!-- рука: середній і безіменний пальці обхоплюють руків'я під скобою; вказівний — на гачку -->
+    <defs>
+      <linearGradient id="fSkin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6cfb0"/><stop offset=".45" stop-color="#e3a985"/><stop offset="1" stop-color="#b9785a"/></linearGradient>
+      <linearGradient id="fSkinD" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8b593"/><stop offset=".5" stop-color="#cf9170"/><stop offset="1" stop-color="#a26449"/></linearGradient>
+      <radialGradient id="fNail" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#fff3ec"/><stop offset=".6" stop-color="#f2cdbd"/><stop offset="1" stop-color="#d59d88"/></radialGradient>
+    </defs>
+    <g class="hand" opacity="0">
+      <!-- безіменний -->
+      <path d="M100 214 C118 209 140 210 152 216 C160 220 160 232 151 234 C138 236 118 234 98 236 Z" fill="url(#fSkinD)" stroke="#7d4a32" stroke-width="1.3"/>
+      <path d="M140 213 q4 10 0 21" fill="none" stroke="#9b5f45" stroke-opacity=".6" stroke-width="1.2"/>
+      <!-- середній -->
+      <path d="M104 192 C124 186 148 187 162 194 C171 199 170 212 160 214 C146 216 124 213 102 215 Z" fill="url(#fSkin)" stroke="#7d4a32" stroke-width="1.3"/>
+      <path d="M148 190 q5 12 0 24" fill="none" stroke="#9b5f45" stroke-opacity=".6" stroke-width="1.2"/>
+      <path d="M112 193 C128 190 146 190 158 196" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="2.5" stroke-linecap="round"/>
+    </g>
     <g class="finger" opacity="0">
-      <path d="M120 150 Q150 146 178 152 Q190 155 189 164 Q188 172 179 170" fill="none" stroke="#7a4a2c" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M120 150 Q150 146 178 152 Q190 155 189 164 Q188 172 179 170" fill="none" stroke="#e5ad85" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M126 147 Q150 144 172 148" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/>
-      <path d="M183 160 q4 3 2 7" fill="none" stroke="#c98a66" stroke-width="2" stroke-linecap="round"/></g>
+      <!-- вказівний: від руків'я вздовж рамки, на суглобі згинається й обхоплює гачок -->
+      <path d="M116 141 C134 138 148 138 156 140 C162 139 170 141 176 144 C186 148 192 155 192 164 C192 172 188 177 182 177 C178 177 176 174 177 170 C178 166 178 162 174 160 C166 158 158 159 150 158 C138 159 126 160 116 162 Z"
+        fill="url(#fSkin)" stroke="#7d4a32" stroke-width="1.4" stroke-linejoin="round"/>
+      <!-- ніготь -->
+      <path d="M187 160 C191 163 191 171 187 175 C185 172 184 165 187 160 Z" fill="url(#fNail)" stroke="#b07a66" stroke-width="1"/>
+      <!-- складки на суглобах -->
+      <path d="M152 141 q3 9 0 18" fill="none" stroke="#9b5f45" stroke-opacity=".7" stroke-width="1.3" stroke-linecap="round"/>
+      <path d="M156 142 q2 8 0 16" fill="none" stroke="#9b5f45" stroke-opacity=".4" stroke-width="1" stroke-linecap="round"/>
+      <path d="M179 147 q-4 7 -2 14" fill="none" stroke="#9b5f45" stroke-opacity=".7" stroke-width="1.3" stroke-linecap="round"/>
+      <!-- блік зверху -->
+      <path d="M124 145 C142 142 160 142 172 146 C180 148 186 152 189 157" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="2.6" stroke-linecap="round"/>
+      <!-- тінь під пальцем на рамці -->
+      <path d="M120 163 C140 160 160 159 172 162" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="2"/>
+    </g>
+    <g class="hand palm" opacity="0">
+      <!-- тильний бік долоні з кісточками: пальці виходять з неї -->
+      <path d="M62 156 C66 140 92 134 118 139 C128 141 131 149 126 156 C131 162 131 180 128 190 C135 196 134 210 127 214 C134 220 132 234 121 238 C104 246 82 248 68 241 C57 234 54 206 57 186 Z"
+        fill="url(#fSkinD)" stroke="#7d4a32" stroke-width="1.4" stroke-linejoin="round"/>
+      <path d="M70 150 C86 142 104 140 118 143" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3" stroke-linecap="round"/>
+      <path d="M118 150 q5 4 3 9 M121 196 q5 4 2 9 M119 219 q5 4 2 9" fill="none" stroke="#9b5f45" stroke-opacity=".55" stroke-width="1.3" stroke-linecap="round"/>
+      <path d="M78 200 q14 -6 26 -2 M76 220 q14 -5 24 -1" fill="none" stroke="#9b5f45" stroke-opacity=".35" stroke-width="1.2" stroke-linecap="round"/>
+    </g>
     <g class="flash"><circle cx="478" cy="85" r="42" fill="url(#gFlash)"/>
       <path d="M462 85 l52 -30 l-16 24 l44 6 l-44 8 l18 26 l-54 -26 z" fill="#ffd54a"/><circle cx="466" cy="85" r="11" fill="#fffbe0"/></g>
     <g class="smoke"><circle cx="470" cy="80" r="10"/><circle cx="482" cy="72" r="14"/><circle cx="496" cy="62" r="18"/></g>
@@ -932,7 +964,7 @@ ${rd}
       document.body.appendChild(o);
       const g3 = o.querySelector('.gun-3d'), face = o.querySelector('.cyl-face'), who = o.querySelector('.gun-who');
       const hammer = o.querySelector('.hammer'), rot = o.querySelector('.cyl-rot');
-      const trigger = o.querySelector('.trigger'), finger = o.querySelector('.finger');
+      const trigger = o.querySelector('.trigger'), finger = o.querySelector('.finger'), hands = o.querySelectorAll('.hand');
       const nb = Math.max(1, Math.min(E.CHAMBERS, e.shots || 1)), LOAD = 520, X = (nb - 1) * LOAD;   // скільки набоїв і на скільки довше заряджати
       const REST = 'rotateY(-22deg) rotateX(8deg) rotateZ(-2deg)';
       const FACE0 = 'translate(-50%,-50%) scale(.22) rotate(-90deg)', FACE1 = 'translate(-50%,-50%) translate(62%, 52%) scale(1) rotate(0deg)';
@@ -986,13 +1018,14 @@ ${rd}
         anim(hammer, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(-28deg)' }], { duration: 220, fill: 'forwards' });
         // палець лягає на гачок
         finger.setAttribute('opacity', '1');
+        hands.forEach(hand => { hand.setAttribute('opacity', '1'); anim(hand, [{ transform: 'translate(-12px, 3px)', opacity: 0 }, { transform: 'translate(0, 0)', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' }); });
         anim(finger, [{ transform: 'translate(-16px, 4px)', opacity: 0 }, { transform: 'translate(0, 0)', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' });
         o.classList.add('tense');
       });
       // 6½) тисне на гачок: гачок і палець — назад, до руків'я
       at(5120 + X, () => {
         anim(trigger, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(24deg)' }], { duration: 180, easing: 'ease-in', fill: 'forwards' });
-        anim(finger, [{ transform: 'translate(0, 0)', opacity: 1 }, { transform: 'translate(-10px, 1px)', opacity: 1 }], { duration: 180, easing: 'ease-in', fill: 'forwards' });
+        anim(finger, [{ transform: 'translate(0, 0)', opacity: 1 }, { transform: 'translate(-7px, 1px) rotate(-3deg)', opacity: 1 }], { duration: 180, easing: 'ease-in', fill: 'forwards' });
       });
       // 7) результат
       at(5300 + X, () => {
