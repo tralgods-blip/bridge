@@ -815,20 +815,15 @@
     const tile = i => {
       const p = v.players[i], seat = v.seats && v.seats[i], off = seat && !seat.online;
       const isAtt = b && b.att === i && playing, isDef = b && b.def === i && playing;
-      const badges = [];
-      if (isDef) badges.push(`<span class="badge def">${b.taking ? '🛡 бере' : '🛡 відбивається'}</span>`);
-      else if (isAtt && !b.table.length) badges.push('<span class="badge att">⚔ ходить</span>');
-      else if (b && b.passed.includes(i) && playing) badges.push('<span class="badge ok">✓ пас</span>');
-      if (p.out && !p.left && v.phase === 'play') badges.push('<span class="badge ok">🏁 вийшов</span>');
-      if (p.left) badges.push('<span class="badge">🚪 пішов</span>');
-      if (off && !p.out) badges.push('<span class="badge">офлайн · бот</span>');
+      // хто що робить — лише рамкою (без написів): ходить — золота, відбивається — червона, бере — червона пунктирна, пас — зелена
+      const passed = b && b.passed.includes(i) && playing && !isDef;
+      const att = isAtt && !isDef && !b.table.length;
+      const tip = isDef ? (b.taking ? 'бере' : 'відбивається') : att ? 'ходить' : passed ? 'пас' : p.left ? 'пішов' : p.out ? 'вийшов' : off ? 'офлайн — грає бот' : '';
       const wait = waitSeats.includes(i) && v.wait.kind !== 'throw';
-      return `<div data-seat="${i}" class="opp${wait ? ' turn' : ''}${isDef ? ' def' : ''}${p.out ? ' done' : ''}${off ? ' off' : ''}"${v.teams ? ` style="--tc:${TEAM[p.team].c}"` : ''}>
+      return `<div data-seat="${i}" title="${tip}" class="opp${wait ? ' turn' : ''}${isDef ? ' def' : ''}${isDef && b.taking ? ' taking' : ''}${att ? ' att' : ''}${passed ? ' passed' : ''}${p.out ? ' done' : ''}${off ? ' off' : ''}"${v.teams ? ` style="--tc:${TEAM[p.team].c}"` : ''}>
         <div class="o-name">${v.teams ? '<i class="tdot"></i>' : ''}${p.isBot ? '<span class="o-bot">🤖</span>' : ''}<span class="n" style="color:${NICK_COLORS[i % NICK_COLORS.length]}">${esc(p.name)}</span>${p.pog ? `<span class="o-pog" title="Погони: ${p.pog}">🎖${p.pog > 1 ? p.pog : ''}</span>` : ''}</div>
         <div class="o-cards">${p.count ? '<div class="mini-back"></div>'.repeat(Math.min(p.count, 6)) : '<span class="o-out">' + (p.left ? '' : '🏁') + '</span>'}</div>
-        ${wait ? '<div class="o-tm"></div>' : ''}
         <div class="o-meta"><b>${p.count}</b> ${E.cardsWordN(p.count)} · <span class="o-pts">★ ${p.pts}</span></div>
-        ${badges.length ? `<div class="o-badges">${badges.join('')}</div>` : ''}
       </div>`;
     };
     $('#opp-left').innerHTML = order.slice(0, sL).reverse().map(tile).join('');

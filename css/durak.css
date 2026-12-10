@@ -187,3 +187,14 @@ body.durak #status { height: 52px; overflow: hidden; display: flex; flex-directi
 body.durak #status .st-sub { display: none; }
 body.durak #status { height: 34px; }
 @media (max-width: 600px) { body.durak #status { height: 30px; } }
+
+/* стан гравця — лише рамкою */
+body.durak .opp { border: 2px solid rgba(255, 255, 255, .08); transition: border-color .2s, box-shadow .2s, opacity .2s; }
+body.durak .opp.att { border-color: var(--gold); box-shadow: 0 0 14px rgba(242, 193, 78, .45); }
+body.durak .opp.def { border-color: #ff6b5a; box-shadow: 0 0 16px rgba(255, 107, 90, .5); }
+body.durak .opp.def.taking { border-style: dashed; box-shadow: 0 0 10px rgba(255, 107, 90, .3); }
+body.durak .opp.passed { border-color: rgba(61, 220, 132, .55); }
+body.durak .opp.off { border-style: dotted; border-color: rgba(255, 255, 255, .3); }
+body.durak .opp.done { opacity: .5; }
+
+body.durak #status { overflow: visible; }
