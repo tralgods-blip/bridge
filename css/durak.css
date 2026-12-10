@@ -80,7 +80,12 @@ body.durak #table { gap: 22px; align-items: center; width: 100%; justify-content
 body.durak #hand .card { margin-left: var(--ov, calc(var(--cw) * -.35)); }
 body.durak #hand .card:first-child { margin-left: 0; }
 body.durak #hand .card.trumpy::after { content: ''; position: absolute; z-index: 2; left: 8%; width: 45%; bottom: 3px; height: 4px; border-radius: 2px; background: var(--gold); box-shadow: 0 0 6px rgba(242, 193, 78, .9); }
-body.durak #hand.active .card:not(.ok):not(.sel) { filter: brightness(.5) saturate(.7); }
+body.durak #hand.active .card:not(.ok):not(.sel) { filter: brightness(.42) saturate(.6); }
+body.durak #hand.active .card.ok:not(.sel) { transform: translateY(-6px); }
+body.durak #hand.active .card.ok:not(.sel):hover { transform: translateY(-12px); }
+body.durak #hand .card.k-throw { box-shadow: 0 0 0 2px #3ddc84, 0 0 12px rgba(61, 220, 132, .65); }
+body.durak #hand .card.k-beat { box-shadow: 0 0 0 2px #ffd54a, 0 0 12px rgba(255, 213, 74, .7); }
+body.durak #hand .card.k-tr { box-shadow: 0 0 0 2px #6ea0ff, 0 0 12px rgba(110, 160, 255, .7); }
 #actions .btn.take { background: #8e1f1f; border-color: #ff6b5a; color: #fff; font-weight: 700; }
 #actions .btn.hidden { display: none; }
 body.durak #actions { min-height: 44px; align-items: center; }

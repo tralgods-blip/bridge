@@ -872,7 +872,9 @@
     handEl.innerHTML = '';
     sorted.forEach(c => {
       const ok = usable(c);
-      const el = cardEl(c, (ok ? 'ok' : '') + (c.id === sel ? ' sel' : '') + (c.s === v.trump ? ' trumpy' : ''));
+      // як у Бріджі: що можна — яскраве й трохи підняте (зелене — походити/підкинути, жовте — побити, синє — перевести), решта — темна
+      const kind = !ok ? '' : can.beat[c.id] ? ' k-beat' : (can.transferIds.includes(c.id) || can.showIds.includes(c.id)) ? ' k-tr' : ' k-throw';
+      const el = cardEl(c, (ok ? 'ok' + kind : '') + (c.id === sel ? ' sel' : '') + (c.s === v.trump ? ' trumpy' : ''));
       el.onclick = () => clickCard(c);
       handEl.appendChild(el);
     });
