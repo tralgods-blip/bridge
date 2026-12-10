@@ -143,7 +143,8 @@
     const hs = H.seats.find(s => s.kind === 'host');
     if (hs && Account.ok) { hs.token = Account.roomToken(App.code); hs.login = Account.login; }
     H.origHost = saved.origHost || (hs && hs.token);
-    H.game = saved.game || null;
+    H.game = saved.game && saved.game.phase !== 'matchOver' ? saved.game : null;   // закінчена гра — у лобі
+    if (!H.game) H.seats = H.seats.filter(s => s.kind !== 'human' && s.kind !== 'gone');
     if (saved.opts) H.opts = E.normOpts(saved.opts);
     H.dealSeq = H.game ? H.game.seq : 0;
     H.failover = false;
@@ -633,7 +634,7 @@
     box.innerHTML = '';
     const h = loadJSON(LS_HOST), c = loadJSON(LS_CLIENT);
     const rows = [];
-    if (h && h.code) rows.push({ ts: h.ts || 0, text: `<b>Продовжити як хост</b> — кімната ${esc(h.code)}${h.game ? ` <span class="muted">(роздача ${h.game.round})</span>` : ''}`, go: () => { if (!Account.ok) return Account.open(() => hostResume(h)); hostResume(h); }, del: () => localStorage.removeItem(LS_HOST) });
+    if (h && h.code) rows.push({ ts: h.ts || 0, text: `<b>Продовжити як хост</b> — кімната ${esc(h.code)}${h.game && h.game.phase !== 'matchOver' ? ` <span class="muted">(роздача ${h.game.round})</span>` : ''}`, go: () => { if (!Account.ok) return Account.open(() => hostResume(h)); hostResume(h); }, del: () => localStorage.removeItem(LS_HOST) });
     if (c && c.code && (!h || h.code !== c.code)) rows.push({ ts: c.ts || 0, text: `<b>Повернутися</b> в кімнату ${esc(c.code)}`, go: () => { const j = () => clientJoin(c.code, cleanName($('#in-name').value) || c.name); if (!Account.ok) return Account.open(j); j(); }, del: () => localStorage.removeItem(LS_CLIENT) });
     rows.sort((a, b) => b.ts - a.ts).forEach(r => {
       const row = document.createElement('div');
@@ -917,9 +918,9 @@
       if (left <= 10000 && left > 0 && App.warnKey !== k + ':10') { App.warnKey = k + ':10'; sfx.warn(10); }
     }
     const txt = `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
-    el.className = !live ? 'hidden' : (mine ? 'mine' : '') + (left < 10000 ? ' warn' : '');
+    el.className = !live || left <= 0 ? 'hidden' : (mine ? 'mine' : '') + (left < 10000 ? ' warn' : '');
     el.innerHTML = live ? `⏱ ${v.phase === 'bet' ? (mine ? 'Ваша ставка' : 'Ставки') : mine ? 'Ваш час' : esc(v.players[v.turn].name)}: <b>${txt}</b>` : '';
-    document.querySelectorAll('.spot .o-tm').forEach(x => { x.textContent = '⏱ ' + txt; x.classList.toggle('warn', left < 10000); });
+    document.querySelectorAll('.spot .o-tm').forEach(x => { x.textContent = '⏱ ' + txt; x.classList.toggle('warn', left < 10000); x.style.display = live && left > 0 ? '' : 'none'; });
   }
   setInterval(tickTimer, 500);
 
@@ -1102,7 +1103,7 @@
         <button class="btn" data-open="look"><b>Вигляд столу</b>Фон столу й сорочка карт — лише для вас.</button>
         ${App.role === 'host' && H.game && H.game.phase !== 'matchOver' ? '<button class="btn" data-host="finish"><b>Завершити гру</b>Підбити підсумки — переможе найбагатший.</button>' : ''}
         <button class="btn" data-leave><b>Вийти з кімнати</b>${App.role === 'host' ? 'Гра збережеться — можна продовжити.' : 'Можна повернутися з головного екрана.'}</button>
-        <a class="btn" href="index.html?menu"><b>Інші ігри</b>«Брідж», «Брехун» і меню ігор.</a></div>`;
+        <button class="btn" data-home><b>Інші ігри</b>«Брідж», «Брехун» і меню ігор.</button></div>`;
     } else if (kind === 'players' && App.role === 'host') {
       // спершу люди (хост першим), під ними боти; номери місць лишаються справжні
       html += '<h2>Гравці</h2><div class="plist">' + H.seats.map((s, i) => [s, i]).sort((a, b) => (a[0].kind === 'bot') - (b[0].kind === 'bot') || (b[0].kind === 'host') - (a[0].kind === 'host') || a[1] - b[1]).map(([s, i]) => {
@@ -1215,6 +1216,15 @@
       hostSetOpt(b.closest('.seg').dataset.opt, b.dataset.v);
     };
     setInterval(() => { if (App.role === 'client' && App.backup && App.hostLostAt && Date.now() - App.hostLostAt > 20000) clientFailover(); }, 2000);
+    setInterval(() => {
+      const g = H.game;
+      if (App.role !== 'host' || !g || H.paused || H.moving) return;
+      if (H.deadline && Date.now() > H.deadline + 2500 && (g.phase === 'bet' || g.phase === 'play')) {
+        H.turnKey = null; H.deadline = 0; clearTimeout(H.turnTimer);
+        if (g.phase === 'bet') E.timeoutBets(g); else E.timeoutTurn(g);
+        hostChanged();
+      } else if ((g.phase === 'dealer' || g.phase === 'settle') && !H.stepTimer) syncTimers();
+    }, 1000);
     $('#btn-menu').onclick = () => openInfo('menu');
     $('#btn-sound').onclick = () => { App.sound = !App.sound; localStorage.setItem('bridge.sound', App.sound ? '1' : '0'); if (App.sound) sfx.ding(); renderSoundBtn(); };
     $('#bj-ctl').onclick = e => {
@@ -1228,6 +1238,7 @@
       const o = e.target.closest('[data-open]');
       if (o) { openInfo(o.dataset.open); return; }
       const h = e.target.closest('[data-host]');
+      if (e.target.closest('[data-home]')) { leave(); location.href = 'index.html?menu'; return; }
       if (h && App.role === 'host' && h.dataset.host === 'lobby') { $('#modal-info').classList.add('hidden'); hostToLobby(); return; }
       if (h && App.role === 'host' && h.dataset.host === 'finish') { $('#modal-info').classList.add('hidden'); hostFinish(); return; }
       if (h && App.role === 'host' && h.dataset.host === 'pause') { hostTogglePause(); if (H.paused) openInfo('players'); else $('#modal-info').classList.add('hidden'); return; }

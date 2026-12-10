@@ -141,11 +141,12 @@
   function hostResume(saved) {
     App.code = saved.code;
     H.seats = saved.seats.map(s => ({ ...s, conn: null, online: s.kind !== 'human' }));
-    if (!saved.game) H.seats = H.seats.filter(s => s.kind !== 'human');
+    const game = saved.game && saved.game.phase !== 'matchOver' ? saved.game : null;   // закінчена гра — у лобі
+    if (!game) H.seats = H.seats.filter(s => s.kind !== 'human' && s.kind !== 'gone');
     const hs = H.seats.find(s => s.kind === 'host');
     if (hs && Account.ok) { hs.token = Account.roomToken(App.code); hs.login = Account.login; }
     H.origHost = saved.origHost || (hs && hs.token);
-    H.game = saved.game || null;
+    H.game = game;
     H.failover = false;
     hostOpen(false);
     if (H.game && H.game.phase === 'reveal') H.revealTimer = setTimeout(hostProceed, 2500);
@@ -681,7 +682,8 @@
     const sR = n <= 2 || grid ? 0 : short ? Math.min(3, Math.floor(n / 2)) : sL;
     const top = $('#opp-top');
     top.classList.toggle('grid', grid);
-    top.style.setProperty('--nc', n <= 6 ? n : Math.ceil(n / 2));
+    // телефон: живі по черзі ходу, вибулі — у кінець рядка
+    if (grid) order.sort((a, b) => !v.players[a].alive - !v.players[b].alive);
     const over = v.phase === 'matchOver';
     const tile = i => {
       const p = v.players[i], seat = v.seats && v.seats[i];
@@ -698,6 +700,15 @@
     $('#opp-left').innerHTML = order.slice(0, sL).reverse().map(tile).join('');
     $('#opp-top').innerHTML = order.slice(sL, n - sR).map(tile).join('');
     $('#opp-right').innerHTML = order.slice(n - sR).map(tile).join('');
+    // рядок на телефоні прокручується — той, хто ходить, завжди на виду
+    if (grid) {
+      const t = top.querySelector('.opp.turn'), key = v.round + ':' + v.turn;
+      if (t && App.oppScroll !== key) {
+        App.oppScroll = key;
+        const tr = t.getBoundingClientRect(), br = top.getBoundingClientRect();
+        if (tr.left < br.left || tr.right > br.right) top.scrollBy({ left: tr.left - br.left - (br.width - tr.width) / 2, behavior: 'smooth' });
+      }
+    }
 
     // карта столу
     const tc = TABLE_SHOW[v.table];
@@ -1148,7 +1159,7 @@ ${rd}
         <button class="btn" data-open="look"><b>Вигляд столу</b>Фон столу й сорочка карт — лише для вас.</button>
         ${App.role === 'host' && H.game ? '<button class="btn" data-host="lobby"><b>Завершити гру</b>Повернутися в лобі.</button>' : ''}
         <button class="btn" data-leave><b>Вийти з кімнати</b>${App.role === 'host' ? 'Гра збережеться — можна продовжити.' : 'Можна повернутися з головного екрана.'}</button>
-        <a class="btn" href="index.html?menu"><b>Інші ігри</b>«Брідж» і меню ігор.</a></div>`;
+        <button class="btn" data-home><b>Інші ігри</b>«Брідж» і меню ігор.</button></div>`;
     } else if (kind === 'players' && App.role === 'host') {
       // спершу люди (хост першим), під ними боти; номери місць лишаються справжні
       html += '<h2>Гравці</h2><div class="plist">' + H.seats.map((s, i) => [s, i]).sort((a, b) => (a[0].kind === 'bot') - (b[0].kind === 'bot') || (b[0].kind === 'host') - (a[0].kind === 'host') || a[1] - b[1]).map(([s, i]) => {
@@ -1220,6 +1231,7 @@ ${rd}
       const o = e.target.closest('[data-open]');
       if (o) { openInfo(o.dataset.open); return; }
       const h = e.target.closest('[data-host]');
+      if (e.target.closest('[data-home]')) { leave(); location.href = 'index.html?menu'; return; }
       if (h && App.role === 'host' && h.dataset.host === 'lobby') { $('#modal-info').classList.add('hidden'); hostToLobby(); return; }
       if (h && App.role === 'host' && h.dataset.host === 'pause') { hostTogglePause(); if (H.paused) openInfo('players'); else $('#modal-info').classList.add('hidden'); return; }
       if (e.target.closest('[data-leave]')) { $('#modal-info').classList.add('hidden'); leave(); }

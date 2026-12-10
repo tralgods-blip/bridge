@@ -135,17 +135,21 @@ body.liar .modal .log .card.mini { --cw: 22px; display: inline-flex; vertical-al
 #gun-overlay .hand { transform-box: view-box; }
 /* я вибув — чорна віньєтка від країв до центру */
 
-/* телефон, багато гравців: суперники сіткою вгорі, центр — на всю ширину */
+/* телефон, багато гравців: суперники невисоким рядком угорі, що прокручується вбік; центр — на всю ширину */
 @media (max-width: 600px) {
-  #opp-top.grid { display: grid; grid-template-columns: repeat(var(--nc), minmax(0, 1fr)); gap: 4px; width: 100%; }
-  #opp-top.grid .opp { width: auto; min-width: 0; padding: 3px 2px; }
-  #opp-top.grid .opp .o-name { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #opp-top.grid { display: flex; flex-wrap: nowrap; justify-content: safe center; gap: 4px; width: 100%; overflow-x: auto; overflow-y: hidden;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch; padding: 2px 0 4px; scroll-snap-type: x proximity; }
+  #opp-top.grid::-webkit-scrollbar { display: none; }
+  #opp-top.grid .opp { flex: 0 0 64px; width: 64px; min-width: 0; padding: 3px 2px 4px; gap: 1px; scroll-snap-align: start; border-radius: 9px; }
+  #opp-top.grid .opp .o-name { font-size: 10.5px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #opp-top.grid .opp .o-bot { display: none; }
-  #opp-top.grid .opp .o-meta { font-size: 9.5px; }
+  #opp-top.grid .opp .o-meta { font-size: 9.5px; line-height: 1.1; }
+  #opp-top.grid .opp .o-out { font-size: 10px; }
   #opp-top.grid .opp .chambers i { width: 5px; height: 5px; margin: 0 .5px; }
   #opp-top.grid .opp .badge { font-size: 9px; padding: 1px 3px; }
-  #opp-top.grid .mini-back { width: 11px; height: 16px; margin-left: -8px; }
-  #opp-top.grid .opp .o-cards { height: 18px; }
+  #opp-top.grid .opp .o-tm { font-size: 9.5px; }
+  #opp-top.grid .mini-back { width: 10px; height: 14px; margin-left: -7px; }
+  #opp-top.grid .opp .o-cards { height: 15px; }
   #opp-top.grid ~ #opp-left, #opp-top.grid ~ #opp-right { display: none; }
   #arena:has(#opp-top.grid) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "center"; }
   #table-card .tc-deck { white-space: normal; font-size: 10px; max-width: 128px; text-align: center; line-height: 1.2; }
