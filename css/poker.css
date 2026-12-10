@@ -3,7 +3,7 @@
 /* ---------- арена й овальний стіл ---------- */
 #pk-arena { grid-area: arena; position: relative; min-height: 0; overflow: hidden; padding: 6px 10px 2px; display: flex; }
 #pk-table { position: relative; flex: 1; min-height: 0; margin: 0 auto; width: 100%; max-width: 1180px; }
-@media (min-width: 1100px) { body.pk #pk-table { margin-left: 232px; } body.pk #bj-board { width: 214px; } }
+@media (min-width: 1100px) { body.pk #pk-table { margin: 0 auto; max-width: none; width: min(1200px, 100% - 444px); flex: none; } body.pk #bj-board { width: 214px; } }
 @media (max-width: 1099px) { body.pk #bj-board { display: none; } }
 #pk-felt { position: absolute; border-radius: 50%; pointer-events: none;
   background: radial-gradient(ellipse at 50% 40%, rgba(255, 255, 255, .07), transparent 60%), rgba(0, 0, 0, .12);
