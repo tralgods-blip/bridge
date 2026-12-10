@@ -46,6 +46,8 @@ f.onload = () => {
   D.hostChanged();
   if (!q.has('live')) stop();
   if (q.has('open')) setTimeout(() => D.openInfo(q.get('open')), 300);
+  if (q.has('more')) setTimeout(() => w.document.getElementById('btn-more').click(), 300);
+  if (q.has('doshow')) setTimeout(() => { for (const i of [0, 1, 2]) E.act(g, i, { type: 'show' }); D.hostChanged(); stop(); }, 300);
   } catch (e) { document.getElementById('err').textContent += e.stack; }
   if (q.has('measure')) setTimeout(() => {
     const W = w.innerWidth, out = [];

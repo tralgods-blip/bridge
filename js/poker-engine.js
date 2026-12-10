@@ -261,7 +261,8 @@
     if (a.type === 'show') {
       if (!canFor(g, i).show) return 'Зараз показати не можна';
       p.shown = true;
-      log(g, { kind: 'show', seat: i, cards: p.hole.slice(), name: g.board.length >= 3 ? evaluate(p.hole.concat(g.board)).name : null });
+      const d = describe(p.hole, g.board);
+      log(g, { kind: 'show', seat: i, cards: p.hole.slice(), name: d ? d.name : null, vol: true });
       return null;
     }
     if (a.type === 'rebuy') {

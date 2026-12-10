@@ -91,7 +91,15 @@ body.pk #status { min-height: 22px; font-size: 15px; }
 body.pk .modal .log .card.mini { --cw: 22px; display: inline-flex; vertical-align: middle; position: relative; }
 
 /* ---------- телефон ---------- */
-@media (max-width: 899px) { .bar .bar-x { display: none; } }
+.bar-more-wrap { position: relative; display: none; }
+#bar-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; display: flex; flex-direction: column; gap: 6px; padding: 8px; min-width: 170px;
+  border-radius: 12px; background: #0f2a1d; border: 1px solid rgba(242, 193, 78, .45); box-shadow: 0 10px 30px rgba(0, 0, 0, .6); }
+#bar-pop.hidden { display: none; }
+#bar-pop .btn { text-align: left; padding: 9px 12px; font-size: 15px; }
+body:not(.is-host) #bar-pop .host-only { display: none; }
+body.is-host .bar #bar-pop [data-open="rules"] { display: block; }
+.pk-hand.shown { color: #fff; border-color: #8fd3ff; background: #1d4f7a; }
+@media (max-width: 899px) { .bar .bar-x { display: none !important; } .bar-more-wrap { display: inline-block; } }
 @media (max-width: 600px) {
   #pk-arena { padding: 2px 2px 0; }
   #pk-board-cards { --cw: 40px; gap: 4px; }

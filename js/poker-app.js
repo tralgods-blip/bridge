@@ -285,6 +285,8 @@
     if (H.paused) { tell('Гра на паузі'); return; }
     const err = E.act(H.game, i, a);
     if (err) { tell(err); return; }
+    // показав карти — даємо всім роздивитися, перш ніж почнеться наступна роздача
+    if (a.type === 'show' && H.game.phase === 'handOver') { clearTimeout(H.stepTimer); H.stepTimer = setTimeout(hostStep, 4500); }
     hostChanged();
   }
 
@@ -788,8 +790,9 @@
     const gone = p.out || p.left || p.broke;
     const cw = me ? meCW(G.phone) : (G.phone ? 32 : 50);
     const holeCls = c => W.show && !p.folded && v.win.hands[i] ? (W.bestIds.has(c.id) && W.winners.has(i) ? 'best' : 'dim') : '';
-    const hole = p.hole.length && !gone ? `<div class="pk-hole${p.folded ? ' folded' : ''}" style="--cw:${cw}px">${p.hole.map((c, n) => cardHTML(c, holeCls(c), `--n:${n}`)).join('')}</div>` : '<div class="pk-hole empty"></div>';
+    const hole = p.hole.length && !gone ? `<div class="pk-hole${p.folded && !p.shown ? ' folded' : ''}" style="--cw:${cw}px">${p.hole.map((c, n) => cardHTML(c, holeCls(c), `--n:${n}`)).join('')}</div>` : '<div class="pk-hole empty"></div>';
     const tag = W.show && v.win.hands[i] && !p.folded ? `<span class="pk-hand ${W.winners.has(i) ? 'win' : ''}">${esc(shortName(v.win.hands[i].name))}</span>`
+      : v.phase === 'handOver' && p.shown && p.hole.length && !p.hole[0].hidden ? `<span class="pk-hand ${W.winners.has(i) ? 'win' : 'shown'}">${esc(shortName((E.describe(p.hole, v.board) || { name: 'показав' }).name))}</span>`
       : v.phase === 'handOver' && W.winners.has(i) ? '<span class="pk-hand win">виграш</span>'
       : p.allin && !p.folded && p.inHand ? '<span class="pk-hand allin">ВА-БАНК</span>' : '';
     const pos = v.phase !== 'matchOver' && p.inHand ? (i === v.sbSeat ? '<i class="pk-pos">МБ</i>' : i === v.bbSeat ? '<i class="pk-pos">ВБ</i>' : '') : '';
@@ -1044,7 +1047,7 @@
       else if (e.kind === 'level') toast(`📈 Блайнди ростуть: ${fmt(e.sb)}/${fmt(e.bb)}`, 3500);
       else if (e.kind === 'out') toast(`💀 ${v.players[e.seat].name} вибуває — ${e.place}-е місце`, 3500);
       else if (e.kind === 'rebuy' && e.seat !== v.seat) toast(`💵 ${v.players[e.seat].name} докуповує фішки`);
-      else if (e.kind === 'show' && !e.allin && v.phase === 'handOver' && !(v.win && v.win.showdown)) say(e.seat, 'Показує карти', 'ok');
+      else if (e.kind === 'show' && e.vol) { say(e.seat, 'Дивіться!', 'ok'); sfx.flip(); if (e.seat === v.seat) toast('Ви показали карти всім' + (e.name ? ' — ' + e.name : '')); }
     }
   }
 
@@ -1250,6 +1253,9 @@
       } else if ((g.phase === 'street' || g.phase === 'handOver') && !H.stepTimer) syncTimers();
     }, 1000);
     $('#btn-menu').onclick = () => openInfo('menu');
+    // телефон: одна кнопка «Ще» замість ряду кнопок — вспливає список
+    $('#btn-more').onclick = e => { e.stopPropagation(); $('#bar-pop').classList.toggle('hidden'); };
+    document.addEventListener('click', e => { if (!e.target.closest('#btn-more')) $('#bar-pop').classList.add('hidden'); }, true);
     $('#btn-sound').onclick = () => { App.sound = !App.sound; localStorage.setItem('bridge.sound', App.sound ? '1' : '0'); if (App.sound) sfx.ding(); renderSoundBtn(); };
     $('#pk-ctl').onclick = e => {
       const p = e.target.closest('[data-pk]'); if (p && !p.disabled) { pkCmd(p.dataset.pk, p); return; }
