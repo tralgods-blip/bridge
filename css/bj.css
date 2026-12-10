@@ -18,13 +18,6 @@ body.bj #game { grid-template-columns: minmax(0, 1fr); grid-template-areas: "bar
 
 /* ---------- арена ---------- */
 #bj-arena { grid-area: arena; position: relative; min-height: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; padding: 8px 10px 2px; --dcw: 66px; }
-/* напис на сукні — між статусом і місцями */
-#bj-felt { position: relative; z-index: 1; width: min(92%, 620px); margin: -4px 0 -18px; pointer-events: none; opacity: .45; flex: none; }
-#bj-felt svg { display: block; width: 100%; overflow: visible; }
-@media (max-height: 640px) { #bj-felt { display: none; } }
-#bj-felt .f1 { fill: var(--gold); font: 700 24px Georgia, serif; letter-spacing: 4px; }
-#bj-felt .f2 { fill: #fff; opacity: .55; font: 600 14px system-ui, sans-serif; letter-spacing: 2px; }
-
 #bj-top { position: relative; width: 100%; display: flex; justify-content: center; z-index: 2; }
 #bj-dealer { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: calc(var(--dcw) * 1.42 + 48px); }
 .d-name { font-size: 13px; color: var(--muted); letter-spacing: 1px; }
@@ -68,7 +61,20 @@ body.bj #game { grid-template-columns: minmax(0, 1fr); grid-template-areas: "bar
 @media (max-width: 899px) { #bj-board { display: none; } }
 
 /* ---------- місця гравців ---------- */
-#bj-spots.two { flex-direction: column; justify-content: flex-end; align-items: center; gap: 8px; }
+/* телефон: суперники маленькі, стовпчиками по краях; я — посередині */
+#bj-spots.two { flex-direction: row; justify-content: space-between; align-items: stretch; gap: 4px; }
+#bj-spots.two .col-o { flex: none; width: var(--sw); display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; min-height: 0; }
+#bj-spots.two .row-me { flex: 1; min-width: 0; align-self: flex-end; }
+#bj-spots.two .col-o .spot { gap: 1px; }
+#bj-spots.two .col-o .sp-hands { gap: 2px; }
+#bj-spots.two .col-o .sp-hand { padding: 1px; }
+#bj-spots.two .col-o .val { font-size: 10px; padding: 0 4px; }
+#bj-spots.two .col-o .x2 { font-size: 9px; }
+#bj-spots.two .col-o .sp-bet .amt { font-size: 9.5px; }
+#bj-spots.two .col-o .sp-plate { margin-top: 1px; padding: 1px 3px; width: 100%; border-width: 1px; }
+#bj-spots.two .col-o .sp-plate .nm { font-size: 10px; }
+#bj-spots.two .col-o .sp-plate .ch { font-size: 9.5px; gap: 2px; }
+#bj-spots.two .col-o .sp-plate .o-tm { font-size: 9.5px; top: -9px; }
 #bj-spots .row-o, #bj-spots .row-me { display: flex; justify-content: center; align-items: flex-end; gap: 5px; width: 100%; }
 #bj-spots { position: relative; z-index: 2; flex: 1; width: 100%; display: flex; justify-content: center; align-items: flex-end; gap: 6px; padding-bottom: 4px; min-height: 0; }
 .spot { position: relative; width: var(--spw); display: flex; flex-direction: column; align-items: center; gap: 3px; transform: translateY(var(--dy, 0)); transition: transform .35s; }
@@ -186,8 +192,6 @@ body.bj .modal .log .card.mini { --cw: 22px; display: inline-flex; vertical-alig
 /* ---------- телефон ---------- */
 @media (max-width: 600px) {
   #bj-arena { --dcw: 46px; padding: 4px 4px 2px; }
-  #bj-felt .f1 { font-size: 30px; }
-  #bj-felt .f2 { font-size: 18px; }
   .shoe { transform: scale(.68); transform-origin: top right; }
   #bj-shoe { right: 0; }
   .d-name { font-size: 12px; }
@@ -204,3 +208,4 @@ body.bj .modal .log .card.mini { --cw: 22px; display: inline-flex; vertical-alig
   body.bj #me { padding-right: 12px; }
 }
 .res-table th.num { text-align: right; }
+#bj-spots.two .col-o .sp-res { font-size: 8.5px; padding: 0 3px; letter-spacing: 0; border-width: 1.5px; }

@@ -36,6 +36,7 @@ f.onload = () => {
   }
   if (q.has('end')) { g.players.forEach((p, i) => { p.chips = 1000 + (i * 337) % 900 - 300; }); E.finish(g); }
   if (q.has('draft')) D.App.draft = +q.get('draft');
+  if (q.has('out')) { g.players[0].out = true; g.players[0].chips = 0; }   // &out — я вибув (віньєтка)
   D.hostChanged();
   if (q.has('fin')) { const fin = () => w.document.getAnimations().forEach(a => { try { a.finish(); } catch (x) { } }); setTimeout(fin, +q.get('fin')); setTimeout(fin, +q.get('fin') + 60); }
   if (q.has('measure')) setTimeout(() => {

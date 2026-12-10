@@ -751,7 +751,7 @@ body:has(#dir-ring) .o-badges .badge:not(.skip):not(.few) { background: rgba(10,
 @media (max-width: 600px) { .gt-art { transform: scale(.9); margin: -6px 0 -4px; } }
 
 /* ===== акаунт: кнопка вгорі праворуч (меню ігор, старт, лобі) і вікно ===== */
-.acct-fab { position: fixed; top: 12px; right: 12px; z-index: 75; display: inline-flex; align-items: center; gap: 6px; max-width: 46vw;
+.acct-fab { position: absolute; top: 12px; right: 12px; z-index: 75; display: inline-flex; align-items: center; gap: 6px; max-width: 46vw;
   background: rgba(0, 0, 0, .35); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .acct-fab .acct-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acct-fab:not(.in) { border-color: var(--gold); color: var(--gold); }
@@ -771,3 +771,15 @@ body.in-game .acct-fab { display: none; }
 body:has(.overlay:not(.hidden)) .acct-fab, body:has(.fx-sheet-bg) .acct-fab, body:has(#gun-overlay) .acct-fab { display: none; }
 .acct-save-name { margin: -2px 0 6px; }
 .acct-err.ok { color: #7ef29d; }
+
+/* я вибув (Брехун/Блек Джек) — темна віньєтка по краях; верхнє меню лишається над нею, його видно */
+body.in-game.liar-out::after, body.in-game.bj-out::after { content: ''; position: fixed; inset: 0; z-index: 30; pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 18%, rgba(0, 0, 0, .55) 52%, rgba(0, 0, 0, .85) 78%, #000 100%);
+  animation: outFade 1.6s ease-out both; }
+body.in-game.liar-out #game > .bar, body.in-game.bj-out #game > .bar { position: relative; z-index: 31; }
+@keyframes outFade { from { opacity: 0; } to { opacity: 1; } }
+@media (max-width: 600px) {
+  /* на телефоні м'якше — суперників і свої кнопки все одно видно */
+  body.in-game.liar-out::after, body.in-game.bj-out::after {
+    background: radial-gradient(ellipse 90% 75% at center, transparent 35%, rgba(0, 0, 0, .35) 65%, rgba(0, 0, 0, .7) 88%, rgba(0, 0, 0, .85) 100%); }
+}

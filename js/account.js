@@ -123,7 +123,11 @@
       const b = document.createElement('button');
       b.id = 'acct-fab'; b.className = 'btn acct-fab';
       b.onclick = () => ui.open();
-      document.body.appendChild(b);
+      // кнопка стоїть угорі сторінки й прокручується разом з нею (не висить поверх вмісту);
+      // у меню ігор (#games має власну прокрутку) — всередині нього
+      const place = () => { const g = document.getElementById('games'); const host = g && !g.classList.contains('hidden') ? g : document.body; if (b.parentNode !== host) host.appendChild(b); };
+      place();
+      { const g = document.getElementById('games'); if (g) new MutationObserver(place).observe(g, { attributes: true, attributeFilter: ['class'] }); }
       const m = document.createElement('div');
       m.id = 'acct-modal'; m.className = 'acct-modal hidden';
       m.addEventListener('click', ui.click);

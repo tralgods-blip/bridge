@@ -730,6 +730,14 @@
     renderDealer(v);
     renderShoe(v);
     renderSpots(v);
+    // я вибув (фішки скінчились) — темна віньєтка по краях, коли відіграє підсумок
+    { const mp = v.seat >= 0 ? v.players[v.seat] : null, out = !!mp && mp.out && v.phase !== 'matchOver';
+      clearTimeout(App.outT);
+      if (!out) document.body.classList.remove('bj-out');
+      else if (!document.body.classList.contains('bj-out')) {
+        const w = v.phase === 'settle' && App.settleAt ? Math.max(0, App.settleAt - performance.now() + 1400) : 0;
+        if (w) App.outT = setTimeout(() => document.body.classList.add('bj-out'), w); else document.body.classList.add('bj-out');
+      } }
     $('#status').innerHTML = statusText(v);
     $('#bj-board').innerHTML = boardHTML(v);
     renderMe(v);
@@ -766,10 +774,19 @@
       const cw = Math.max(24, Math.min(maxCw, Math.round(spw * 0.42)));
       return list.map((i, k) => { const x = n > 1 ? (k - (n - 1) / 2) / ((n - 1) / 2) : 0; return spotHTML(v, i, Math.round(-A * x * x), cw, d, spw); }).join('');
     };
-    // телефон: суперники рядком угорі, я — окремо внизу, крупніше
-    const two = W < 600 && v.seat >= 0 && order.length >= 3 && order.includes(v.seat);
+    // телефон: я — крупно посередині внизу, суперники маленькі, стовпчиками по краях від мене
+    const two = W < 600 && v.seat >= 0 && order.length >= 2 && order.includes(v.seat);
     box.classList.toggle('two', two);
-    if (two) box.innerHTML = `<div class="row-o">${row(order.filter(i => i !== v.seat), 120, 46, 14)}</div><div class="row-me">${row([v.seat], Math.min(240, W * .7), 58, 0)}</div>`;
+    if (two) {
+      const k = order.indexOf(v.seat), others = order.slice(k + 1).concat(order.slice(0, k));   // по колу від мене
+      const nr = Math.ceil(others.length / 2), sw = Math.min(92, Math.floor(W * 0.235));
+      const col = list => list.map(i => spotHTML(v, i, 0, 26, d, sw)).join('');
+      const meW = Math.max(120, W - 2 * sw - 16);
+      box.style.setProperty('--sw', sw + 'px');
+      box.innerHTML = `<div class="col-o">${col(others.slice(nr).reverse())}</div>`
+        + `<div class="row-me">${row([v.seat], Math.min(240, meW), 58, 0)}</div>`
+        + `<div class="col-o">${col(others.slice(0, nr))}</div>`;
+    }
     else box.innerHTML = row(order, 190, 64, Math.min(70, W * 0.06));
   }
   const RES = { win: ['ВИГРАШ', 'good'], bj: ['БЛЕК ДЖЕК', 'gold'], push: ['НІЧИЯ', 'gray'], lose: ['ПРОГРАШ', 'bad'], bust: ['ПЕРЕБІР', 'bad'], surrender: ['ЗДАВСЯ', 'gray'] };
