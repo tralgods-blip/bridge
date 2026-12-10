@@ -8,7 +8,7 @@
 <link rel="icon" href="img/icon-tab-32.png?v=3" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/icon-180.png?v=2">
 <meta name="theme-color" content="#0b4a2c">
-<link rel="stylesheet" href="css/style.css?v=74">
+<link rel="stylesheet" href="css/style.css?v=75">
 </head>
 <body>
 
@@ -29,6 +29,10 @@
       <a class="game-tile" href="blackjack.html">
         <span class="gt-art" id="art-bj" aria-hidden="true"></span>
         <b>Блек Джек</b><span class="muted">Набери 21 і не перебери. Фішки, ставки й дилер-бот</span>
+      </a>
+      <a class="game-tile" href="durak.html">
+        <span class="gt-art" id="art-durak" aria-hidden="true"></span>
+        <b>Дурень</b><span class="muted">Простий і перевідний, до 12 гравців. Не лишися дурнем</span>
       </a>
     </div>
   </div>
@@ -94,6 +98,12 @@
       return card(c[0], c[1], '', 'transform: rotate(' + c[2] + 'deg);');
     }).join('');
     document.getElementById('art-bj').innerHTML = '<span class="gt-bjfan">' + bj + '</span>' + star;
+    // Дурень: козирна 7♣ лежить упоперек під прикупом (сорочкою вгору); поруч — відбиті пари: 6♦ ← 8♦ і 6♠ ← 8♣ (козирем)
+    var backs = '<div class="back" style="left: 0; top: 0;"></div><div class="back" style="left: 2px; top: -2px;"></div><div class="back" style="left: 4px; top: -4px;"></div>';
+    document.getElementById('art-durak').innerHTML =
+      '<span class="gt-talon">' + card('7', 'C', 'gt-trump', '') + backs + '</span>'
+      + '<span class="gt-pair gt-p1">' + card('6', 'D', '', 'left: 0; top: 0; transform: rotate(-6deg);') + card('8', 'D', '', 'left: 16px; top: 20px; transform: rotate(9deg);') + '</span>'
+      + '<span class="gt-pair gt-p2">' + card('6', 'S', '', 'left: 0; top: 0; transform: rotate(4deg);') + card('8', 'C', '', 'left: 16px; top: 20px; transform: rotate(14deg);') + '</span>';
   })();
   (function () {
     var q = new URLSearchParams(location.search), g = document.getElementById('games');
@@ -322,14 +332,14 @@
   </ul>
 </template>
 
-<script src="js/account.js?v=74"></script>
+<script src="js/account.js?v=75"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/engine.js?v=74"></script>
-<script src="js/bot.js?v=74"></script>
-<script src="js/look.js?v=74"></script>
-<script src="js/turn.js?v=74"></script>
-<script src="js/net.js?v=74"></script>
-<script src="js/mirror.js?v=74"></script>
-<script src="js/app.js?v=74"></script>
+<script src="js/engine.js?v=75"></script>
+<script src="js/bot.js?v=75"></script>
+<script src="js/look.js?v=75"></script>
+<script src="js/turn.js?v=75"></script>
+<script src="js/net.js?v=75"></script>
+<script src="js/mirror.js?v=75"></script>
+<script src="js/app.js?v=75"></script>
 </body>
 </html>

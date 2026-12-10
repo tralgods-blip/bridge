@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><title>Дурень — демо</title>
+<style>html,body{margin:0;height:100%;background:#000}iframe{border:0;width:100%;height:100%}</style></head>
+<body><iframe id="f"></iframe>
+<script>
+// ?n=5 гравців · &w=ширина &h · &step=кроків ботів · &mode=transfer · &deck=52 · &decks=2 · &teams · &def (я відбиваюсь) · &party (кінець партії) · &end (кінець матчу) · &lobby · &out (я вийшов)
+const q = new URLSearchParams(location.search), n = +(q.get('n') || 5);
+localStorage.setItem('bridge.name', 'Я');
+localStorage.removeItem('durak.host.v1');
+localStorage.setItem('durak.opts.v1', JSON.stringify({ mode: q.get('mode') || 'simple', deck: +(q.get('deck') || 36), decks: +(q.get('decks') || 1), teams: q.has('teams') ? 1 : 0, end: 'p10' }));
+const f = document.getElementById('f');
+f.onload = () => {
+  const w = f.contentWindow, D = w.DurakDebug, E = D.E, Bot = w.DurakBot;
+  w.Account.set('я', '1111', false);
+  w.document.getElementById('btn-create').click();
+  for (let k = 1; k < n; k++) D.hostAddBot();
+  if (q.has('lobby')) return;
+  D.hostStart();
+  const g = D.H.game;
+  clearTimeout(D.H.botTimer);
+  const stepBot = (stop) => {
+    const wt = E.waiting(g); if (!wt) return false;
+    const list = wt.seats.concat(wt.throwers || []);
+    for (const i of list) { if (stop && stop(i, wt)) return false; const a = Bot.decide(E.view(g, i)); if (a && !E.act(g, i, a)) return true; }
+    E.timeout(g); return true;
+  };
+  const steps = +(q.get('step') || 0);
+  for (let s = 0; s < steps && g.phase === 'play'; s++) stepBot();
+  if (q.has('def')) {   // крутимо, поки я не відбиваюсь і на столі def карт (сам не б'ю)
+    const want = +(q.get('def') || 2);
+    for (let s = 0; s < 4000 && g.phase !== 'matchOver'; s++) {
+      if (g.phase === 'partyOver') { E.proceed(g); continue; }
+      const b = g.bout, wt = E.waiting(g);
+      if (b && b.def === 0 && wt.kind === 'defend') {
+        if (b.table.length >= want) break;
+        let moved = false;
+        for (const i of wt.throwers || []) { const c = E.view(g, i).can; if (c && c.throwIds.length) { E.act(g, i, { type: 'attack', card: c.throwIds[0] }); moved = true; break; } }
+        if (!moved) { E.act(g, 0, { type: 'take' }); }
+        continue;
+      }
+      stepBot();
+    }
+  }
+  if (q.has('out')) { while (g.phase === 'play' && !g.players[0].out) { stepBot(); } }
+  if (q.has('party') || q.has('end')) {
+    for (let s = 0; s < 20000 && g.phase === 'play'; s++) stepBot();
+    if (q.has('end')) { E.endMatch(g); }
+  }
+  D.H.partyTimer = 1;
+  D.hostChanged();
+  if (q.has('sel')) setTimeout(() => { const el = [...w.document.querySelectorAll('#hand .card.ok')][+q.get('sel') || 0]; if (el) el.click(); }, 300);
+  if (q.has('fin')) { const fin = () => w.document.getAnimations().forEach(a => { try { a.finish(); } catch (x) { } }); setTimeout(fin, +q.get('fin')); setTimeout(fin, +q.get('fin') + 60); }
+  if (q.has('measure')) setTimeout(() => {
+    const W = w.innerWidth, out = [];
+    w.document.querySelectorAll('body *').forEach(el => { const r = el.getBoundingClientRect(); if (r.right > W + 1 && r.width) out.push(el.tagName + '#' + el.id + '.' + el.className + ' ' + Math.round(r.left) + '..' + Math.round(r.right)); });
+    const pre = document.createElement('pre'); pre.id = 'measure'; pre.textContent = 'W=' + W + ' scroll=' + w.document.documentElement.scrollWidth + '\n' + out.slice(0, 30).join('\n');
+    document.body.appendChild(pre);
+  }, 500);
+};
+if (q.has('w')) { f.style.width = q.get('w') + 'px'; f.style.height = (q.get('h') || 844) + 'px'; }
+f.src = '../durak.html';
+</script></body></html>

@@ -14,6 +14,32 @@
   }
   function normCode(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); }
 
+  // PeerJS у режимі json не пропускає повідомлення від ~16 КБ: кидає на з'єднанні помилку «Message too big»,
+  // і гра вважала гравця відключеним (а він «зависав» — пульс же відповідав). Великі повідомлення ріжемо на шматки
+  // по 4000 символів (≤ 12 КБ навіть у кирилиці) і збираємо на тому боці. Порядок у надійному каналі зберігається.
+  const CHUNK = 4000;
+  function chunked(conn) {
+    const raw = conn.send.bind(conn);
+    conn.send = d => {
+      const s = JSON.stringify(d);
+      if (s.length <= CHUNK) return raw(d);
+      const id = Math.random().toString(36).slice(2, 9), n = Math.ceil(s.length / CHUNK);
+      for (let i = 0; i < n; i++) raw({ t: '_ck', id, i, n, s: s.slice(i * CHUNK, (i + 1) * CHUNK) });
+    };
+    return conn;
+  }
+  function assembler() {
+    const parts = {};
+    return d => {
+      if (!d || d.t !== '_ck') return d;
+      const x = parts[d.id] || (parts[d.id] = { a: [], got: 0 });
+      if (x.a[d.i] == null) { x.a[d.i] = String(d.s); x.got++; }
+      if (x.got < d.n) return null;
+      delete parts[d.id];
+      try { return JSON.parse(x.a.join('')); } catch (e) { return null; }
+    };
+  }
+
   function peerOpts() {
     return {
       debug: 1,
@@ -36,11 +62,13 @@
     const peer = new Peer(PREFIX + code, peerOpts());
     peer.on('open', () => h.onOpen && h.onOpen());
     peer.on('connection', conn => {
+      chunked(conn);
+      const asm = assembler();
       let closed = false;
       const close = () => { if (!closed) { closed = true; h.onClose(conn); } };
       conn.on('open', () => h.onConn && h.onConn(conn));
       // пульс: гравець шле «_hb», хост одразу відповідає (відповідь не гальмується навіть у фоновій вкладці)
-      conn.on('data', d => { if (d && d.t === '_hb') { try { if (conn.open) conn.send({ t: '_hb' }); } catch (e) { /* ignore */ } return; } h.onData(conn, d); });
+      conn.on('data', d => { if (d && d.t === '_hb') { try { if (conn.open) conn.send({ t: '_hb' }); } catch (e) { /* ignore */ } return; } d = asm(d); if (d) h.onData(conn, d); });
       conn.on('close', close);
       conn.on('error', close);
     });
@@ -76,7 +104,8 @@
     }
 
     function connect() {
-      const c = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' });
+      const c = chunked(peer.connect(PREFIX + code, { reliable: true, serialization: 'json' }));
+      const asm = assembler();
       conn = c;
       let lost = false;
       const onLost = () => {
@@ -94,7 +123,7 @@
         retry();
       }, 15000);
       c.on('open', () => { clearTimeout(slow); retries = 0; lastRx = Date.now(); hbSeen = false; h.onOpen && h.onOpen(); });
-      c.on('data', d => { lastRx = Date.now(); if (d && d.t === '_hb') { hbSeen = true; return; } h.onData(d); });
+      c.on('data', d => { lastRx = Date.now(); if (d && d.t === '_hb') { hbSeen = true; return; } d = asm(d); if (d) h.onData(d); });
       c.on('close', onLost);
       c.on('error', onLost);
     }

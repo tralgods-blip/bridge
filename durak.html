@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Дурень</title>
+<link rel="icon" href="img/icon-tab.svg?v=3" type="image/svg+xml">
+<link rel="icon" href="img/icon-tab-32.png?v=3" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="img/icon-180.png?v=2">
+<meta name="theme-color" content="#0b4a2c">
+<link rel="stylesheet" href="css/style.css?v=75">
+<link rel="stylesheet" href="css/durak.css?v=75">
+</head>
+<body class="durak">
+
+<!-- ============ Старт ============ -->
+<section id="start" class="screen">
+  <div class="start-box">
+    <h1 class="logo"><span>♣</span>Дурень<span class="red">♦</span></h1>
+    <!-- ім'я в грі — у вікні акаунта (js/account.js); поле сховане — його читає гра -->
+    <label class="field hidden">
+      <span>Ваше ім'я</span>
+      <input id="in-name" maxlength="16" autocomplete="nickname">
+    </label>
+    <button id="btn-create" class="btn primary big">Створити гру</button>
+    <div class="or">або</div>
+    <div class="join-row">
+      <input id="in-code" maxlength="8" placeholder="Код кімнати" autocapitalize="characters" spellcheck="false">
+      <button id="btn-join" class="btn big">Приєднатися</button>
+    </div>
+    <div id="resume" class="resume hidden"></div>
+    <div class="start-links">
+      <a class="btn link" href="index.html?menu">← Інші ігри</a>
+      <button class="btn link" data-open="rules">Правила гри</button>
+      <button class="btn link" data-open="look">Вигляд столу</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Лобі ============ -->
+<section id="lobby" class="screen hidden">
+  <div class="lobby-box">
+    <div class="lobby-head">
+      <div>
+        <div class="muted small">Код кімнати · Дурень</div>
+        <div id="l-code" class="room-code">·····</div>
+      </div>
+      <div class="lobby-share">
+        <button id="btn-copy" class="btn">Скопіювати посилання</button>
+        <div id="l-net" class="muted small"></div>
+      </div>
+    </div>
+    <div id="l-parked" class="parked-box hidden"></div>
+    <h2>Гравці <span id="l-count" class="muted"></span></h2>
+    <ul id="l-seats" class="seats"></ul>
+    <div class="host-only lobby-tools">
+      <button id="btn-addbot" class="btn">+ Додати бота</button>
+      <button id="btn-shuffle" class="btn hidden" title="Перемішати, хто з ким у команді">🔀 Перемішати команди</button>
+    </div>
+    <h2>Налаштування <span class="muted small client-only">— вибирає хост</span></h2>
+    <div id="l-opts" class="dk-opts">
+      <div class="opt-row"><span class="opt-t">Гра</span>
+        <div class="seg" data-opt="mode"><button data-v="simple">Простий</button><button data-v="transfer">Перевідний</button></div></div>
+      <div class="opt-row"><span class="opt-t">Колода</span>
+        <div class="seg" data-opt="deck"><button data-v="36">36 карт (6–Т)</button><button data-v="52">52 карти (2–Т)</button></div></div>
+      <div class="opt-row"><span class="opt-t">Скільки колод</span>
+        <div class="seg" data-opt="decks"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
+      <div class="opt-row"><span class="opt-t">Команди</span>
+        <div class="seg" data-opt="teams"><button data-v="0">Кожен сам за себе</button><button data-v="1">Команди 2×2 / 3×3</button></div></div>
+      <div class="opt-row"><span class="opt-t">Матч</span>
+        <div class="seg" data-opt="end"><button data-v="p5">5 партій</button><button data-v="p10">10 партій</button><button data-v="free">Без кінця</button></div></div>
+    </div>
+    <div id="l-suggest" class="suggest hidden"></div>
+    <div id="l-note" class="muted small"></div>
+    <div class="lobby-actions">
+      <button id="btn-leave" class="btn">← Вийти</button>
+      <button id="btn-home" class="btn" title="Вийти з кімнати й повернутися до вибору гри">⌂ Головне меню</button>
+      <button class="btn" data-open="rules">Правила</button>
+      <button id="btn-start" class="btn primary host-only">Почати гру</button>
+      <div id="l-wait" class="muted client-only">Чекаємо, поки хост почне гру…</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Гра ============ -->
+<section id="game" class="screen hidden">
+  <header class="bar">
+    <button id="btn-menu" class="btn small" title="Меню">☰</button>
+    <span class="bar-code"><span class="bar-label">Кімната </span><b id="g-code"></b></span>
+    <span id="g-round" class="muted"></span>
+    <span class="grow"></span>
+    <button id="btn-sound" class="btn small icon" title="Звук"></button>
+    <button class="btn small" data-open="score">Рахунок</button>
+    <button class="btn small host-only" data-open="players">Гравці</button>
+    <button class="btn small" data-open="log">Журнал</button>
+    <button class="btn small" data-open="rules">Правила</button>
+  </header>
+
+  <section id="arena">
+    <div id="opp-top" class="opp-row"></div>
+    <div id="opp-left" class="opp-col"></div>
+    <div id="center">
+      <div id="table">
+        <div id="talon"></div>
+        <div id="field"></div>
+        <div id="bito"></div>
+      </div>
+      <div id="status"></div>
+      <div id="g-timer" class="hidden"></div>
+    </div>
+    <div id="opp-right" class="opp-col"></div>
+  </section>
+
+  <section id="me">
+    <div id="hand"></div>
+    <div id="me-line"></div>
+    <div id="actions">
+      <button id="btn-transfer" class="btn go hidden">➜ Перевести</button>
+      <button id="btn-show" class="btn go hidden">👁 Показати козир</button>
+      <button id="btn-take" class="btn take hidden">Беру</button>
+      <button id="btn-pass" class="btn primary hidden">Бито</button>
+    </div>
+  </section>
+
+</section>
+
+<div id="modal-info" class="overlay hidden"><div class="modal"></div></div>
+<div id="modal-phase" class="overlay hidden"><div class="modal"></div></div>
+<div id="toast" class="toast hidden"></div>
+
+<template id="rules-tpl">
+  <h2>Правила «Дурня»</h2>
+  <p>Мета — позбутися всіх карт. Хто лишився з картами останнім — <b>дурень</b>.</p>
+  <h3>Колода і козир</h3>
+  <ul>
+    <li>Колода на <b>36 карт</b> (від шістки до туза) або на <b>52</b> (від двійки). Старшинство: 2 … 10, В, Д, К, Т.</li>
+    <li>Коли гравців багато, беруть кілька колод: гра сама підкаже, скільки треба, щоб у прикупі лишалось удосталь карт
+        (для 36 карт — 2 колоди від 4 гравців, 3 — від 7, 4 — від 10; для 52 — 2 від 5 гравців, 3 від 9).
+        Однакові карти з різних колод одна одну не б'ють.</li>
+    <li>Кожному по 6 карт. Нижня карта прикупу лежить відкрито — її масть <b>козир</b>.</li>
+  </ul>
+  <h3>Відбій</h3>
+  <ul>
+    <li>Перша партія — ходить той, у кого найменший козир. Далі <b>ходять під дурня</b>: першим відбивається минулий дурень.</li>
+    <li>Хто ходить, кладе будь-яку карту під наступного гравця. Той б'є її <b>старшою тієї ж масті</b> або <b>козирем</b>
+        (козир — старшим козирем).</li>
+    <li><b>Підкидають усі</b>, крім того, хто відбивається, — карти тих номіналів, що вже є на столі.</li>
+    <li>У відбої не більше <b>6 карт</b> (у першому відбої партії — 5) і не більше, ніж карт у руці того, хто відбивається.</li>
+    <li>Відбився — карти йдуть у <b>«бито»</b>, наступним ходить він. Не може чи не хоче — каже <b>«Беру»</b>: йому ще можуть
+        підкинути, і він забирає все; ходить наступний після нього.</li>
+    <li>Після відбою всі добирають з прикупу до 6: спершу той, хто ходив, далі по колу, той, хто відбивався, — останнім.</li>
+  </ul>
+  <h3>Перевідний</h3>
+  <ul>
+    <li>Поки нічого не побито, той, хто відбивається, може покласти карту <b>того ж номіналу</b> — і відбиватися буде наступний
+        (якщо в нього вистачить карт).</li>
+    <li>Козир того ж номіналу можна просто <b>показати</b> й перевести, не кладучи його. Показати можна <b>один раз за відбій</b> —
+        удруге козир треба класти.</li>
+  </ul>
+  <h3>Кінець партії і очки</h3>
+  <ul>
+    <li>Скінчились карти, а прикуп порожній — ти вийшов. Останній з картами — дурень.
+        Вийшли останні одночасно (відбився останньою картою) — <b>нічия</b>, дурня нема.</li>
+    <li>Очки: перший вийшов <b>+3</b>, другий <b>+2</b>, усі інші, хто вийшов, <b>+1</b>, дурень <b>0</b>.</li>
+    <li><b>Погони:</b> якщо останній, хто вийшов, скинув шістку (у колоді 52 — двійку), дурневі «вішають погони» 🎖,
+        а тому, хто скинув, <b>+1</b> очко.</li>
+    <li>Матч — 5 чи 10 партій (або без кінця). Перемагає той, у кого більше очок.</li>
+  </ul>
+  <h3>Команди</h3>
+  <p>На 4 гравців — 2×2, на 6 — 3×3. Напарники сидять через одного, одне під одного не ходять і не підкидають.
+     Команда, що вийшла вся, перемагає: кожному з неї <b>+2</b>, іншій — 0; нічия — усім по +1.</p>
+  <h3>Час</h3>
+  <p>На хід — 40 с, на відбій — 45 с. Не встиг: хід за тебе робить бот, а той, хто відбивається, — бере.
+     Підкинути після відбою можна 15 с, далі — «бито».</p>
+</template>
+
+<script src="js/account.js?v=75"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>window.NET_PREFIX = 'durak-cards-ua-';</script>
+<script src="js/durak-engine.js?v=75"></script>
+<script src="js/durak-bot.js?v=75"></script>
+<script src="js/look.js?v=75"></script>
+<script src="js/turn.js?v=75"></script>
+<script src="js/net.js?v=75"></script>
+<script src="js/mirror.js?v=75"></script>
+<script src="js/durak-app.js?v=75"></script>
+</body>
+</html>
