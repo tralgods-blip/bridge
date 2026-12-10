@@ -244,7 +244,7 @@
   root.Account = Account;
 
   // GitHub Pages віддає сторінку з кешу до 10 хв — після оновлення гри браузер міг показати стару версію.
-  // Перевіряємо свіжу сторінку: версія скриптів інша — перезавантажуємо (лише раз і не посеред гри).
+  // Перевіряємо свіжу сторінку: версія скриптів інша — перезавантажуємо (лише раз).
   (function freshCheck() {
     if (!/\.github\.io$/.test(location.hostname)) return;
     const me = document.currentScript && document.currentScript.src.match(/account\.js\?v=(\d+)/);
@@ -253,7 +253,8 @@
       const m = t.match(/account\.js\?v=(\d+)/);
       if (!m || m[1] === me[1]) return;
       let done = ''; try { done = sessionStorage.getItem('cards.reloadedFor') || ''; } catch (e) { /* ignore */ }
-      if (done === m[1] || Account.isBusy()) return;
+      // і посеред гри теж: після перезавантаження гра сама поверне в кімнату (Account.live)
+      if (done === m[1]) return;
       try { sessionStorage.setItem('cards.reloadedFor', m[1]); } catch (e) { /* ignore */ }
       location.reload();
     }).catch(() => { /* ignore */ });
