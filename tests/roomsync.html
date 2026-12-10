@@ -1,0 +1,78 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>кімнати акаунта: сервер</title></head><body><pre id="o"></pre>
+<script type="module">
+/* worker/accounts-worker.js (/rooms) у браузері з імітацією KV + js/account.js і js/roomsync.js через підмінений fetch.
+ * «Інший пристрій» — це очищений кеш roomsync.v1 (акаунт той самий). */
+import W from '../worker/accounts-worker.js';
+const o = document.getElementById('o');
+const log = s => { o.textContent += s + '\n'; fetch('/__e2e?' + encodeURIComponent('roomsync: ' + s)).catch(() => {}); };
+const store = new Map();
+const KV = { get: async (k, t) => { const v = store.has(k) ? store.get(k) : null; return v && t === 'json' ? JSON.parse(v) : v; }, put: async (k, v) => { store.set(k, v); }, delete: async k => { store.delete(k); } };
+const realFetch = window.fetch.bind(window);
+window.ACCOUNTS_API = 'https://mock.accounts';
+window.fetch = async (url, init) => {
+  if (!String(url).startsWith('https://mock.accounts')) return realFetch(url, init);
+  const req = { method: init.method, url: String(url), headers: new Headers({ Origin: 'http://127.0.0.1:8765' }), json: async () => JSON.parse(init.body) };
+  return W.fetch(req, { ACCOUNTS: KV });
+};
+['cards.account.v1', 'roomsync.v1'].forEach(k => localStorage.removeItem(k));
+const load = src => new Promise(r => { const s = document.createElement('script'); s.src = src + '?' + Date.now(); s.onload = r; document.head.appendChild(s); });
+await load('../js/account.js'); await load('../js/roomtime.js'); await load('../js/roomsync.js');
+const A = window.Account, R = window.RoomSync, ok = (c, m) => log((c ? 'OK  ' : 'FAIL') + ' ' + m);
+const sleep = ms => new Promise(r => setTimeout(r, ms * 4));
+const pull = g => new Promise(r => { R.pull(g, r); setTimeout(() => r(null), 1500); });
+const server = g => JSON.parse(store.get('r:' + A.login + ':' + g) || '[]');
+const otherDevice = () => localStorage.removeItem('roomsync.v1');
+
+ok(!(await A.loginRemote('ostap', '1111')), 'вхід');
+// пристрій 1 (ПК): хост кімнати AAAAA і гравець у BBBBB
+R.push('liar', 'AAAAA', 'host', { code: 'AAAAA', ts: Date.now(), game: { round: 3 }, seats: [{ name: 'Остап', kind: 'host' }] });
+R.push('liar', 'BBBBB', 'client', { name: 'Остап' }, { now: true });
+await sleep(100);
+ok(server('liar').length === 2, 'на сервері дві кімнати: ' + server('liar').map(x => x.code + ':' + x.role).join(','));
+// пристрій 2 (телефон): бачить обидві
+otherDevice();
+ok(R.list('liar').length === 0, 'новий пристрій: кеш порожній');
+await pull('liar');
+const rows = R.rows('liar', [], { host: () => 'H', client: () => 'C' });
+ok(rows.length === 2 && rows.some(r => /Відкрити кімнату<\/b> AAAAA/.test(r.text)) && rows.some(r => /Повернутися<\/b> в кімнату BBBBB/.test(r.text)), 'телефон бачить обидві кімнати');
+ok(rows.find(r => r.code === 'AAAAA').go() === 'H' && R.hasHost('liar', 'AAAAA'), 'хост-кімната з телефона відкривається як хост (є стан гри)');
+// з телефона зайшли гравцем у свою ж кімнату — стан хоста не губиться
+R.push('liar', 'AAAAA', 'client', { name: 'Остап' }, { now: true }); await sleep(100);
+ok(server('liar').find(x => x.code === 'AAAAA').role === 'host', 'вхід гравцем у свою кімнату не затирає стан хоста');
+// стара копія не перезаписує нову
+const t0 = server('liar').find(x => x.code === 'AAAAA').ts;
+R.push('liar', 'AAAAA', 'host', { code: 'AAAAA', ts: 1 }, { now: true }); await sleep(100);
+ok(server('liar').find(x => x.code === 'AAAAA').data.game, 'старша копія гри не перезаписує свіжу');
+// передав хост іншому — тепер гравець
+R.push('liar', 'AAAAA', 'client', { name: 'Остап' }, { now: true, demote: true }); await sleep(100);
+ok(server('liar').find(x => x.code === 'AAAAA').role === 'client', 'передав хост — у списку тепер гравець');
+// видалення на одному пристрої прибирає на іншому
+await pull('liar');
+R.reconcile('liar', [{ code: 'BBBBB', role: 'client', data: {} }], () => {});   // телефон «бачив» BBBBB
+R.drop('liar', 'BBBBB'); await sleep(100);
+ok(!server('liar').some(x => x.code === 'BBBBB'), 'видалили BBBBB — на сервері нема');
+// ПК: має BBBBB локально, бачив її на сервері раніше → прибирає
+otherDevice();
+const removed = [];
+const all = JSON.parse(localStorage.getItem('roomsync.v1') || '{}'); all['seen:ostap:liar'] = ['BBBBB']; localStorage.setItem('roomsync.v1', JSON.stringify(all));
+await pull('liar');
+R.reconcile('liar', [{ code: 'BBBBB', role: 'client', data: {} }, { code: 'CCCCC', role: 'client', data: { name: 'x' } }], c => removed.push(c));
+await sleep(100);
+ok(removed.join() === 'BBBBB', 'інший пристрій прибрав видалену кімнату');
+ok(server('liar').some(x => x.code === 'CCCCC'), 'стара кімната, що була лише на пристрої, потрапила на сервер');
+// ігри окремо
+ok(server('durak').length === 0 && R.list('durak').length === 0, 'кімнати різних ігор не змішуються');
+// забагато даних
+const big = await W.fetch({ method: 'POST', url: 'https://x/rooms', headers: new Headers({ Origin: 'http://127.0.0.1:8765' }), json: async () => ({ login: 'ostap', key: A.key, game: 'liar', put: { code: 'DDDDD', role: 'host', data: { s: 'x'.repeat(500000) } } }) }, { ACCOUNTS: KV });
+ok(big.status === 413, 'завеликий стан — відмова');
+// чужий PIN не читає кімнати
+const bad = await W.fetch({ method: 'POST', url: 'https://x/rooms', headers: new Headers({ Origin: 'http://127.0.0.1:8765' }), json: async () => ({ login: 'ostap', key: 'a'.repeat(64), game: 'liar' }) }, { ACCOUNTS: KV });
+ok(bad.status === 403, 'з чужим ключем кімнати не віддає');
+// не більше 8 на гру
+for (let k = 0; k < 10; k++) R.push('bj', 'Q' + k + 'AAA', 'client', {}, { now: true });
+await sleep(200);
+ok(server('bj').length === 8, 'не більше 8 кімнат на гру');
+// перейменування переносить кімнати
+ok(!(await A.renameRemote('ostap2', '1111')) && server('liar').length > 0 && !store.has('r:ostap:liar'), 'перейменування переносить кімнати');
+log('КІНЕЦЬ');
+</script></body></html>

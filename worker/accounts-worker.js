@@ -4,9 +4,13 @@
  *   POST /login  {login, key}               — вхід; новий логін реєструється одразу
  *   POST /rename {login, key, newLogin, newKey}
  *   POST /repin  {login, key, newKey}
+ *   POST /rooms  {login, key, game, put?:{code, role, ts, data}, demote?, del?:code}
+ *                — список кімнат акаунта в грі (однаковий на всіх пристроях); без put/del — лише читання.
+ *                Хост-запис (зі станом гри) не затирається записом «гравець», якщо не demote.
  * Відповідь: {ok:true, created?} або {err:'pin'|'taken'|'limit'|'bad'} */
 const ALLOWED = ['https://tralgods-blip.github.io', 'http://127.0.0.1:8765', 'http://localhost:8765'];
 const MAX_FAILS = 8, LOCK_SEC = 900;
+const GAMES = ['bridge', 'liar', 'bj', 'durak', 'holdem'], ROOMS_MAX = 8, DATA_MAX = 400000, okCode = c => typeof c === 'string' && /^[A-Z0-9]{3,8}$/.test(c);
 
 const normLogin = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 24);
 const okKey = k => typeof k === 'string' && /^[0-9a-f]{64}$/.test(k);
@@ -49,6 +53,30 @@ export default {
     if (fails) await KV.delete(failKey);
 
     if (path === '/login') return out({ ok: true });
+    if (path === '/rooms') {
+      if (!GAMES.includes(d.game)) return out({ err: 'bad' }, 400);
+      const rk = 'r:' + login + ':' + d.game;
+      let rooms = (await KV.get(rk, 'json')) || [];
+      let dirty = false;
+      if (d.del && okCode(d.del)) { const n = rooms.length; rooms = rooms.filter(x => x.code !== d.del); dirty = rooms.length !== n; }
+      const p = d.put;
+      if (p && okCode(p.code) && (p.role === 'host' || p.role === 'client')) {
+        const data = p.data && typeof p.data === 'object' ? p.data : {};
+        if (JSON.stringify(data).length > DATA_MAX) return out({ err: 'big' }, 413);
+        const ts = Math.min(+p.ts || Date.now(), Date.now() + 60000);
+        const k = rooms.findIndex(x => x.code === p.code), old = k >= 0 ? rooms[k] : null;
+        let next = { code: p.code, role: p.role, ts, data };
+        // з іншого пристрою зайшли гравцем у свою ж кімнату — стан гри хоста лишаємо
+        if (old && old.role === 'host' && p.role === 'client' && !d.demote) next = { ...old, ts: Math.max(old.ts, ts) };
+        if (old && old.role === 'host' && p.role === 'host' && old.ts > ts) next = old;   // прийшла старша копія
+        if (k >= 0) rooms[k] = next; else rooms.push(next);
+        rooms.sort((a, b) => b.ts - a.ts);
+        rooms = rooms.slice(0, ROOMS_MAX);
+        dirty = true;
+      }
+      if (dirty) await KV.put(rk, JSON.stringify(rooms));
+      return out({ ok: true, rooms });
+    }
     if (path === '/repin') {
       if (!okKey(d.newKey)) return out({ err: 'bad' }, 400);
       await save(login, d.newKey);
@@ -59,7 +87,10 @@ export default {
       if (!nl || !okKey(d.newKey)) return out({ err: 'bad' }, 400);
       if (nl !== login && await KV.get('u:' + nl)) return out({ err: 'taken' }, 409);
       await save(nl, d.newKey);
-      if (nl !== login) await KV.delete('u:' + login);
+      if (nl !== login) {
+        await KV.delete('u:' + login);
+        for (const g of GAMES) { const v = await KV.get('r:' + login + ':' + g); if (v) { await KV.put('r:' + nl + ':' + g, v); await KV.delete('r:' + login + ':' + g); } }
+      }
       return out({ ok: true });
     }
     return out({ err: 'bad' }, 404);

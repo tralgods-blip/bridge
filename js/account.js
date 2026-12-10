@@ -10,7 +10,9 @@
   const syncName = () => { const i = document.getElementById('in-name'); if (i) i.value = Account.name.slice(0, 16); };
   // спільна база логінів (worker/accounts-worker.js); порожньо — без сервера, унікальність лише в межах кімнати
   // на сайті — спільна база; локально (тести) — лише якщо задано window.ACCOUNTS_API, щоб не засмічувати базу
-  const API = root.ACCOUNTS_API !== undefined ? root.ACCOUNTS_API
+  // тести на цьому комп'ютері можуть підставити свій сервер: localStorage cards.testApi (лише 127.0.0.1/localhost)
+  const testApi = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? (() => { try { return localStorage.getItem('cards.testApi'); } catch (e) { return null; } })() : null;
+  const API = root.ACCOUNTS_API !== undefined ? root.ACCOUNTS_API : testApi ? testApi
     : /\.github\.io$/.test(location.hostname) ? 'https://cards-accounts.tralgods.workers.dev' : '';
   const API_ERR = {
     pin: 'Невірний PIN — або цей логін уже зайнятий іншим гравцем.',
@@ -90,6 +92,8 @@
       return null;
     },
     get server() { return !!API; },
+    api: (path, body) => api(path, body),   // для js/roomsync.js
+    apiUrl: API.replace(/\/$/, ''),
     // у якій кімнаті ця вкладка (переживає оновлення сторінки, але не нову вкладку) — щоб після F5 одразу повернутися в гру.
     // Ключ — з window.name: він теж переживає оновлення й різний у кожної вкладки/iframe.
     live(game, val) {

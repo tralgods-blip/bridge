@@ -1,0 +1,64 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>кімнати акаунта: дві «пристрої»</title>
+<style>body{margin:0;font:13px monospace;background:#111;color:#ddd}iframe{width:900px;height:700px;border:1px solid #444}</style></head>
+<body><pre id="o"></pre><iframe id="f"></iframe>
+<script>
+/* Потрібен tests/mock-accounts.py (порт 8766). ?game=holdem|durak|bj|liar|bridge
+ * «ПК»: створює кімнату + бот, виходить. «Телефон» = той самий браузер з очищеними кімнатами цього пристрою:
+ * у списку має з'явитися та сама кімната з позначкою іншого пристрою, і з неї можна відкрити гру хостом. */
+const CFG = {
+  holdem: ['holdem.html', 'PokerDebug', ['pk.host.v1', 'pk.client.v1']],
+  durak: ['durak.html', 'DurakDebug', ['durak.host.v1', 'durak.client.v1']],
+  bj: ['blackjack.html', 'BJDebug', ['bj.host.v1', 'bj.client.v1']],
+  liar: ['liar.html', 'LiarDebug', ['liar.host.v1', 'liar.client.v1']],
+  bridge: ['index.html?bridge', 'BridgeDebug', ['bridge.host.v1', 'bridge.client.v1', 'bridge.rooms.v1']],
+};
+const game = new URLSearchParams(location.search).get('game') || 'holdem', [page, dbg, keys] = CFG[game];
+const o = document.getElementById('o'), f = document.getElementById('f');
+const log = s => { o.textContent += s + '\n'; fetch('/__e2e?' + encodeURIComponent('rsui ' + game + ': ' + s)).catch(() => {}); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function until(fn, ms, what) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(150); } throw new Error('таймаут: ' + what); }
+const open = () => new Promise(r => { f.onload = () => r(f.contentWindow); f.src = '../' + page + (page.includes('?') ? '&' : '?') + 't=' + Date.now(); });
+const server = () => fetch('http://127.0.0.1:8766/rooms', { method: 'POST', body: JSON.stringify({ login: 'rstest', game: game === 'holdem' ? 'holdem' : game }) }).then(r => r.json()).then(r => r.rooms);
+(async () => {
+  try {
+    localStorage.setItem('cards.testApi', 'http://127.0.0.1:8766');
+    keys.concat(['roomsync.v1', 'cards.account.v1']).forEach(k => localStorage.removeItem(k));
+    sessionStorage.clear();
+    let w = await open();
+    await until(() => w[dbg] && w.Account, 8000, 'сторінка');
+    w.Account.set('rstest', '1111');
+    if (game === 'bridge' && w.document.getElementById('games') && !w.document.getElementById('games').classList.contains('hidden')) w.document.getElementById('go-bridge').click();
+    w.document.getElementById('btn-create').click();
+    await until(() => w[dbg].App.code, 8000, 'кімнату створено');
+    const code = w[dbg].App.code;
+    w[dbg].hostAddBot();
+    await sleep(300);
+    w[dbg].leave();
+    const rs = await until(async () => 0, 10, '').catch(() => 0);
+    await sleep(1500);
+    const srv = await server();
+    log(`ПК: кімната ${code}; на сервері: ${srv.map(x => x.code + ':' + x.role).join(',')}`);
+    // «телефон»
+    keys.concat(['roomsync.v1']).forEach(k => localStorage.removeItem(k));
+    sessionStorage.clear();
+    w = await open();
+    await until(() => w[dbg] && w.Account, 8000, 'сторінка 2');
+    if (game === 'bridge' && !w.document.getElementById('games').classList.contains('hidden')) w.document.getElementById('go-bridge').click();
+    const row = await until(() => [...w.document.querySelectorAll('#resume .rr-main')].find(b => b.textContent.includes(code)), 8000, 'кімната у списку телефона');
+    log('телефон бачить: ' + row.textContent.replace(/\s+/g, ' ').slice(0, 90));
+    row.click();
+    await until(() => w[dbg].App.role === 'host' && w[dbg].App.code === code && w[dbg].H.seats.length === 2, 8000, 'відкрив кімнату хостом');
+    log('телефон відкрив ту саму кімнату хостом, гравців ' + w[dbg].H.seats.length);
+    w[dbg].leave();
+    await sleep(300);
+    // видалення на телефоні → ПК більше не бачить
+    const x = [...w.document.querySelectorAll('#resume .resume-row')].find(r => r.textContent.includes(code)).querySelector('.rr-x');
+    x.click();
+    await sleep(1200);
+    const srv2 = await server();
+    log('після ✕ на сервері: ' + (srv2.map(x => x.code).join(',') || 'порожньо'));
+    log(!srv2.some(x => x.code === code) ? 'RSUI OK' : 'RSUI FAIL');
+  } catch (e) { log('ПОМИЛКА: ' + e.message); }
+  localStorage.removeItem('cards.testApi');
+})();
+</script></body></html>

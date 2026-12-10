@@ -323,7 +323,9 @@
   function hostSave() {
     RoomTime.touch('liar', App.code, !!H.game);
     try {
-      localStorage.setItem(LS_HOST, JSON.stringify(hostState()));
+      const st = hostState();
+      localStorage.setItem(LS_HOST, JSON.stringify(st));
+      RoomSync.push('liar', App.code, 'host', st);
     } catch (e) { /* */ }
   }
   function lobbyPayload() {
@@ -409,6 +411,7 @@
     const code = App.code, name = me.name;
     localStorage.removeItem(LS_HOST);
     localStorage.setItem(LS_CLIENT, JSON.stringify({ code, name, token: myToken, ts: Date.now() }));
+    RoomSync.push('liar', code, 'client', { name }, { now: true, demote: true });
     $('#modal-info').classList.add('hidden');
     toast(`Хост тепер — ${t.name}. Перепідключаюсь як гравець…`, 4000);
     setTimeout(() => { stopHost(); H.seats = []; H.moving = false; clientJoin(code, name, true); }, 900);
@@ -515,6 +518,7 @@
     App.token = token;
     App.hostLostAt = 0;
     localStorage.setItem(LS_CLIENT, JSON.stringify({ code, name, token, ts: Date.now() }));
+    RoomSync.push('liar', code, 'client', { name }, { now: true });
     App.netState = 'Підключення…';
     if (App.client) App.client.close();
     App.client = Net.join(code, {
@@ -555,7 +559,7 @@
     else if (App.client && !App.client.send({ t: 'act', a })) toast('Немає зв’язку з хостом');
   }
   function leave() {
-    if (App.role === 'host') { hostSave(); stopHost(); }
+    if (App.role === 'host') { hostSave(); RoomSync.flush(); stopHost(); }
     if (App.client) App.client.close();
     App.client = null; App.role = null; App.view = null; App.lobby = null;
     App.backup = null; App.hostFallback = null; App.hostLostAt = 0;
@@ -601,10 +605,23 @@
   function renderResume() {
     const box = $('#resume');
     box.innerHTML = '';
-    const h = loadJSON(LS_HOST), c = loadJSON(LS_CLIENT);
+    // кімнати однакові на всіх пристроях акаунта (js/roomsync.js): свіжіша копія з іншого пристрою замінює локальну
+    const h0 = loadJSON(LS_HOST), c = loadJSON(LS_CLIENT), h = (h0 && RoomSync.fresher('liar', h0.code, h0.ts)) || h0;
+    const showC = c && c.code && (!h || h.code !== c.code) && !RoomSync.hasHost('liar', c.code);
     const rows = [];
-    if (h && h.code) rows.push({ code: h.code, ts: h.ts || 0, text: `<b>Продовжити як хост</b> — кімната ${esc(h.code)}${h.game ? ` <span class="muted">(раунд ${h.game.round})</span>` : ''}` + RoomTime.html('liar', h.code, h.ts || 0), go: () => { if (!Account.ok) return Account.open(() => hostResume(h)); hostResume(h); }, del: () => localStorage.removeItem(LS_HOST) });
-    if (c && c.code && (!h || h.code !== c.code)) rows.push({ code: c.code, ts: c.ts || 0, text: `<b>Повернутися</b> в кімнату ${esc(c.code)}` + RoomTime.html('liar', c.code, c.ts || 0), go: () => { const j = () => clientJoin(c.code, cleanName($('#in-name').value) || c.name); if (!Account.ok) return Account.open(j); j(); }, del: () => localStorage.removeItem(LS_CLIENT) });
+    if (h && h.code) rows.push({ code: h.code, ts: h.ts || 0, text: `<b>Продовжити як хост</b> — кімната ${esc(h.code)}${h.game ? ` <span class="muted">(раунд ${h.game.round})</span>` : ''}` + RoomTime.html('liar', h.code, h.ts || 0), go: () => { if (!Account.ok) return Account.open(() => hostResume(h)); hostResume(h); }, del: () => { localStorage.removeItem(LS_HOST); RoomSync.drop('liar', h.code); } });
+    if (showC) rows.push({ code: c.code, ts: c.ts || 0, text: `<b>Повернутися</b> в кімнату ${esc(c.code)}` + RoomTime.html('liar', c.code, c.ts || 0), go: () => { const j = () => clientJoin(c.code, cleanName($('#in-name').value) || c.name); if (!Account.ok) return Account.open(j); j(); }, del: () => { localStorage.removeItem(LS_CLIENT); RoomSync.drop('liar', c.code); } });
+    rows.push(...RoomSync.rows('liar', [h && h.code, showC && c.code].filter(Boolean), {
+      host: st => { if (!Account.ok) return Account.open(() => hostResume(st)); hostResume(st); },
+      client: (code, nm) => { const j = () => clientJoin(code, cleanName($('#in-name').value) || nm || cleanName(Account.name) || 'Гравець'); if (!Account.ok) return Account.open(j); j(); },
+    }));
+    if (!App.syncAt || Date.now() - App.syncAt > 15000) { App.syncAt = Date.now(); RoomSync.pull('liar', () => {
+      RoomSync.reconcile('liar', [h0 && h0.code && { code: h0.code, role: 'host', data: h0 }, c && c.code && { code: c.code, role: 'client', data: { name: c.name } }], code => {
+        if (h0 && h0.code === code) localStorage.removeItem(LS_HOST);
+        if (c && c.code === code) localStorage.removeItem(LS_CLIENT);
+      });
+      if (!App.role) renderResume();
+    }); }
     rows.sort((a, b) => b.ts - a.ts).forEach(r => {
       const row = document.createElement('div');
       row.className = 'resume-row';

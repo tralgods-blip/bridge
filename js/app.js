@@ -279,9 +279,36 @@
   }
   function hideRoomPop() { document.querySelectorAll('.room-pop').forEach(x => x.remove()); }
 
+  // кімнати з інших пристроїв акаунта (js/roomsync.js) → у локальний список; свіжіша гра хоста замінює локальну копію
+  function mergeRemote() {
+    const remote = RoomSync.list('bridge');
+    if (!remote.length) return;
+    const rooms = loadRooms();
+    let ch = false;
+    remote.forEach(r => {
+      const k = rooms.findIndex(x => x.code === r.code), loc = k >= 0 ? rooms[k] : null;
+      if (r.role === 'host' && r.data && r.data.code) {
+        const st = r.data;
+        if (loc && loc.role === 'host' && ((loc.state && loc.state.ts) || 0) + 1000 >= (st.ts || r.ts)) return;
+        const next = { ...(loc || {}), code: r.code, role: 'host', state: st, ts: Math.max(r.ts, (loc && loc.ts) || 0), round: st.game ? st.game.round : 0,
+          players: roomPlayers(st.seats), saved: !!st.savedAt, savedAt: st.savedAt || 0 };
+        if (k >= 0) rooms[k] = next; else rooms.push(next);
+        ch = true;
+      } else if (r.role === 'client' && !loc) { rooms.push({ code: r.code, role: 'client', name: r.data && r.data.name, ts: r.ts }); ch = true; }
+    });
+    if (ch) saveRooms(rooms);
+  }
   function renderResume() {
     const box = $('#resume');
     box.innerHTML = '';
+    mergeRemote();
+    if (!App.syncAt || Date.now() - App.syncAt > 15000) {
+      App.syncAt = Date.now();
+      RoomSync.pull('bridge', () => {
+        RoomSync.reconcile('bridge', loadRooms().map(r => ({ code: r.code, role: r.role, data: r.role === 'host' ? r.state : { name: r.name } })), code => removeRoom(code));
+        if (!App.role) renderResume();
+      });
+    }
     const rooms = loadRooms().filter(r => r.role === 'client' || (r.state && r.state.code));
     for (const r of rooms) {
       const row = document.createElement('div');
@@ -296,7 +323,7 @@
       x.className = 'btn rr-x';
       x.textContent = '✕';
       x.title = 'Видалити кімнату зі списку';
-      x.onclick = () => { removeRoom(r.code); renderResume(); };
+      x.onclick = () => { removeRoom(r.code); RoomSync.drop('bridge', r.code); renderResume(); };
       // хто в кімнаті: ПК — наведення, телефон — затиснути
       let pressT = 0, longShown = false;
       b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showRoomPop(row, r); });
@@ -620,6 +647,7 @@
     };
     try { localStorage.setItem(LS_HOST, JSON.stringify(state)); } catch (e) { /* переповнене сховище — не критично */ }
     upsertRoom(App.code, { role: 'host', state, round: H.game ? H.game.round : 0, players: roomPlayers(H.seats), saved: !!H.savedAt, savedAt: H.savedAt || 0 });
+    RoomSync.push('bridge', App.code, 'host', state);
   }
 
   function lobbyPayload() {
@@ -822,6 +850,7 @@
     const code = App.code, name = me.name;
     localStorage.removeItem(LS_HOST);
     localStorage.setItem(LS_CLIENT, JSON.stringify({ code, name, token: myToken }));
+    RoomSync.push('bridge', code, 'client', { name }, { now: true, demote: true });
     $('#modal-info').classList.add('hidden');
     toast(`Хост тепер — ${t.name}. Перепідключаюсь як гравець…`, 4000);
     // трохи чекаємо, щоб повідомлення дійшло, потім звільняємо код кімнати
@@ -886,6 +915,7 @@
     App.hostLostAt = 0;
     localStorage.setItem(LS_CLIENT, JSON.stringify({ code, name, token }));
     upsertRoom(code, { role: 'client', name, token });
+    RoomSync.push('bridge', code, 'client', { name }, { now: true });
     App.netState = 'Підключення…';
     if (App.client) App.client.close();
     App.client = Net.join(code, {
@@ -940,7 +970,7 @@
   }
 
   function leave() {
-    if (App.role === 'host') { hostSave(); stopHost(); }
+    if (App.role === 'host') { hostSave(); RoomSync.flush(); stopHost(); }
     if (App.client) App.client.close();
     App.client = null;
     App.backup = null; App.hostFallback = null; App.hostLostAt = 0;
