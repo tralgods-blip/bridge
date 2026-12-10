@@ -164,8 +164,8 @@
       ev(st, { kind: 'end', seat: live[0] ?? -1 }, live.length ? `Гру завершено. Переможець: ${st.players[live[0]].name}.` : 'Гру завершено.');
       return null;
     }
-    const r = st.reveal;
-    startRound(st, st.players[r.loser].alive ? r.loser : nextTurn(st, r.loser));
+    // нову роздачу починає випадковий живий гравець
+    startRound(st, live[Math.floor(Math.random() * live.length)]);
     return null;
   }
 

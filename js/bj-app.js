@@ -651,7 +651,7 @@
     $('#l-net').textContent = App.netState;
     const seats = L ? L.seats : [], o = E.normOpts(L && L.opts);
     $('#l-count').textContent = seats.length ? `(${seats.length}/${E.MAX_PLAYERS})` : '';
-    $('#l-seats').innerHTML = seats.length ? seats.map((s, i) => `
+    $('#l-seats').innerHTML = seats.length ? seats.map((s, i) => [s, i]).sort((a, b) => (a[0].kind === 'bot') - (b[0].kind === 'bot') || (b[0].kind === 'host') - (a[0].kind === 'host') || a[1] - b[1]).map(([s, i]) => `
       <li class="${s.online ? '' : 'off'}">
         <span class="ico">${s.kind === 'host' ? '👑' : s.kind === 'bot' ? '🤖' : '👤'}</span>
         <span class="nm">${esc(s.name)}${L.me === i ? ' <span class="muted">(ви)</span>' : ''}${s.kind === 'bot' ? ' <span class="muted small">бот</span>' : ''}</span>
@@ -1087,7 +1087,8 @@
         <button class="btn" data-leave><b>Вийти з кімнати</b>${App.role === 'host' ? 'Гра збережеться — можна продовжити.' : 'Можна повернутися з головного екрана.'}</button>
         <a class="btn" href="index.html?menu"><b>Інші ігри</b>«Брідж», «Брехун» і меню ігор.</a></div>`;
     } else if (kind === 'players' && App.role === 'host') {
-      html += '<h2>Гравці</h2><div class="plist">' + H.seats.map((s, i) => {
+      // спершу люди (хост першим), під ними боти; номери місць лишаються справжні
+      html += '<h2>Гравці</h2><div class="plist">' + H.seats.map((s, i) => [s, i]).sort((a, b) => (a[0].kind === 'bot') - (b[0].kind === 'bot') || (b[0].kind === 'host') - (a[0].kind === 'host') || a[1] - b[1]).map(([s, i]) => {
         const p = H.game && H.game.players[i];
         return `<div class="pl-row"><span>${s.kind === 'host' ? '👑' : s.kind === 'bot' ? '🤖' : s.kind === 'gone' ? '🚪' : '👤'} <b>${esc(s.name)}</b>
           <span class="muted small">${s.kind === 'human' ? (s.online ? 'онлайн' : 'офлайн') : s.kind === 'bot' ? 'бот' : s.kind === 'gone' ? 'вийшов' : 'хост (ви)'}${p ? ` · ${fmt(p.chips)} фішок${p.out ? ' · вибув' : ''}` : ''}</span></span>

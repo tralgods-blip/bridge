@@ -35,6 +35,7 @@ f.onload = () => {
     const liarSeat = g.last.seat;
     if (q.has('shots')) g.players[liarSeat].shots = g.players[seat].shots = +q.get('shots');   // скільки вже стріляли → набоїв буде shots+1
     g.players[liarSeat].force = g.players[seat].force = q.get('gun') === 'hit' ? 'hit' : 'miss';
+    D.hostChanged();   // кадр до перевірки — як у справжній грі
     w.LiarDebug.App.animReady = true;
     E.act(g, seat, { type: 'call' });
   }

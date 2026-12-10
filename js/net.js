@@ -39,7 +39,8 @@
       let closed = false;
       const close = () => { if (!closed) { closed = true; h.onClose(conn); } };
       conn.on('open', () => h.onConn && h.onConn(conn));
-      conn.on('data', d => h.onData(conn, d));
+      // пульс: гравець шле «_hb», хост одразу відповідає (відповідь не гальмується навіть у фоновій вкладці)
+      conn.on('data', d => { if (d && d.t === '_hb') { try { if (conn.open) conn.send({ t: '_hb' }); } catch (e) { /* ignore */ } return; } h.onData(conn, d); });
       conn.on('close', close);
       conn.on('error', close);
     });
@@ -92,11 +93,38 @@
         try { c.close(); } catch (e) { /* ignore */ }
         retry();
       }, 15000);
-      c.on('open', () => { clearTimeout(slow); retries = 0; h.onOpen && h.onOpen(); });
-      c.on('data', d => h.onData(d));
+      c.on('open', () => { clearTimeout(slow); retries = 0; lastRx = Date.now(); hbSeen = false; h.onOpen && h.onOpen(); });
+      c.on('data', d => { lastRx = Date.now(); if (d && d.t === '_hb') { hbSeen = true; return; } h.onData(d); });
       c.on('close', onLost);
       c.on('error', onLost);
     }
+    // пульс: шлемо «_hb» кожні 4 с, хост відповідає. Хост, що вже відповідав, замовк на 15 с — з'єднання мертве
+    // (iPhone тихо рве WebRTC, коли гасне екран чи перемикаєш застосунок) — перепідключаємось самі
+    let lastRx = Date.now(), hbSeen = false;
+    const dead = () => {
+      const c = conn;
+      if (!c || stopped) return;
+      conn = null;   // щоб onLost цього з'єднання не спрацював удруге
+      try { c.close(); } catch (e) { /* ignore */ }
+      h.onLost && h.onLost();
+      retry();
+    };
+    const ping = () => { try { if (conn && conn.open) conn.send({ t: '_hb' }); } catch (e) { /* ignore */ } };
+    const hbTimer = setInterval(() => {
+      if (stopped) { clearInterval(hbTimer); return; }
+      if (!conn || !conn.open) return;
+      if (hbSeen && Date.now() - lastRx > 15000) { dead(); return; }
+      ping();
+    }, 4000);
+    // повернулись у вкладку/застосунок — одразу питаємо хоста; не відповів за 4 с — перепідключаємось
+    const onVis = () => {
+      if (stopped) { document.removeEventListener('visibilitychange', onVis); return; }
+      if (document.visibilityState !== 'visible' || !conn || !conn.open || !hbSeen) return;
+      const t0 = Date.now(), c = conn;
+      ping();
+      setTimeout(() => { if (conn === c && lastRx < t0) dead(); }, 4000);
+    };
+    document.addEventListener('visibilitychange', onVis);
 
     start();
     return {

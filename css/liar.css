@@ -29,13 +29,8 @@ body.liar #table { gap: 36px; align-items: center; }
 .st-good { color: #5ef09a; font-weight: 800; }
 .st-bad { color: #ff6b5a; font-weight: 800; }
 
-/* джокер */
-.card.joker { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden;
-  background: radial-gradient(circle at 50% 40%, #fff7d6, #f3e2a6 60%, #d9b75e); color: #6a2bb0; border: 1px solid #b9953f; }
-.card.joker .j-star { font-size: calc(var(--cw) * .5); line-height: 1; color: #7b2fc9; text-shadow: 0 2px 0 #f2c14e, 0 0 8px rgba(123, 47, 201, .35); }
-.card.joker .j-name { font: 900 calc(var(--cw) * .13)/1 Georgia, serif; letter-spacing: 1px; color: #5a1f96; margin-top: 2px; }
-.card.joker .c-tl, .card.joker .c-br { color: #7b2fc9; }
-#feed .card.joker .j-name { display: none; }
+/* джокер — картинка img/cards/XX.png (як В/Д/К) */
+.card.joker { background: #fff; }
 
 /* рука: що збігається з картою столу — тонка золота смужка знизу */
 body.liar #hand .card.truthy::after { content: ''; position: absolute; z-index: 2; left: 8%; width: 45%; bottom: 3px; height: 4px; border-radius: 2px; background: var(--gold); box-shadow: 0 0 6px rgba(242, 193, 78, .9); }
@@ -143,3 +138,44 @@ body.liar-out::after { content: ''; position: fixed; inset: 0; z-index: 30; poin
   background: radial-gradient(ellipse at center, transparent 18%, rgba(0, 0, 0, .55) 52%, rgba(0, 0, 0, .85) 78%, #000 100%);
   animation: outFade 1.6s ease-out both; }
 @keyframes outFade { from { opacity: 0; } to { opacity: 1; } }
+
+/* телефон, багато гравців: суперники сіткою вгорі, центр — на всю ширину */
+@media (max-width: 600px) {
+  #opp-top.grid { display: grid; grid-template-columns: repeat(var(--nc), minmax(0, 1fr)); gap: 4px; width: 100%; }
+  #opp-top.grid .opp { width: auto; min-width: 0; padding: 3px 2px; }
+  #opp-top.grid .opp .o-name { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #opp-top.grid .opp .o-bot { display: none; }
+  #opp-top.grid .opp .o-meta { font-size: 9.5px; }
+  #opp-top.grid .opp .chambers i { width: 5px; height: 5px; margin: 0 .5px; }
+  #opp-top.grid .opp .badge { font-size: 9px; padding: 1px 3px; }
+  #opp-top.grid .mini-back { width: 11px; height: 16px; margin-left: -8px; }
+  #opp-top.grid .opp .o-cards { height: 18px; }
+  #opp-top.grid ~ #opp-left, #opp-top.grid ~ #opp-right { display: none; }
+  #arena:has(#opp-top.grid) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "center"; }
+  #table-card .tc-deck { white-space: normal; font-size: 10px; max-width: 128px; text-align: center; line-height: 1.2; }
+  body.liar #center { max-width: 100%; }
+}
+
+/* невисокий екран ПК/ноутбука: компактніше, щоб стіл, статус і рука не налазили одне на одне */
+@media (min-width: 601px) and (max-height: 780px) {
+  body.liar #arena { padding: 6px 12px 0; gap: 6px; }
+  body.liar .opp-col { gap: 6px; }
+  body.liar .opp { width: 118px; padding: 4px 6px; gap: 1px; }
+  body.liar .opp .o-cards { height: 32px; }
+  body.liar .mini-back { width: 21px; height: 30px; margin-left: -15px; }
+  body.liar #center { --cw: 58px; padding: 4px 8px; gap: 4px; }
+  body.liar #table-card { padding: 5px 10px 7px; }
+  body.liar #table-card .tc-card { --cw: 48px; }
+  body.liar #table-card .tc-name { font-size: 15px; }
+  body.liar #status { font-size: 15px; min-height: 22px; }
+  body.liar .myturn { font-size: 20px; }
+  body.liar #hand { --cw: 64px; padding-top: 18px; }
+  body.liar #me { padding-bottom: 8px; }
+}
+@media (min-width: 601px) and (max-height: 640px) {
+  body.liar .opp .o-cards { height: 24px; }
+  body.liar .mini-back { width: 16px; height: 23px; margin-left: -11px; }
+  body.liar #center { --cw: 50px; }
+  body.liar #table-card .tc-deck { display: none; }
+  body.liar #hand { --cw: 56px; padding-top: 16px; }
+}

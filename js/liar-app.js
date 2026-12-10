@@ -40,8 +40,9 @@
   function cardEl(c, extra) {
     const d = document.createElement('div');
     if (c.r === 'X') {
-      d.className = 'card joker' + (extra ? ' ' + extra : '');
-      d.innerHTML = '<span class="j-star">★</span><span class="j-name">ДЖОКЕР</span><span class="c-tl">★</span><span class="c-br">★</span>';
+      // джокер — малюнок у тому ж стилі, що й В/Д/К (img/cards/XX.png, з tests/joker-src.html)
+      d.className = 'card pic joker' + (extra ? ' ' + extra : '');
+      d.innerHTML = '<img class="c-img" src="img/cards/XX.png" alt="Джокер" draggable="false">';
     } else {
       d.className = 'card pic' + (isRed(c.s) ? ' red' : '') + (extra ? ' ' + extra : '');
       d.innerHTML = `<img class="c-img" src="img/cards/${c.r}${c.s}.png" alt="" draggable="false">`
@@ -608,7 +609,7 @@
     $('#l-net').textContent = App.netState;
     const seats = L ? L.seats : [];
     $('#l-count').textContent = seats.length ? `(${seats.length}/${E.MAX_PLAYERS})` : '';
-    $('#l-seats').innerHTML = seats.length ? seats.map((s, i) => `
+    $('#l-seats').innerHTML = seats.length ? seats.map((s, i) => [s, i]).sort((a, b) => (a[0].kind === 'bot') - (b[0].kind === 'bot') || (b[0].kind === 'host') - (a[0].kind === 'host') || a[1] - b[1]).map(([s, i]) => `
       <li class="${s.online ? '' : 'off'}">
         <span class="ico">${s.kind === 'host' ? '👑' : s.kind === 'bot' ? '🤖' : '👤'}</span>
         <span class="nm">${esc(s.name)}${L.me === i ? ' <span class="muted">(ви)</span>' : ''}${s.kind === 'bot' ? ' <span class="muted small">бот</span>' : ''}</span>
@@ -646,22 +647,41 @@
     return `<span class="chambers ${cls || ''}" title="Клацало ${shots} з ${E.CHAMBERS}">${s}</span>`;
   }
 
-  function renderGame(v) {
-    renderWinner(v);
+  function renderGame(v0) {
+    renderWinner(v0);
     const prevRects = new Map();
     document.querySelectorAll('#hand .card').forEach(el => prevRects.set(el.dataset.id, el.getBoundingClientRect()));
-    const me = v.seat, N = v.players.length;
-    const feed = v.feed || [];
+    const feed = v0.feed || [];
     const prevSeq = App.seenSeq || 0;
     const fresh = App.animReady ? feed.filter(e => e.seq > prevSeq) : [];
-    App.seenSeq = v.seq;
+    App.seenSeq = v0.seq;
+    // постріл: на столі гравець «вибуває» (і крапка барабана зафарбовується) лише після «БАХ!»/«клац» у револьвері
+    const shotNow = fresh.length && fresh.length < 25 && !document.hidden ? fresh.find(e => e.kind === 'shot') : null;
+    if (shotNow) App.gunPend = { seat: shotNow.seat, id: (App.gunId || 0) + 1 };
+    const pend = App.gunPend && v0.phase === 'reveal' ? App.gunPend.seat : -1;
+    if (v0.phase !== 'reveal') App.gunPend = null;
+    App.counts = App.counts || {};
+    v0.players.forEach((p, i) => { if (p.alive) App.counts[i] = p.count; });
+    if (v0.seat >= 0 && v0.players[v0.seat] && v0.players[v0.seat].alive) App.lastHand = v0.hand;
+    const v = pend < 0 || !v0.players[pend] ? v0
+      : { ...v0, players: v0.players.map((p, i) => i === pend ? { ...p, alive: true, count: p.alive ? p.count : App.counts[i] || 0, shots: Math.max(0, p.shots - 1) } : p),
+          hand: pend === v0.seat && !v0.players[pend].alive ? App.lastHand || [] : v0.hand };
+    const me = v.seat, N = v.players.length;
     $('#g-code').textContent = App.code;
     $('#g-round').textContent = `Раунд ${v.round} · живих ${v.players.filter(p => p.alive).length} з ${N}`;
 
     // суперники навколо столу, як у «Бріджі»
     const order = [];
     if (me < 0) for (let k = 0; k < N; k++) order.push(k); else for (let k = 1; k < N; k++) order.push((me + k) % N);
-    const n = order.length, side = n <= 2 ? 0 : (n >= 11 && innerWidth <= 600) ? 4 : Math.floor(n / 3);
+    // телефон і 4+ суперники — усі рядком угорі компактною сіткою (по боках стіл не влазить)
+    const phone = innerWidth <= 600, n = order.length, grid = phone && n >= 4;
+    // невисокий екран (ноутбук) — суперники по боках, до 3 з кожного боку, щоб верхній ряд не з'їдав висоту
+    const short = !phone && innerHeight < 780 && n >= 3;
+    const sL = n <= 2 || grid ? 0 : short ? Math.min(3, Math.ceil(n / 2)) : Math.floor(n / 3);
+    const sR = n <= 2 || grid ? 0 : short ? Math.min(3, Math.floor(n / 2)) : sL;
+    const top = $('#opp-top');
+    top.classList.toggle('grid', grid);
+    top.style.setProperty('--nc', n <= 6 ? n : Math.ceil(n / 2));
     const over = v.phase === 'matchOver';
     const tile = i => {
       const p = v.players[i], seat = v.seats && v.seats[i];
@@ -675,9 +695,9 @@
         ${lastHere ? `<div class="o-badges"><span class="badge laid">поклав ${v.last.n}</span></div>` : off && p.alive ? '<div class="o-badges"><span class="badge">офлайн · бот</span></div>' : ''}
       </div>`;
     };
-    $('#opp-left').innerHTML = order.slice(0, side).reverse().map(tile).join('');
-    $('#opp-top').innerHTML = order.slice(side, n - side).map(tile).join('');
-    $('#opp-right').innerHTML = order.slice(n - side).map(tile).join('');
+    $('#opp-left').innerHTML = order.slice(0, sL).reverse().map(tile).join('');
+    $('#opp-top').innerHTML = order.slice(sL, n - sR).map(tile).join('');
+    $('#opp-right').innerHTML = order.slice(n - sR).map(tile).join('');
 
     // карта столу
     const tc = TABLE_SHOW[v.table];
@@ -740,7 +760,7 @@
 
     tickTimer();
     renderEnd(v);
-    if (fresh.length && fresh.length < 25 && !document.hidden) animateEvents(fresh, v, prevRects);
+    if (fresh.length && fresh.length < 25 && !document.hidden) animateEvents(fresh, v0, prevRects);
     App.animReady = true;
   }
 
@@ -885,6 +905,8 @@
       <path d="M148 190 q5 12 0 24" fill="none" stroke="#9b5f45" stroke-opacity=".6" stroke-width="1.2"/>
       <path d="M112 193 C128 190 146 190 158 196" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="2.5" stroke-linecap="round"/>
     </g>
+    <!-- гачок — під пальцем: вказівний лежить на ньому спереду -->
+    <path class="trigger" d="M170 138 Q164 160 176 174 Q186 158 184 138 Z" fill="url(#gDark)"/>
     <g class="finger" opacity="0">
       <!-- вказівний: від руків'я вздовж рамки, на суглобі згинається й обхоплює гачок -->
       <path d="M116 141 C134 138 148 138 156 140 C162 139 170 141 176 144 C186 148 192 155 192 164 C192 172 188 177 182 177 C178 177 176 174 177 170 C178 166 178 162 174 160 C166 158 158 159 150 158 C138 159 126 160 116 162 Z"
@@ -900,8 +922,6 @@
       <!-- тінь під пальцем на рамці -->
       <path d="M120 163 C140 160 160 159 172 162" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="2"/>
     </g>
-    <!-- гачок поверх вказівного пальця: палець заходить за нього -->
-    <path class="trigger" d="M170 138 Q164 160 176 174 Q186 158 184 138 Z" fill="url(#gDark)"/>
     <g class="hand palm" opacity="0">
       <!-- тильний бік долоні з кісточками: пальці виходять з неї -->
       <path d="M62 156 C66 140 92 134 118 139 C128 141 131 149 126 156 C131 162 131 180 128 190 C135 196 134 210 127 214 C134 220 132 234 121 238 C128 242 127 252 117 256 C100 262 80 258 68 248 C57 238 54 206 57 186 Z"
@@ -1037,6 +1057,7 @@ ${rd}
         anim(hammer, [{ transform: 'rotate(-28deg)' }, { transform: 'rotate(4deg)' }, { transform: 'rotate(0deg)' }], { duration: 120, fill: 'forwards' });
         const res = o.querySelector('.gun-res');
         o.querySelector('.gun-ch').innerHTML = chambers(e.shots, 'big');
+        if (App.gunPend && App.gunPend.id === id) { App.gunPend = null; if (App.view) renderGame(App.view); }
         if (e.hit) {
           o.classList.add('bang');
           res.innerHTML = `<div class="bang-word">БАХ!</div><div>${mine ? 'Ви вибуваєте' : `${esc(p.name)} вибуває`}</div>`;
@@ -1129,7 +1150,8 @@ ${rd}
         <button class="btn" data-leave><b>Вийти з кімнати</b>${App.role === 'host' ? 'Гра збережеться — можна продовжити.' : 'Можна повернутися з головного екрана.'}</button>
         <a class="btn" href="index.html?menu"><b>Інші ігри</b>«Брідж» і меню ігор.</a></div>`;
     } else if (kind === 'players' && App.role === 'host') {
-      html += '<h2>Гравці</h2><div class="plist">' + H.seats.map((s, i) => {
+      // спершу люди (хост першим), під ними боти; номери місць лишаються справжні
+      html += '<h2>Гравці</h2><div class="plist">' + H.seats.map((s, i) => [s, i]).sort((a, b) => (a[0].kind === 'bot') - (b[0].kind === 'bot') || (b[0].kind === 'host') - (a[0].kind === 'host') || a[1] - b[1]).map(([s, i]) => {
         const p = H.game && H.game.players[i];
         return `<div class="pl-row"><span>${s.kind === 'host' ? '👑' : s.kind === 'bot' ? '🤖' : s.kind === 'gone' ? '🚪' : '👤'} <b>${esc(s.name)}</b>
           <span class="muted small">${s.kind === 'human' ? (s.online ? 'онлайн' : 'офлайн — ходить бот') : s.kind === 'bot' ? 'бот' : s.kind === 'gone' ? 'вийшов' : 'хост (ви)'}${p ? (p.alive ? ` · ${p.hand.length} ${E.cardsWordN(p.hand.length)}` : ' · вибув') : ''}</span></span>
