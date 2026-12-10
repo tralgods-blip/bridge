@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0">
+<iframe id="f" style="border:0;width:1280px;height:800px"></iframe>
+<script>
+const now = Date.now();
+localStorage.setItem('roomtimes.v1', JSON.stringify({ 'durak:ABCDE': { c: now - 86400000 * 2 - 3600000, p: now - 600000 }, 'durak:QWERT': { c: now - 3600000 } }));
+localStorage.setItem('durak.host.v1', JSON.stringify({ code: 'ABCDE', ts: now, game: null, seats: [] }));
+localStorage.setItem('durak.client.v1', JSON.stringify({ code: 'QWERT', name: 'X', token: 't', ts: now - 5000 }));
+document.getElementById('f').src = '../durak.html?v=' + now;
+</script>

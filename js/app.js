@@ -290,6 +290,7 @@
       b.className = 'btn rr-main';
       b.innerHTML = (r.role === 'host' ? `<b>Продовжити як хост</b> — кімната ${esc(r.code)}` : `<b>Повернутися</b> в кімнату ${esc(r.code)}`)
         + (r.round ? ` <span class="muted">(роздача ${r.round})</span>` : '')
+        + RoomTime.html('bridge', r.code, r.ts > 1 ? r.ts : 0)
         + (r.saved ? `<span class="rr-saved">💾 збережено ${new Date(r.savedAt || r.ts || 0).toLocaleString('uk-UA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>` : '');
       const x = document.createElement('button');
       x.className = 'btn rr-x';
@@ -611,6 +612,7 @@
   }
 
   function hostSave() {
+    RoomTime.touch('bridge', App.code, !!H.game);
     const state = {
       code: App.code, limit: H.limit, fx: H.fx, game: H.game, ts: Date.now(),
       seats: H.seats.map(({ conn, ...s }) => s),
@@ -921,7 +923,7 @@
   function clientOnData(d) {
     if (!d || typeof d !== 'object') return;
     if (d.t === 'lobby') { App.lobby = d.lobby; App.view = null; renderPause(null); noteClientRoom(d.lobby.seats, 0, d.lobby.saved); renderAll(); }
-    else if (d.t === 'view') { setView(d.v); noteClientRoom(d.v.players, d.v.round, d.v.saved); renderAll(); }
+    else if (d.t === 'view') { RoomTime.touch('bridge', App.code, true); setView(d.v); noteClientRoom(d.v.players, d.v.round, d.v.saved); renderAll(); }
     else if (d.t === 'err') { toast(d.msg, 4000); if (d.fatal) leave(); }
     else if (d.t === 'kicked') { toast('Хост прибрав вас з гри', 4000); removeRoom(App.code); leave(); }
     else if (d.t === 'take-host' && d.state) hostTakeover(d.state);

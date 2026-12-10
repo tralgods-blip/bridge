@@ -321,6 +321,7 @@
   }
 
   function hostSave() {
+    RoomTime.touch('liar', App.code, !!H.game);
     try {
       localStorage.setItem(LS_HOST, JSON.stringify(hostState()));
     } catch (e) { /* */ }
@@ -541,7 +542,7 @@
   function clientOnData(d) {
     if (!d || typeof d !== 'object') return;
     if (d.t === 'lobby') { App.lobby = d.lobby; App.view = null; renderAll(); }
-    else if (d.t === 'view') { setView(d.v); renderAll(); }
+    else if (d.t === 'view') { RoomTime.touch('liar', App.code, true); setView(d.v); renderAll(); }
     else if (d.t === 'err') { toast(d.msg, 4000); if (d.fatal) leave(); }
     else if (d.t === 'kicked') { toast('Хост прибрав вас з гри', 4000); localStorage.removeItem(LS_CLIENT); leave(); }
     else if (d.t === 'take-host' && d.state) hostTakeover(d.state);
@@ -602,8 +603,8 @@
     box.innerHTML = '';
     const h = loadJSON(LS_HOST), c = loadJSON(LS_CLIENT);
     const rows = [];
-    if (h && h.code) rows.push({ code: h.code, ts: h.ts || 0, text: `<b>Продовжити як хост</b> — кімната ${esc(h.code)}${h.game ? ` <span class="muted">(раунд ${h.game.round})</span>` : ''}`, go: () => { if (!Account.ok) return Account.open(() => hostResume(h)); hostResume(h); }, del: () => localStorage.removeItem(LS_HOST) });
-    if (c && c.code && (!h || h.code !== c.code)) rows.push({ code: c.code, ts: c.ts || 0, text: `<b>Повернутися</b> в кімнату ${esc(c.code)}`, go: () => { const j = () => clientJoin(c.code, cleanName($('#in-name').value) || c.name); if (!Account.ok) return Account.open(j); j(); }, del: () => localStorage.removeItem(LS_CLIENT) });
+    if (h && h.code) rows.push({ code: h.code, ts: h.ts || 0, text: `<b>Продовжити як хост</b> — кімната ${esc(h.code)}${h.game ? ` <span class="muted">(раунд ${h.game.round})</span>` : ''}` + RoomTime.html('liar', h.code, h.ts || 0), go: () => { if (!Account.ok) return Account.open(() => hostResume(h)); hostResume(h); }, del: () => localStorage.removeItem(LS_HOST) });
+    if (c && c.code && (!h || h.code !== c.code)) rows.push({ code: c.code, ts: c.ts || 0, text: `<b>Повернутися</b> в кімнату ${esc(c.code)}` + RoomTime.html('liar', c.code, c.ts || 0), go: () => { const j = () => clientJoin(c.code, cleanName($('#in-name').value) || c.name); if (!Account.ok) return Account.open(j); j(); }, del: () => localStorage.removeItem(LS_CLIENT) });
     rows.sort((a, b) => b.ts - a.ts).forEach(r => {
       const row = document.createElement('div');
       row.className = 'resume-row';

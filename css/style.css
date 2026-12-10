@@ -405,6 +405,7 @@ body.is-host .client-only { display: none !important; }
 body.paused #actions, body.paused #hand { opacity: .55; pointer-events: none; }
 .resume-row.saved .rr-main, .resume-row.saved .rr-x { background: #1f4f86; border-color: #6fa8ff; }
 .resume-row.saved .rr-main { box-shadow: inset 4px 0 0 #6fa8ff; }
+.rr-times { display: block; font-size: 12px; line-height: 1.35; color: #b8cfc3; margin-top: 3px; font-weight: 400; }
 .rr-saved { display: block; font-size: 12px; color: #cfe0ff; margin-top: 2px; }
 /* очки під картою в руці */
 #hand { padding-bottom: 26px; min-height: calc(var(--cw) * 1.42 + 58px); }

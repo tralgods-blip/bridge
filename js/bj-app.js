@@ -365,7 +365,7 @@
     hostChanged();
   }
 
-  function hostSave() { try { localStorage.setItem(LS_HOST, JSON.stringify(hostState())); } catch (e) { /* */ } }
+  function hostSave() { RoomTime.touch('bj', App.code, !!H.game); try { localStorage.setItem(LS_HOST, JSON.stringify(hostState())); } catch (e) { /* */ } }
   function lobbyPayload() {
     const pk = H.parked && H.parked.game;
     return { code: App.code, opts: H.opts, seats: H.seats.map(s => ({ name: s.name, kind: s.kind, online: s.kind !== 'human' || !!s.online })),
@@ -593,7 +593,7 @@
   function clientOnData(d) {
     if (!d || typeof d !== 'object') return;
     if (d.t === 'lobby') { App.lobby = d.lobby; App.view = null; renderAll(); }
-    else if (d.t === 'view') { setView(d.v); renderAll(); }
+    else if (d.t === 'view') { RoomTime.touch('bj', App.code, true); setView(d.v); renderAll(); }
     else if (d.t === 'err') { toast(d.msg, 4000); App.pendingBet = 0; if (d.fatal) leave(); else if (App.view) renderGame(App.view); }
     else if (d.t === 'kicked') { toast('Хост прибрав вас з гри', 4000); localStorage.removeItem(LS_CLIENT); leave(); }
     else if (d.t === 'take-host' && d.state) hostTakeover(d.state);
@@ -658,8 +658,8 @@
     box.innerHTML = '';
     const h = loadJSON(LS_HOST), c = loadJSON(LS_CLIENT);
     const rows = [];
-    if (h && h.code) rows.push({ ts: h.ts || 0, text: `<b>Відкрити кімнату</b> ${esc(h.code)}${(h.game && h.game.phase !== 'matchOver') || h.parked ? ` <span class="muted">(є незакінчена гра)</span>` : ''}`, go: () => { if (!Account.ok) return Account.open(() => hostResume(h)); hostResume(h); }, del: () => localStorage.removeItem(LS_HOST) });
-    if (c && c.code && (!h || h.code !== c.code)) rows.push({ ts: c.ts || 0, text: `<b>Повернутися</b> в кімнату ${esc(c.code)}`, go: () => { const j = () => clientJoin(c.code, cleanName($('#in-name').value) || c.name); if (!Account.ok) return Account.open(j); j(); }, del: () => localStorage.removeItem(LS_CLIENT) });
+    if (h && h.code) rows.push({ ts: h.ts || 0, text: `<b>Відкрити кімнату</b> ${esc(h.code)}${(h.game && h.game.phase !== 'matchOver') || h.parked ? ` <span class="muted">(є незакінчена гра)</span>` : ''}` + RoomTime.html('bj', h.code, h.ts || 0), go: () => { if (!Account.ok) return Account.open(() => hostResume(h)); hostResume(h); }, del: () => localStorage.removeItem(LS_HOST) });
+    if (c && c.code && (!h || h.code !== c.code)) rows.push({ ts: c.ts || 0, text: `<b>Повернутися</b> в кімнату ${esc(c.code)}` + RoomTime.html('bj', c.code, c.ts || 0), go: () => { const j = () => clientJoin(c.code, cleanName($('#in-name').value) || c.name); if (!Account.ok) return Account.open(j); j(); }, del: () => localStorage.removeItem(LS_CLIENT) });
     rows.sort((a, b) => b.ts - a.ts).forEach(r => {
       const row = document.createElement('div');
       row.className = 'resume-row';
