@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><title>Блек Джек — демо</title>
+<style>html,body{margin:0;height:100%;background:#000}iframe{border:0;width:100%;height:100%}</style></head>
+<body><iframe id="f"></iframe>
+<script>
+// ?n=5 гравців · &w=ширина &h · &dealer=rotate · &draft=135 (чернетка ставки) · &play (усі поставили, роздано)
+// &split (у мене пара вісімок → розділив) · &settle (дограно до підсумку) · &end (кінець гри) · &fin=мс (завершити анімації)
+const q = new URLSearchParams(location.search), n = +(q.get('n') || 5);
+localStorage.setItem('bridge.name', 'Я');
+localStorage.removeItem('bj.host.v1');
+const f = document.getElementById('f');
+f.onload = () => {
+  const w = f.contentWindow, D = w.BJDebug, E = D.E, B = w.BJBot;
+  w.Account.set('я', '1111', false);
+  w.document.getElementById('btn-create').click();
+  for (let k = 1; k < n; k++) D.hostAddBot();
+  if (q.get('dealer')) D.hostSetOpt('dealer', q.get('dealer'));
+  D.hostStart();
+  const g = D.H.game;
+  D.H.moving = true;   // таймери й боти стоять — демо керує саме
+  const me = 0;
+  const bet = () => E.bettors(g).forEach(i => { if (g.players[i].bet == null) E.act(g, i, { type: 'bet', amount: i === me ? 50 : B.bet(E.view(g, i)) }); });
+  if (q.has('bets')) E.bettors(g).slice(0, -1).forEach(i => { if (i !== me) E.act(g, i, { type: 'bet', amount: B.bet(E.view(g, i)) }); });
+  if (q.has('play') || q.has('split') || q.has('settle') || q.has('end')) bet();
+  if (q.has('split') && g.phase === 'play') {
+    const h = g.players[me].hands[0];
+    if (h) { h.cards = [{ id: 'x1', r: '8', s: 'S', o: 1 }, { id: 'x2', r: '8', s: 'H', o: 2 }]; h.done = false; g.turn = me; g.hand = 0; E.act(g, me, { type: 'split' }); }
+  }
+  if (q.has('settle') || q.has('end')) {
+    let guard = 0;
+    while (g.phase !== 'settle' && g.phase !== 'matchOver' && guard++ < 200) {
+      if (g.phase === 'play') { const a = B.decide(E.view(g, g.turn)); if (E.act(g, g.turn, a)) E.timeoutTurn(g); }
+      else if (g.phase === 'dealer') E.dealerStep(g);
+      else break;
+    }
+  }
+  if (q.has('end')) { g.players.forEach((p, i) => { p.chips = 1000 + (i * 337) % 900 - 300; }); E.finish(g); }
+  if (q.has('draft')) D.App.draft = +q.get('draft');
+  D.hostChanged();
+  if (q.has('fin')) { const fin = () => w.document.getAnimations().forEach(a => { try { a.finish(); } catch (x) { } }); setTimeout(fin, +q.get('fin')); setTimeout(fin, +q.get('fin') + 60); }
+  if (q.has('measure')) setTimeout(() => {
+    const W = w.innerWidth, out = [];
+    w.document.querySelectorAll('body *').forEach(el => { const r = el.getBoundingClientRect(); if (r.right > W + 1 && r.width) out.push(el.tagName + '#' + el.id + '.' + el.className + ' ' + Math.round(r.left) + '..' + Math.round(r.right)); });
+    fetch('/__e2e?' + encodeURIComponent('W=' + W + ' scroll=' + w.document.documentElement.scrollWidth + ' ' + out.slice(0, 12).join(' | ')));
+  }, 800);
+};
+if (q.has('w')) { f.style.width = q.get('w') + 'px'; f.style.height = (q.get('h') || 844) + 'px'; }
+f.src = '../blackjack.html';
+</script></body></html>

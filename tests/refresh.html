@@ -2,9 +2,9 @@
 <style>body{margin:0;font:13px monospace;background:#111;color:#ddd}iframe{width:49%;height:520px;border:1px solid #444}pre{white-space:pre-wrap}</style></head>
 <body><pre id="out"></pre><iframe id="a"></iframe><iframe id="b"></iframe>
 <script>
-/* ?game=liar|bridge: гравець оновлює сторінку → одразу в грі; хост оновлює → знову хост із тією ж грою */
+/* ?game=liar|bridge|bj: гравець оновлює сторінку → одразу в грі; хост оновлює → знову хост із тією ж грою */
 const game = new URLSearchParams(location.search).get('game') || 'liar';
-const page = game === 'liar' ? '../liar.html' : '../index.html', DBG = game === 'liar' ? 'LiarDebug' : 'BridgeDebug';
+const page = { liar: '../liar.html', bj: '../blackjack.html' }[game] || '../index.html', DBG = { liar: 'LiarDebug', bj: 'BJDebug' }[game] || 'BridgeDebug';
 const log = s => { document.getElementById('out').textContent += s + '\n'; fetch('/__e2e?' + encodeURIComponent(game + ': ' + s)).catch(() => {}); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const W = id => document.getElementById(id).contentWindow;

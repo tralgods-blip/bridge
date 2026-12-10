@@ -1,0 +1,54 @@
+<!DOCTYPE html><meta charset="utf-8"><title>bj-sim</title>
+<script src="../js/bj-engine.js"></script><script src="../js/bj-bot.js"></script>
+<script>
+/* «Блек Джек»: сотні партій ботами у всіх режимах — фішки сходяться, ніщо не застрягає, закрита карта не тече у view */
+const E = window.BJEngine, B = window.BJBot, out = [];
+const say = s => out.push(s);
+let errs = 0, rounds = 0, splits = 0, dbl = 0, matches = 0;
+const stats = { bj: 0, win: 0, lose: 0, push: 0, bust: 0, surrender: 0 };
+const modes = [['bot', 'r30'], ['rotate', 'r20'], ['bot', 'bust'], ['rotate', 'bust'], ['bot', 'free']];
+const t0 = performance.now();
+const M = +(new URLSearchParams(location.search).get('m') || 150);
+try {
+for (let m = 0; m < M; m++) {
+  const [dealer, end] = modes[m % modes.length], n = 1 + Math.floor(Math.random() * 7);
+  if (dealer === 'rotate' && n < 2) continue;
+  const g = E.newMatch(Array.from({ length: n }, (_, i) => ({ name: 'P' + i, isBot: true })), { dealer, end, chips: 1000 });
+  const total0 = n * 1000; let guard = 0;
+  while (g.phase !== 'matchOver' && guard++ < 20000) {
+    if (g.phase === 'bet') {
+      for (const i of E.bettors(g)) {
+        if (g.players[i].bet != null) continue;
+        const a = Math.random() < .05 ? { type: 'bet', amount: 0 } : B.decide(E.view(g, i));
+        const e = E.act(g, i, a);
+        if (e) { errs++; say('bet err ' + e + ' ' + JSON.stringify(a)); E.act(g, i, { type: 'bet', amount: 0 }); }
+        if (g.phase !== 'bet') break;
+      }
+      if (Math.random() < .02 && g.phase === 'bet') E.timeoutBets(g);
+    } else if (g.phase === 'play') {
+      const a = B.decide(E.view(g, g.turn));
+      if (a.type === 'split') splits++;
+      if (a.type === 'double') dbl++;
+      const e = Math.random() < .01 ? (E.timeoutTurn(g), null) : E.act(g, g.turn, a);
+      if (e) { errs++; say('act err ' + e + ' ' + a.type); E.timeoutTurn(g); }
+    } else if (g.phase === 'dealer') E.dealerStep(g);
+    else if (g.phase === 'settle') {
+      rounds++;
+      g.players.forEach(p => p.hands.forEach(h => stats[h.res]++));
+      if (dealer === 'rotate') { const s = g.players.reduce((a, p) => a + p.chips, 0); if (s !== total0) { errs++; say('chips not conserved ' + s + ' ' + total0); } }
+      g.players.forEach(p => { if (p.chips < 0) { errs++; say('neg chips'); } });
+      if (end === 'free' && g.round > 60) E.finish(g); else E.proceed(g);
+    }
+    if ((g.phase === 'play' || g.phase === 'bet') && g.dealer.cards[1]) {
+      const v = E.view(g, 0);
+      if (!v.dealer.cards[1].hidden || v.dealer.cards[1].r) { errs++; say('hole leak'); }
+    }
+  }
+  if (g.phase !== 'matchOver') { errs++; say('stuck ' + dealer + ' ' + end + ' ' + g.phase + ' r' + g.round); }
+  matches++;
+}
+} catch (x) { errs++; say('EXC ' + x.message + ' ' + (x.stack || '').split(String.fromCharCode(10))[1]); }
+say('РЕЗУЛЬТАТ ' + JSON.stringify({ matches, rounds, errs, splits, dbl, stats, ms: Math.round(performance.now() - t0) }));
+fetch('/__e2e?' + encodeURIComponent(out.slice(-12).join(' | ')));
+document.title = 'done';
+</script>

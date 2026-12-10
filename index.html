@@ -8,7 +8,7 @@
 <link rel="icon" href="img/icon-tab-32.png?v=3" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/icon-180.png?v=2">
 <meta name="theme-color" content="#0b4a2c">
-<link rel="stylesheet" href="css/style.css?v=67">
+<link rel="stylesheet" href="css/style.css?v=68">
 </head>
 <body>
 
@@ -25,6 +25,10 @@
       <a class="game-tile" href="liar.html">
         <span class="gt-art" id="art-liar" aria-hidden="true"></span>
         <b>Брехун</b><span class="muted">Клади карти сорочкою й блефуй. Спіймали — тягни курок</span>
+      </a>
+      <a class="game-tile" href="blackjack.html">
+        <span class="gt-art" id="art-bj" aria-hidden="true"></span>
+        <b>Блек Джек</b><span class="muted">Набери 21 і не перебери. Фішки, ставки, дилер — або банкуйте по черзі</span>
       </a>
     </div>
   </div>
@@ -80,6 +84,16 @@
     document.getElementById('art-liar').innerHTML = gun
       + '<span class="gt-open">' + card('Q', 'H', '', 'transform: rotate(-8deg);') + card('A', 'S', '', 'left: 30px; transform: rotate(5deg);') + '</span>'
       + '<span class="gt-pick">' + card('K', 'D', 'gt-sel', 'transform: rotate(10deg);') + '</span>';
+    // Блек Джек: 10, король і туз віялом, над ними — «21» у зірці
+    var star = '<svg class="gt-star" viewBox="0 0 100 100"><defs><linearGradient id="gtStar" x1="0" y1="0" x2="0" y2="1">'
+      + '<stop offset="0" stop-color="#fff1b8"/><stop offset=".45" stop-color="#f2c14e"/><stop offset="1" stop-color="#b07a10"/></linearGradient></defs>'
+      + '<path d="M50 4 L61.8 34.6 L94.5 36.3 L69 57 L77.6 88.7 L50 70.8 L22.4 88.7 L31 57 L5.5 36.3 L38.2 34.6 Z" fill="url(#gtStar)" stroke="#7a5208" stroke-width="2.5" stroke-linejoin="round"/>'
+      + '<path d="M50 12 L59 36 L84 38" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2" stroke-linecap="round"/>'
+      + '<text x="50" y="62" text-anchor="middle" font-family="Georgia, serif" font-weight="900" font-size="30" fill="#5a1a0a" stroke="#fff3c4" stroke-width="1">21</text></svg>';
+    var bj = [['10', 'D', -20], ['K', 'S', 0], ['A', 'H', 20]].map(function (c) {
+      return card(c[0], c[1], '', 'transform: rotate(' + c[2] + 'deg);');
+    }).join('');
+    document.getElementById('art-bj').innerHTML = '<span class="gt-bjfan">' + bj + '</span>' + star;
   })();
   (function () {
     var q = new URLSearchParams(location.search), g = document.getElementById('games');
@@ -302,13 +316,13 @@
   </ul>
 </template>
 
-<script src="js/account.js?v=67"></script>
+<script src="js/account.js?v=68"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/engine.js?v=67"></script>
-<script src="js/bot.js?v=67"></script>
-<script src="js/look.js?v=67"></script>
-<script src="js/turn.js?v=67"></script>
-<script src="js/net.js?v=67"></script>
-<script src="js/app.js?v=67"></script>
+<script src="js/engine.js?v=68"></script>
+<script src="js/bot.js?v=68"></script>
+<script src="js/look.js?v=68"></script>
+<script src="js/turn.js?v=68"></script>
+<script src="js/net.js?v=68"></script>
+<script src="js/app.js?v=68"></script>
 </body>
 </html>

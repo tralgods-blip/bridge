@@ -1,0 +1,9 @@
+<!DOCTYPE html><meta charset="utf-8"><style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%}</style><iframe id="f"></iframe><script>
+/* лобі «Блек Джека» з ботами й налаштуваннями (?dealer=rotate&end=bust) */
+const q = new URLSearchParams(location.search);
+localStorage.setItem('bridge.name', 'Я'); localStorage.removeItem('bj.host.v1');
+const f = document.getElementById('f');
+f.onload = () => { const w = f.contentWindow, D = w.BJDebug; w.Account.set('я', '1111', false); w.document.getElementById('btn-create').click();
+  for (let k = 0; k < 3; k++) D.hostAddBot(); if (q.get('dealer')) D.hostSetOpt('dealer', q.get('dealer')); if (q.get('end')) D.hostSetOpt('end', q.get('end')); };
+f.src = '../blackjack.html';
+</script>

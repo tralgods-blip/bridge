@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head><meta charset="utf-8"><title>Блек Джек — тест мережі</title>
+<style>body{margin:0;font:13px monospace;background:#111;color:#ddd}iframe{width:49%;height:640px;border:1px solid #444}pre{padding:8px;white-space:pre-wrap}</style>
+</head>
+<body>
+<pre id="out">старт…</pre>
+<iframe id="a" src="../blackjack.html"></iframe>
+<iframe id="b" src="../blackjack.html"></iframe>
+<script src="../js/bj-engine.js"></script>
+<script src="../js/bj-bot.js"></script>
+<script>
+/* Хост (A) створює кімнату «Блек Джека» (?dealer=rotate — банкують по черзі), гравець (B) підключається через PeerJS, + 2 боти.
+ * Люди ставлять і ходять як бот (через кнопки й act), граємо 10 роздач (живі таймери хоста, без підганяння). Перевіряємо:
+ * фішки сходяться (у режимі «по черзі»), закрита карта дилера не доходить до гравця, гравець і хост бачать те саме, кінець гри. */
+const q = new URLSearchParams(location.search), DEALER = q.get('dealer') || 'bot';
+const out = document.getElementById('out');
+const log = s => { out.textContent += String.fromCharCode(10) + s; fetch('/__e2e?' + encodeURIComponent(s)).catch(() => {}); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const A = () => document.getElementById('a').contentWindow, B = () => document.getElementById('b').contentWindow;
+async function until(fn, ms, what) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(200); }
+  throw new Error('таймаут: ' + what);
+}
+(async () => {
+  const errs = [];
+  try {
+    await until(() => A().BJDebug && B().BJDebug, 15000, 'сторінки');
+    for (const w of [A(), B()]) w.addEventListener('error', e => errs.push(e.message));
+    A().localStorage.removeItem('bj.host.v1'); A().localStorage.removeItem('bj.client.v1');
+    const a = A(), b = B();
+    a.Account.set('хост', '1111', false); b.Account.set('друг', '2222', false);
+    a.Account.setName && a.Account.setName('Хост'); b.Account.setName && b.Account.setName('Друг');
+    a.document.getElementById('in-name').value = 'Хост';
+    a.document.getElementById('btn-create').click();
+    await until(() => /відкрита/.test(a.BJDebug.App.netState), 30000, 'хост відкрив кімнату');
+    const code = a.BJDebug.App.code;
+    log('кімната ' + code + ', дилер ' + DEALER);
+    b.document.getElementById('in-name').value = 'Друг';
+    b.document.getElementById('in-code').value = code;
+    b.document.getElementById('btn-join').click();
+    await until(() => a.BJDebug.H.seats.length === 2 && b.BJDebug.App.lobby, 40000, 'гравець підключився');
+    a.BJDebug.hostAddBot(); a.BJDebug.hostAddBot();
+    a.BJDebug.hostSetOpt('dealer', DEALER); a.BJDebug.hostSetOpt('end', 'r10');
+    await until(() => b.BJDebug.App.lobby && b.BJDebug.App.lobby.opts.dealer === DEALER, 8000, 'гравець бачить налаштування');
+    log('гравець бачить налаштування: дилер ' + b.BJDebug.App.lobby.opts.dealer + ', кінець ' + b.BJDebug.App.lobby.opts.end);
+    a.document.getElementById('btn-start').click();
+    await until(() => b.BJDebug.App.view, 15000, 'гравець отримав стіл');
+    log('гра почалась');
+    let bets = 0, moves = 0, leaks = 0, mism = 0, lastRound = 0, clicks = 0;
+    const t0 = Date.now();
+    while (Date.now() - t0 < +(q.get('t') || 420000)) {
+      const hv = a.BJDebug.App.view;
+      if (!hv) break;
+      if (hv.phase === 'matchOver') break;
+      if (hv.round !== lastRound) {
+        lastRound = hv.round;
+        if (DEALER === 'rotate') { const s = a.BJDebug.H.game.players.reduce((x, p) => x + p.chips + (p.bet > 0 ? p.bet : 0) + p.hands.reduce((y, h) => y + (hv.phase === 'bet' ? 0 : 0), 0), 0); if (s !== 4000) log('⚠ фішки не сходяться на старті роздачі ' + hv.round + ': ' + s); }
+      }
+      for (const w of [a, b]) {
+        const v = w.BJDebug.App.view;
+        if (!v || v.seat < 0) continue;
+        if (v.dealer.cards[1] && !v.dealer.revealed && (v.dealer.cards[1].r || !v.dealer.cards[1].hidden)) leaks++;
+        if (v.can && v.can.bet) {
+          // гравець ставить кнопками: фішка 25 двічі → «Поставити»
+          if (w === b && clicks < 6) {
+            const chip = w.document.querySelector('[data-chip="25"]');
+            if (chip && !chip.disabled) { chip.click(); chip.click(); clicks++; await sleep(150); const pl = w.document.querySelector('[data-bet="place"]'); if (pl && !pl.disabled) { pl.click(); bets++; continue; } }
+          }
+          w.BJDebug.act({ type: 'bet', amount: BJBot.bet(v) }); bets++;
+        } else if (v.can && v.can.hit) {
+          const act = BJBot.decide(v);
+          if (act) {
+            const btn = w.document.querySelector(`[data-play="${act.type}"]`);
+            if (btn && !btn.disabled) btn.click(); else w.BJDebug.act(act);
+            moves++;
+          }
+        }
+      }
+      if (Date.now() - (window.lastDbg || 0) > 20000) { window.lastDbg = Date.now(); const H = a.BJDebug.H; log(`… ${Math.round((Date.now() - t0) / 1000)}с роздача ${hv.round} фаза ${hv.phase} хід ${hv.turn} рука ${hv.hand} ставки ${hv.players.map(p => p.bet).join('/')} паузa ${!!H.paused} moving ${!!H.moving} step ${!!H.stepTimer} bot ${!!H.botTimer} дедлайн ${H.deadline ? Math.round((H.deadline - Date.now()) / 1000) : '-'} помилок ${errs.length}`); }
+      const bv = b.BJDebug.App.view;
+      if (bv && hv.seq === bv.seq && JSON.stringify(hv.players.map(p => p.chips)) !== JSON.stringify(bv.players.map(p => p.chips))) mism++;
+      await sleep(300);
+    }
+    await sleep(1500);
+    const hv = a.BJDebug.App.view, bv = b.BJDebug.App.view, g = a.BJDebug.H.game;
+    const total = g.players.reduce((x, p) => x + p.chips, 0);
+    log(`ставок людей ${bets} (з них кнопками ${clicks}), рішень ${moves}, роздач ${hv.round}, фаза ${hv.phase}`);
+    log(`фішки: ${g.players.map(p => p.name + ' ' + p.chips).join(', ')} · разом ${total}`);
+    log(`закрита карта текла: ${leaks}, розбіжностей хост/гравець: ${mism}, помилок JS: ${errs.length} ${errs.slice(0, 3).join(' | ')}`);
+    log('у гравця та сама фаза: ' + (bv.phase === hv.phase) + ', переможець: ' + (hv.result && hv.result.winners.length ? hv.players[hv.result.winners[0]].name : '—'));
+    const bd = b.document, vis = id => !bd.getElementById(id).classList.contains('hidden');
+    log(`у гравця фінальне вікно: ${vis('modal-phase')}, банер: ${!!bd.getElementById('winner-banner')}`);
+    a.document.querySelector('#modal-phase [data-host="lobby"]').click();
+    await until(() => b.BJDebug.App.lobby && !b.BJDebug.App.view, 15000, 'гравець у лобі після «Нова гра»');
+    const ok = hv.phase === 'matchOver' && hv.round === 10 && !leaks && !errs.length && bets > 5 && moves > 3 && (DEALER !== 'rotate' || total === 4000);
+    log(ok ? 'E2E OK' : 'E2E FAIL');
+  } catch (e) { log('ПОМИЛКА: ' + e.message + ' · JS: ' + errs.slice(0, 3).join(' | ')); }
+})();
+</script>
+</body>
+</html>

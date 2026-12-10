@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Блек Джек</title>
+<link rel="icon" href="img/icon-tab.svg?v=3" type="image/svg+xml">
+<link rel="icon" href="img/icon-tab-32.png?v=3" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="img/icon-180.png?v=2">
+<meta name="theme-color" content="#0b4a2c">
+<link rel="stylesheet" href="css/style.css?v=68">
+<link rel="stylesheet" href="css/bj.css?v=68">
+</head>
+<body class="bj">
+
+<!-- ============ Старт ============ -->
+<section id="start" class="screen">
+  <div class="start-box">
+    <h1 class="logo"><span>♠</span>Блек Джек<span class="red">♥</span></h1>
+    <!-- ім'я в грі — у вікні акаунта (js/account.js); поле сховане — його читає гра -->
+    <label class="field hidden">
+      <span>Ваше ім'я</span>
+      <input id="in-name" maxlength="16" autocomplete="nickname">
+    </label>
+    <button id="btn-create" class="btn primary big">Створити гру</button>
+    <div class="or">або</div>
+    <div class="join-row">
+      <input id="in-code" maxlength="8" placeholder="Код кімнати" autocapitalize="characters" spellcheck="false">
+      <button id="btn-join" class="btn big">Приєднатися</button>
+    </div>
+    <div id="resume" class="resume hidden"></div>
+    <div class="start-links">
+      <a class="btn link" href="index.html?menu">← Інші ігри</a>
+      <button class="btn link" data-open="rules">Правила гри</button>
+      <button class="btn link" data-open="look">Вигляд столу</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Лобі ============ -->
+<section id="lobby" class="screen hidden">
+  <div class="lobby-box">
+    <div class="lobby-head">
+      <div>
+        <div class="muted small">Код кімнати · Блек Джек</div>
+        <div id="l-code" class="room-code">·····</div>
+      </div>
+      <div class="lobby-share">
+        <button id="btn-copy" class="btn">Скопіювати посилання</button>
+        <div id="l-net" class="muted small"></div>
+      </div>
+    </div>
+    <h2>Гравці <span id="l-count" class="muted"></span></h2>
+    <ul id="l-seats" class="seats"></ul>
+    <div class="host-only lobby-tools">
+      <button id="btn-addbot" class="btn">+ Додати бота</button>
+    </div>
+    <h2>Налаштування <span class="muted small client-only">— вибирає хост</span></h2>
+    <div id="l-opts" class="bj-opts">
+      <div class="opt-row"><span class="opt-t">Дилер</span>
+        <div class="seg" data-opt="dealer"><button data-v="bot">🎩 Бот-дилер</button><button data-v="rotate">🔄 По черзі</button></div></div>
+      <div class="opt-row"><span class="opt-t">Кінець гри</span>
+        <div class="seg" data-opt="end"><button data-v="r10">10 роздач</button><button data-v="r20">20</button><button data-v="r30">30</button><button data-v="bust">До банкрутства</button><button data-v="free">Без кінця</button></div></div>
+      <div class="opt-row"><span class="opt-t">Фішки на старті</span>
+        <div class="seg" data-opt="chips"><button data-v="500">500</button><button data-v="1000">1 000</button><button data-v="5000">5 000</button></div></div>
+    </div>
+    <div id="l-note" class="muted small"></div>
+    <div class="lobby-actions">
+      <button id="btn-leave" class="btn">← Вийти</button>
+      <button id="btn-home" class="btn" title="Вийти з кімнати й повернутися до вибору гри">⌂ Головне меню</button>
+      <button class="btn" data-open="rules">Правила</button>
+      <button id="btn-start" class="btn primary host-only">Почати гру</button>
+      <div id="l-wait" class="muted client-only">Чекаємо, поки хост почне гру…</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Гра ============ -->
+<section id="game" class="screen hidden">
+  <header class="bar">
+    <button id="btn-menu" class="btn small" title="Меню">☰</button>
+    <span class="bar-code"><span class="bar-label">Кімната </span><b id="g-code"></b></span>
+    <span id="g-round" class="muted"></span>
+    <span class="grow"></span>
+    <button id="btn-sound" class="btn small icon" title="Звук"></button>
+    <button class="btn small" data-open="leaders" title="Таблиця лідерів">🏆<span class="bar-label"> Лідери</span></button>
+    <button class="btn small host-only" data-open="players">Гравці</button>
+    <button class="btn small" data-open="log">Журнал</button>
+    <button class="btn small" data-open="rules">Правила</button>
+  </header>
+
+  <section id="bj-arena">
+    <aside id="bj-board"></aside>
+    <div id="bj-top">
+      <div id="bj-dealer"></div>
+      <div id="bj-shoe"></div>
+    </div>
+    <div id="bj-mid">
+      <div id="status"></div>
+      <div id="g-timer" class="hidden"></div>
+    </div>
+    <div id="bj-felt" aria-hidden="true">
+      <svg viewBox="0 0 640 150"><defs><path id="bjArc1" d="M30 20 Q320 150 610 20"/><path id="bjArc2" d="M70 52 Q320 168 570 52"/></defs>
+        <text class="f1"><textPath href="#bjArc1" startOffset="50%" text-anchor="middle">БЛЕК ДЖЕК ПЛАТИТЬ 3 : 2</textPath></text>
+        <text class="f2"><textPath href="#bjArc2" startOffset="50%" text-anchor="middle">Дилер бере до 16 · на 17 зупиняється</textPath></text></svg>
+    </div>
+    <div id="bj-spots"></div>
+  </section>
+
+  <section id="me">
+    <div id="me-line"></div>
+    <div id="bj-ctl"></div>
+  </section>
+</section>
+
+<div id="modal-info" class="overlay hidden"><div class="modal"></div></div>
+<div id="modal-phase" class="overlay hidden"><div class="modal"></div></div>
+<div id="toast" class="toast hidden"></div>
+
+<template id="rules-tpl">
+  <h2>Правила «Блек Джека»</h2>
+  <p>Мета — набрати більше очок, ніж дилер, але <b>не більше 21</b>. Грають шузом із 6 колод.</p>
+  <h3>Очки</h3>
+  <ul>
+    <li>Карти 2–10 — за номіналом, валет, дама, король — по 10.</li>
+    <li>Туз — 11 або 1, як вигідніше (рука з тузом за 11 — «м’яка», напр. <b>7/17</b>).</li>
+    <li><b>Блек джек</b> — туз і десятка/картинка з перших двох карт. Платить <b>3 до 2</b>.</li>
+  </ul>
+  <h3>Роздача</h3>
+  <ul>
+    <li>Усі ставлять фішки (мінімум 10) — на це 30 с; не встиг — пропускаєш роздачу.</li>
+    <li>Кожному дві карти відкрито, дилеру — одна відкрита й одна закрита.
+        Якщо в дилера відкрито туз або десятку, він підглядає: блек джек дилера закінчує роздачу одразу.</li>
+    <li>По черзі кожен вирішує (30 с на рішення, не встиг — «Досить»):
+      <b>Взяти</b> карту · <b>Досить</b> · <b>Подвоїти</b> (ставка ×2, рівно одна карта) ·
+      <b>Розділити</b> пару однакової вартості на дві руки (до 4 рук; тузи — по одній карті) ·
+      <b>Здатися</b> — на перших двох картах, повертається половина ставки.</li>
+    <li>Понад 21 — <b>перебір</b>, ставка програна одразу.</li>
+    <li>Потім дилер відкриває карту й бере, поки в нього менше 17 (на 17 зупиняється).</li>
+  </ul>
+  <h3>Виплати</h3>
+  <ul>
+    <li>Більше, ніж у дилера, або дилер перебрав — виграш 1 до 1. Блек джек — 3 до 2. Порівну — ставка повертається.</li>
+  </ul>
+  <h3>Дилер</h3>
+  <ul>
+    <li><b>Бот-дилер</b> — усі грають проти «казино».</li>
+    <li><b>По черзі</b> — кожну роздачу банкує наступний гравець: він не ставить, а виграші й програші інших ідуть з його фішок.
+        Не вистачило фішок на всі виграші — виграші урізаються порівну, а банкір вибуває.</li>
+  </ul>
+  <h3>Кінець гри</h3>
+  <p>Хост вибирає в лобі: 10/20/30 роздач, до банкрутства (поки фішки не лишаться в одного) або без кінця (хост завершує через меню).
+     Хто має менше 10 фішок — вибуває. <b>Перемагає той, у кого найбільше фішок</b> — дивіться таблицю лідерів 🏆.</p>
+  <h3>Клавіші</h3>
+  <p class="muted">H — взяти · S — досить · D — подвоїти · P — розділити · R — здатися · Enter — поставити.</p>
+</template>
+
+<script src="js/account.js?v=68"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>window.NET_PREFIX = 'blackjack-cards-ua-';</script>
+<script src="js/bj-engine.js?v=68"></script>
+<script src="js/bj-bot.js?v=68"></script>
+<script src="js/look.js?v=68"></script>
+<script src="js/turn.js?v=68"></script>
+<script src="js/net.js?v=68"></script>
+<script src="js/bj-app.js?v=68"></script>
+</body>
+</html>
