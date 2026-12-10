@@ -1,0 +1,116 @@
+/* «Техаський холдем» — доповнення до css/style.css і css/bj.css (фішки, лідери, кнопки, лобі — звідти) */
+
+/* ---------- арена й овальний стіл ---------- */
+#pk-arena { grid-area: arena; position: relative; min-height: 0; overflow: hidden; padding: 6px 10px 2px; display: flex; }
+#pk-table { position: relative; flex: 1; min-height: 0; margin: 0 auto; width: 100%; max-width: 1180px; }
+@media (min-width: 1100px) { body.pk #pk-table { margin-left: 232px; } body.pk #bj-board { width: 214px; } }
+@media (max-width: 1099px) { body.pk #bj-board { display: none; } }
+#pk-felt { position: absolute; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 40%, rgba(255, 255, 255, .07), transparent 60%), rgba(0, 0, 0, .12);
+  box-shadow: 0 0 0 10px #5a3519, 0 0 0 12px #2c170a, 0 0 0 13px rgba(242, 193, 78, .35), 0 14px 40px rgba(0, 0, 0, .55), inset 0 0 50px rgba(0, 0, 0, .45); }
+#pk-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -54%); z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; width: min(90%, 520px); }
+#pk-board-cards { --cw: 62px; display: flex; gap: 6px; justify-content: center; perspective: 700px; }
+.pk-slot { width: var(--cw); height: calc(var(--cw) * 1.42); border-radius: calc(var(--cw) * .12); border: 2px dashed rgba(255, 255, 255, .14); }
+#pk-board-cards .card.best, .pk-hole .card.best { box-shadow: 0 0 0 3px var(--gold), 0 0 18px rgba(242, 193, 78, .85); transform: translateY(-4px); }
+#pk-board-cards .card.dim, .pk-hole .card.dim { filter: brightness(.55) saturate(.7); }
+#pk-pot { min-height: 30px; display: flex; align-items: center; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.pk-pot-t { font-size: 15px; padding: 3px 12px; border-radius: 14px; background: rgba(0, 0, 0, .45); border: 1px solid rgba(242, 193, 78, .5); }
+.pk-pot-t b { color: var(--gold); }
+.pk-side { width: 100%; font-size: 11.5px; color: var(--muted); }
+body.pk #status { min-height: 22px; font-size: 15px; }
+#pk-deck { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 40px; height: 57px; --cw: 40px; opacity: 0; pointer-events: none; }
+#pk-deck .back { position: absolute; }
+
+/* ---------- місця ---------- */
+#pk-seats { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.pk-seat { position: absolute; width: var(--sw); transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: auto; transition: opacity .3s; }
+.pk-hole { position: relative; height: calc(var(--cw) * 1.42); width: calc(var(--cw) * 1.62); perspective: 600px; }
+.pk-hole.empty { height: 0; }
+.pk-hole > .card, .pk-hole > .back { position: absolute; top: 0; left: calc(var(--n) * var(--cw) * .62); transform: rotate(calc((var(--n) - .5) * 8deg)); transition: filter .3s, transform .3s, box-shadow .3s; }
+.pk-hole.folded > * { opacity: .25; filter: grayscale(1); transform: translateY(6px) rotate(calc((var(--n) - .5) * 8deg)); }
+.pk-seat .sp-plate { min-width: 0; width: 100%; margin-top: 0; padding: 3px 6px; }
+.pk-seat.turn .sp-plate { border-color: var(--gold); box-shadow: 0 0 16px rgba(242, 193, 78, .5); }
+.pk-seat.me .sp-plate { border-color: rgba(255, 90, 90, .55); }
+.pk-seat.me.turn .sp-plate { border-color: var(--gold); }
+.pk-seat.me .sp-plate .nm { color: #ff6b6b; }
+.pk-seat.folded .sp-plate { opacity: .6; }
+.pk-seat.out { opacity: .45; filter: grayscale(.8); }
+.pk-seat.off .sp-plate { border-style: dotted; }
+.pk-seat.won .sp-plate { border-color: #5ef09a; box-shadow: 0 0 18px rgba(94, 240, 154, .55); }
+.pk-pos { position: absolute; left: -6px; top: -9px; font: 800 10px/1 system-ui; font-style: normal; padding: 2px 4px; border-radius: 6px; background: #1d4fb0; color: #fff; border: 1px solid #8fb4ff; }
+.pk-hand { position: relative; z-index: 6; margin: -12px 0 -3px; transform: rotate(-3deg); white-space: nowrap; pointer-events: none;
+  font: 800 12px/1.15 system-ui, sans-serif; padding: 2px 7px; border-radius: 7px; border: 2px solid #9aa1ab; color: #e6e9ee; background: rgba(0, 0, 0, .75);
+  animation: stampIn .4s cubic-bezier(.2, .9, .3, 1.4) both; }
+.pk-hand.win { color: #2a1e00; border-color: #fff3c4; background: linear-gradient(#ffe08a, #e0a100); }
+.pk-hand.allin { color: #fff; border-color: #ffb3a8; background: #b3261e; }
+.pk-seat .sp-net { top: -14px; }
+.pk-bet { position: absolute; z-index: 3; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 3px; pointer-events: none; }
+.pk-bet .amt { font: 700 11.5px/1.3 system-ui; padding: 0 6px; border-radius: 7px; background: rgba(0, 0, 0, .7); white-space: nowrap; }
+.pk-dbtn { position: absolute; z-index: 3; transform: translate(-50%, -50%); width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; pointer-events: none;
+  font: 900 12px/1 Georgia, serif; color: #222; background: radial-gradient(circle at 35% 30%, #fff, #d8d8d8 70%, #aaa); box-shadow: 0 2px 5px rgba(0, 0, 0, .6), inset 0 0 0 2px rgba(0, 0, 0, .15); }
+.pk-dbtn-inline, b.pk-dbtn { display: inline-grid; position: static; transform: none; width: 20px; height: 20px; vertical-align: middle; }
+
+/* ---------- мої кнопки ---------- */
+#pk-ctl { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; margin-top: 4px; min-height: 44px; }
+.pk-hint { color: #cfe0d6; font-size: 13.5px; }
+.pk-hint b { color: #fff; }
+.pk-raise { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.pk-presets { display: flex; gap: 5px; }
+.pk-slide { display: flex; align-items: center; gap: 6px; }
+.pk-slide input[type=range] { width: 220px; accent-color: var(--gold); }
+#pk-ctl .play-btns .btn { min-width: 120px; }
+#pk-ctl .btn.go { background: #1f7a45; border-color: #8ff0b6; color: #fff; }
+.pk-lvl { color: var(--gold); font-size: 12.5px; }
+
+/* хмаринки дій (як у «Дурні») */
+.say { position: fixed; z-index: 47; pointer-events: none; padding: 4px 12px; border-radius: 16px; white-space: nowrap;
+  font: 800 15px/1.1 system-ui, sans-serif; color: #fff; background: #2c3e50; border: 2px solid rgba(255, 255, 255, .7); box-shadow: 0 6px 18px rgba(0, 0, 0, .55); }
+.say::after { content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: rgba(255, 255, 255, .7); }
+.say.take { background: #8e1f1f; border-color: #ffb3a8; }
+.say.go { background: #1f7a45; border-color: #8ff0b6; }
+.say.ok { background: rgba(20, 60, 40, .95); border-color: #8ff0b6; }
+.say.gray { background: #4a4f57; border-color: #aab; }
+
+/* ---------- вікна ---------- */
+.pk-combos td { vertical-align: middle; }
+.pk-combos tr.cur td { background: rgba(242, 193, 78, .12); }
+.pk-combos .pk-cc { white-space: nowrap; }
+.pk-combos .pk-cc .card { display: inline-flex; position: relative; margin-right: 3px; vertical-align: middle; }
+.modal .card.rcard { --cw: 40px; display: inline-flex; position: relative; vertical-align: middle; }
+.pk-score-wrap { overflow-x: auto; }
+.pk-score { font-size: 14px; }
+.pk-score td, .pk-score th { white-space: nowrap; padding: 6px 7px; }
+.pk-score { font-size: 13px; }
+.pk-score td.pk-best { white-space: normal; min-width: 150px; }
+.pk-score tr.me td { background: rgba(255, 90, 90, .08); }
+.pk-best span { display: flex; gap: 2px; margin-top: 3px; }
+.pk-best .card.mini { --cw: 22px; position: relative; }
+body.pk .modal .log .card.mini { --cw: 22px; display: inline-flex; vertical-align: middle; position: relative; }
+
+/* ---------- телефон ---------- */
+@media (max-width: 899px) { .bar .bar-x { display: none; } }
+@media (max-width: 600px) {
+  #pk-arena { padding: 2px 2px 0; }
+  #pk-board-cards { --cw: 40px; gap: 4px; }
+  #pk-center { gap: 4px; width: 96%; }
+  .pk-pot-t { font-size: 13px; padding: 2px 9px; }
+  body.pk #status { font-size: 13.5px; }
+  .pk-seat .sp-plate { padding: 1px 3px; border-width: 1px; }
+  .pk-seat .sp-plate .nm { font-size: 10.5px; }
+  .pk-seat .sp-plate .ch { font-size: 10px; gap: 2px; }
+  .pk-seat .sp-plate .o-tm { font-size: 9.5px; top: -9px; }
+  .pk-hand { font-size: 9.5px; padding: 1px 4px; border-width: 1.5px; }
+  .pk-pos { font-size: 8.5px; padding: 1px 3px; }
+  .pk-bet .amt { font-size: 10px; padding: 0 4px; }
+  .pk-dbtn { width: 18px; height: 18px; font-size: 10px; }
+  .pk-presets .btn { padding: 4px 7px; font-size: 12px; }
+  #pk-ctl .play-btns { flex-wrap: nowrap; width: 100%; }
+  #pk-ctl .play-btns .btn { min-width: 0; flex: 1 1 0; padding: 10px 2px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pk-raise { flex-wrap: nowrap; gap: 4px; width: 100%; }
+  .pk-presets { gap: 3px; }
+  .pk-slide { flex: 1; min-width: 0; gap: 3px; }
+  .pk-slide input[type=range] { flex: 1; min-width: 0; width: auto; }
+  .pk-slide .btn { padding: 4px 8px; }
+  #pk-ctl .play-btns .btn kbd { display: none; }
+  .pk-hint { display: block; font-size: 12.5px; }
+}

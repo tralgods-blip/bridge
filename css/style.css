@@ -573,7 +573,9 @@ body.has-winner #modal-phase .modal { max-height: calc(100vh - var(--wb-h, 30vh)
 #games.hidden { display: none; }
 .games-box { width: min(1260px, 100%); text-align: center; }
 .games-sub { margin-bottom: 22px; }
-.games-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.games-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
+.games-list > .game-tile { flex: 1 1 290px; max-width: 400px; }
+@media (min-width: 1000px) { .games-box { width: min(1000px, 100%); } .games-list > .game-tile { flex: 0 1 300px; } }
 .game-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 26px 18px 22px; border-radius: 18px; cursor: pointer;
   background: rgba(0, 0, 0, .3); border: 2px solid rgba(242, 193, 78, .45); color: var(--ink); text-decoration: none; font: inherit;
   transition: transform .15s, box-shadow .15s, border-color .15s; }
@@ -758,6 +760,10 @@ body:has(#dir-ring) .o-badges .badge:not(.skip):not(.few) { background: rgba(10,
 .gt-pair.gt-p2 { left: 182px; top: 34px; }
 .gt-star { position: absolute; left: 50%; top: -4px; width: 76px; height: 76px; transform: translateX(-50%) rotate(-6deg); z-index: 3;
   filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .5)) drop-shadow(0 0 10px rgba(242, 193, 78, .45)); }
+.gt-rf { position: absolute; left: 84px; top: 58px; --cw: 46px; }
+.gt-rf .card { left: -23px; top: 0; transform-origin: 50% 210%; }
+.gt-rf .card:last-child { box-shadow: 0 0 0 2px var(--gold), 0 0 14px rgba(242, 193, 78, .6), 0 3px 8px rgba(0, 0, 0, .5); }
+.gt-chips { position: absolute; right: -22px; top: -6px; width: 112px; height: 182px; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .45)); }
 @media (max-width: 600px) { .gt-art { transform: scale(.9); margin: -6px 0 -4px; } }
 
 /* ===== акаунт: кнопка вгорі праворуч (меню ігор, старт, лобі) і вікно ===== */

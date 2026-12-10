@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><title>Правила — знімок</title>
+<style>html,body{margin:0;height:100%;background:#000}iframe{border:0;width:100%;height:100%}</style></head>
+<body><iframe id="f"></iframe>
+<script>
+// ?g=liar|blackjack|durak|holdem &scroll=пікселів — відкриває правила гри на стартовому екрані
+const q = new URLSearchParams(location.search), f = document.getElementById('f');
+f.onload = () => setTimeout(() => {
+  const d = f.contentDocument, b = d.querySelector('[data-open="rules"]');
+  if (b) b.click();
+  setTimeout(() => { const m = d.querySelector('#modal-info .modal'); if (m) m.scrollTop = +(q.get('scroll') || 0); }, 200);
+}, 300);
+f.src = '../' + (q.get('g') || 'liar') + '.html';
+</script></body></html>

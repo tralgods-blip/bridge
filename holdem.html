@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Техаський холдем</title>
+<link rel="icon" href="img/icon-tab.svg?v=3" type="image/svg+xml">
+<link rel="icon" href="img/icon-tab-32.png?v=3" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="img/icon-180.png?v=2">
+<meta name="theme-color" content="#0b4a2c">
+<link rel="stylesheet" href="css/style.css?v=84">
+<link rel="stylesheet" href="css/bj.css?v=84">
+<link rel="stylesheet" href="css/poker.css?v=84">
+</head>
+<body class="bj pk">
+
+<!-- ============ Старт ============ -->
+<section id="start" class="screen">
+  <div class="start-box">
+    <h1 class="logo"><span>♠</span>Холдем<span class="red">♥</span></h1>
+    <!-- ім'я в грі — у вікні акаунта (js/account.js); поле сховане — його читає гра -->
+    <label class="field hidden">
+      <span>Ваше ім'я</span>
+      <input id="in-name" maxlength="16" autocomplete="nickname">
+    </label>
+    <button id="btn-create" class="btn primary big">Створити гру</button>
+    <div class="or">або</div>
+    <div class="join-row">
+      <input id="in-code" maxlength="8" placeholder="Код кімнати" autocapitalize="characters" spellcheck="false">
+      <button id="btn-join" class="btn big">Приєднатися</button>
+    </div>
+    <div id="resume" class="resume hidden"></div>
+    <div class="start-links">
+      <a class="btn link" href="index.html?menu">← Інші ігри</a>
+      <button class="btn link" data-open="rules">Правила гри</button>
+      <button class="btn link" data-open="combos">Комбінації</button>
+      <button class="btn link" data-open="look">Вигляд столу</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Лобі ============ -->
+<section id="lobby" class="screen hidden">
+  <div class="lobby-box">
+    <div class="lobby-head">
+      <div>
+        <div class="muted small">Код кімнати · Техаський холдем</div>
+        <div id="l-code" class="room-code">·····</div>
+      </div>
+      <div class="lobby-share">
+        <button id="btn-copy" class="btn">Скопіювати посилання</button>
+        <div id="l-net" class="muted small"></div>
+      </div>
+    </div>
+    <div id="l-parked" class="parked-box hidden"></div>
+    <h2>Гравці <span id="l-count" class="muted"></span></h2>
+    <ul id="l-seats" class="seats"></ul>
+    <div class="host-only lobby-tools">
+      <button id="btn-addbot" class="btn">+ Додати бота</button>
+    </div>
+    <h2>Налаштування <span class="muted small client-only">— вибирає хост</span></h2>
+    <div id="l-opts" class="bj-opts">
+      <div class="opt-row"><span class="opt-t">Гра</span>
+        <div class="seg" data-opt="mode"><button data-v="tour">🏆 Турнір</button><button data-v="cash">💵 Кеш-гра</button></div></div>
+      <div class="opt-row"><span class="opt-t">Фішки на старті</span>
+        <div class="seg" data-opt="chips"><button data-v="1000">1 000</button><button data-v="2000">2 000</button><button data-v="5000">5 000</button></div></div>
+      <div class="opt-row" data-for="tour"><span class="opt-t">Блайнди ростуть</span>
+        <div class="seg" data-opt="speed"><button data-v="fast">кожні 6 роздач</button><button data-v="normal">кожні 10</button><button data-v="slow">кожні 15</button></div></div>
+      <div class="opt-row" data-for="cash"><span class="opt-t">Кінець гри</span>
+        <div class="seg" data-opt="end"><button data-v="h30">30 роздач</button><button data-v="h60">60</button><button data-v="h100">100</button><button data-v="free">Без кінця</button></div></div>
+    </div>
+    <div id="l-note" class="muted small"></div>
+    <div class="lobby-actions">
+      <button id="btn-leave" class="btn">← Вийти</button>
+      <button id="btn-home" class="btn" title="Вийти з кімнати й повернутися до вибору гри">⌂ Головне меню</button>
+      <button class="btn" data-open="rules">Правила</button>
+      <button id="btn-start" class="btn primary host-only">Почати гру</button>
+      <div id="l-wait" class="muted client-only">Чекаємо, поки хост почне гру…</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Гра ============ -->
+<section id="game" class="screen hidden">
+  <header class="bar">
+    <button id="btn-menu" class="btn small" title="Меню">☰</button>
+    <span class="bar-code"><span class="bar-label">Кімната </span><b id="g-code"></b></span>
+    <span id="g-round" class="muted"></span>
+    <span class="grow"></span>
+    <button id="btn-sound" class="btn small icon" title="Звук"></button>
+    <button class="btn small host-only" data-open="players">Гравці</button>
+    <button class="btn small" data-open="score">Рахунок</button>
+    <button class="btn small bar-x" data-open="combos">Комбінації</button>
+    <button class="btn small bar-x" data-open="log">Журнал</button>
+    <button class="btn small bar-x" data-open="rules">Правила</button>
+  </header>
+
+  <section id="pk-arena">
+    <aside id="bj-board"></aside>
+    <div id="pk-table">
+      <div id="pk-felt"></div>
+      <div id="pk-center">
+        <div id="pk-pot"></div>
+        <div id="pk-board-cards"></div>
+        <div id="status"></div>
+        <div id="g-timer" class="hidden"></div>
+      </div>
+      <div id="pk-deck"><div class="back"></div><div class="back"></div><div class="back"></div></div>
+      <div id="pk-seats"></div>
+    </div>
+  </section>
+
+  <section id="me">
+    <div id="me-line"></div>
+    <div id="pk-ctl"></div>
+  </section>
+</section>
+
+<div id="modal-info" class="overlay hidden"><div class="modal"></div></div>
+<div id="modal-phase" class="overlay hidden"><div class="modal"></div></div>
+<div id="toast" class="toast hidden"></div>
+
+<template id="rules-tpl">
+  <h2>Правила «Техаського холдему»</h2>
+  <p><b>Мета</b> — забрати фішки суперників. Кожен отримує <b>дві свої закриті карти</b>, на стіл поступово викладають
+     <b>п’ять спільних</b>. Перемагає найсильніша комбінація з <b>п’яти</b> карт, складена з будь-яких семи (2 своїх + 5 на столі),
+     — або той, після чиєї ставки всі інші скинули карти. Ходять за годинниковою стрілкою.</p>
+
+  <h3>Гравці, колода, блайнди</h3>
+  <ul>
+    <li>Від 2 до 10 гравців, звичайна колода — 52 карти без джокерів.</li>
+    <li>Біля одного гравця лежить кнопка <b class="pk-dbtn">D</b> (дилер), щороздачі вона переходить на сусіда ліворуч.</li>
+    <li>Двоє наступних за кнопкою ставлять обов’язкові ставки: <b>малий блайнд</b> (МБ) і <b>великий блайнд</b> (ВБ, удвічі більший).
+        Якщо за столом лише двоє — малий ставить сам дилер.</li>
+  </ul>
+
+  <h3>Роздача — чотири кола ставок</h3>
+  <ol>
+    <li><b>Префлоп</b> — усім по дві карти. Першим говорить гравець після великого блайнда.</li>
+    <li><b>Флоп</b> — на стіл три карти.</li>
+    <li><b>Тьорн</b> — четверта карта.</li>
+    <li><b>Рівер</b> — п’ята. Після флопу першим говорить перший живий гравець після кнопки.</li>
+  </ol>
+  <div class="rule-ex"><span class="rc" data-c="AS"></span><span class="rc" data-c="KH"></span><span class="arr">+</span>
+    <span class="rc" data-c="AD"></span><span class="rc" data-c="7C"></span><span class="rc" data-c="KS"></span><span class="rc" data-c="2H"></span><span class="rc" data-c="9D"></span>
+    <span class="arr">→</span> <b>дві пари: тузи й королі</b></div>
+
+  <h3>Що можна робити</h3>
+  <ul>
+    <li><b>Пас</b> — скинути карти й вийти з роздачі (поставлене лишається в банку).</li>
+    <li><b>Чек</b> — пропустити, якщо в цьому колі ще ніхто не поставив.</li>
+    <li><b>Колл</b> — зрівняти найбільшу ставку.</li>
+    <li><b>Бет / Рейз</b> — поставити чи підвищити. Мінімальне підвищення — на розмір попереднього (і не менше великого блайнда),
+        максимум — усі ваші фішки (<b>ва-банк</b>). Ліміту на ставку нема (no-limit).</li>
+    <li>Коло закінчується, коли всі, хто лишився, поставили порівну. Якщо всі, крім одного, скинули — він забирає банк
+        і може <b>показати карти</b> або сховати їх.</li>
+  </ul>
+
+  <h3>Ва-банк і побічні банки</h3>
+  <ul>
+    <li>Не вистачає фішок, щоб зрівняти, — можна піти ва-банк на все, що є. Тоді гравець може виграти з кожного суперника лише стільки, скільки поставив сам:
+        решта ставок іде в <b>побічний банк</b>, за який грають інші.</li>
+    <li>Коли торгуватись далі нікому (усі, крім одного, ва-банк), карти відкривають і стіл докладають до кінця.</li>
+  </ul>
+
+  <h3>Вскриття</h3>
+  <p>Після рівера карти відкривають усі, хто лишився. Перемагає найсильніша п’ятірка (таблиця — кнопка <b>«Комбінації»</b>).
+     Однакова комбінація — вирішують старші карти (кікери); повністю однакові руки ділять банк, зайва фішка — першому ліворуч від кнопки.
+     Масті між собою рівні.</p>
+  <div class="rule-ex"><span class="muted small">на столі</span> <span class="rc" data-c="KD"></span><span class="rc" data-c="KC"></span><span class="rc" data-c="8S"></span><span class="rc" data-c="5H"></span><span class="rc" data-c="2C"></span>
+    <span class="arr">·</span> <span class="rc" data-c="AH"></span><span class="rc" data-c="QC"></span> <span class="muted small">б’є</span> <span class="rc" data-c="QD"></span><span class="rc" data-c="JS"></span>
+    <span class="muted small">— пара королів в обох, туз старший</span></div>
+
+  <h3>Турнір і кеш-гра</h3>
+  <ul>
+    <li><b>Турнір</b>: усі починають з однаковими фішками, блайнди ростуть кожні 6/10/15 роздач (вибирає хост).
+        Без фішок — вибув. <b>Перемагає останній</b>, у кого лишились фішки; решта — за місцем вибуття.</li>
+    <li><b>Кеш-гра</b>: блайнди сталі. Програв усе — можна <b>докупити</b> стартовий запас (боти докуповують самі).
+        Кінець — через 30/60/100 роздач або коли хост завершить. Перемагає той, хто найбільше <b>виграв</b> понад усі свої докупки.</li>
+  </ul>
+
+  <h3>Час і кімната</h3>
+  <ul>
+    <li>На хід — <b>45 секунд</b>. Не встиг — <b>чек</b>, якщо можна, інакше <b>пас</b>. Відключився — за вас грає бот, поки не повернетесь.</li>
+    <li>Хост додає ботів у лобі; кнопка <b>«Гравці»</b> — кікнути, пауза, передати хост. У кеш-грі можна сісти за стіл і посеред гри
+        (з наступної роздачі), у турнірі — лише дивитися.</li>
+    <li>Під вашими картами — підказка, яка зараз у вас комбінація. «Рахунок» — статистика: виграні роздачі, найбільший банк, найкраща рука.</li>
+    <li>Клавіші: <b>F</b> — пас · <b>C</b> — чек/колл · <b>R</b> — рейз · <b>A</b> — ва-банк.</li>
+  </ul>
+</template>
+
+<script src="js/account.js?v=84"></script>
+<script src="js/roomtime.js?v=84"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>window.NET_PREFIX = 'holdem-cards-ua-';</script>
+<script src="js/poker-engine.js?v=84"></script>
+<script src="js/poker-bot.js?v=84"></script>
+<script src="js/look.js?v=84"></script>
+<script src="js/turn.js?v=84"></script>
+<script src="js/net.js?v=84"></script>
+<script src="js/mirror.js?v=84"></script>
+<script src="js/poker-app.js?v=84"></script>
+</body>
+</html>

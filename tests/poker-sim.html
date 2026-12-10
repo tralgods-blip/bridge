@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><title>Холдем — тест рушія</title><style>body{font:14px monospace;background:#111;color:#ddd;padding:20px}</style></head><body><pre id="out">…</pre>
+<script src="../js/poker-engine.js"></script><script src="../js/poker-bot.js"></script><script>
+/* Комбінації рахуються правильно; тисячі матчів ботами: фішки не губляться, карти не дублюються, гра не зависає, банки діляться чесно. */
+PokerBot.scale = +(new URLSearchParams(location.search).get("bs") || 0.08);
+const E = PokerEngine, B = PokerBot, out = document.getElementById('out');
+const errs = [];
+const C = s => s.split(' ').map((x, k) => ({ id: 'x' + k, r: x.slice(0, -1) === '10' ? 'T' : x.slice(0, -1), s: x.slice(-1) }));
+// ---------- оцінка рук ----------
+const cases = [
+  ['AS KS QS JS TS 2H 3D', 9], ['9H 8H 7H 6H 5H AS AD', 8], ['5D 4D 3D 2D AD KC KH', 8],
+  ['7S 7H 7D 7C 2S 3H 4D', 7], ['KS KH KD 2C 2S 9H 9D', 6], ['KS KH KD QC QS QH 2D', 6],
+  ['2H 9H JH 4H KH AS AD', 5], ['5S 4H 3D 2C AH KD KS', 4], ['TS JH QD KC AH 2D 2S', 4],
+  ['8S 8H 8D 2C 5S JH QD', 3], ['8S 8H 2D 2C 5S JH QD', 2], ['8S 8H 2D 3C 5S JH QD', 1], ['8S 9H 2D 3C 5S JH QD', 0],
+];
+cases.forEach(([h, cat]) => { const e = E.evaluate(C(h)); if (e.cat !== cat) errs.push(`оцінка ${h}: ${e.cat} ≠ ${cat} (${e.name})`); if (e.best.length !== 5) errs.push(`оцінка ${h}: найкращих ${e.best.length}`); });
+const cmp = (a, b) => Math.sign(E.evaluate(C(a)).score - E.evaluate(C(b)).score);
+[['AS AH KD 7C 2S 3H 9D', 'AS AH QD 7C 2S 3H 9D', 1], ['5S 4H 3D 2C AH 9D 9S', '6S 5H 4D 3C 2H 9D 9S', -1],
+ ['KS KH 2D 2C 9S 3H 4D', 'KS KH 2D 2C 8S 3H 4D', 1], ['2H 9H JH 4H KH', '2S 9S JS 4S KS', 0], ['AS AH AD KC KS', 'KS KH KD AC AS', 1]]
+  .forEach(([a, b, w]) => { if (cmp(a, b) !== w) errs.push(`порівняння ${a} vs ${b}: ${cmp(a, b)} ≠ ${w}`); });
+
+// ---------- матчі ----------
+const q = new URLSearchParams(location.search), N = +(q.get('n') || 400);
+const st = { matches: 0, hands: 0, steps: 0, showdowns: 0, splits: 0, sides: 0, allins: 0, rebuys: 0, kicks: 0, timeouts: 0, joins: 0, maxHands: 0, stuck: 0 };
+function check(g, base, tag) {
+  const live = g.phase === 'play' || g.phase === 'street', sum = g.players.reduce((s, p) => s + p.chips + (live ? p.total : 0), 0), want = base + g.players.reduce((s, p) => s + p.rebuys * g.opts.chips, 0) + g.extra;
+  if (sum !== want) throw new Error(`${tag}: фішок ${sum} ≠ ${want}`);
+  const ids = new Set();
+  g.players.forEach(p => p.hole.forEach(c => { if (ids.has(c.id)) throw new Error('дубль карти'); ids.add(c.id); }));
+  g.board.forEach(c => { if (ids.has(c.id)) throw new Error('дубль карти на столі'); ids.add(c.id); });
+  if (g.players.some(p => p.chips < 0 || p.bet < 0)) throw new Error('мінусові фішки');
+}
+for (let m = 0; m < N; m++) {
+  const n = 2 + (m % 9), mode = m % 3 === 0 ? 'cash' : 'tour';
+  const g = E.newMatch(Array.from({ length: n }, (_, i) => ({ name: 'P' + i, isBot: true })), { mode, chips: [1000, 2000, 5000][m % 3], speed: ['fast', 'normal', 'slow'][m % 3], end: mode === 'cash' ? 'h30' : 'free' });
+  g.extra = 0;
+  const base = n * g.opts.chips;
+  let guard = 0, wasHand = 0;
+  try {
+    while (g.phase !== 'matchOver') {
+      if (++guard > 60000) { st.stuck++; E.finish(g); break; }
+      st.steps++;
+      check(g, base, `m${m} h${g.hand} ${g.phase}`);
+      if (g.phase === 'play') {
+        const i = g.turn;
+        if (i < 0 || !E.canFor(g, i).fold) throw new Error('хід без можливостей');
+        if (Math.random() < 0.01) { E.timeout(g); st.timeouts++; continue; }
+        if (Math.random() < 0.0005 && g.players.filter(p => !p.left && !p.out).length > 2) { E.removePlayer(g, i); st.kicks++; continue; }
+        const a = B.decide(E.view(g, i));
+        const err = E.act(g, i, a);
+        if (err) throw new Error(`дія ${JSON.stringify(a)}: ${err}`);
+        if (a.type === 'allin') st.allins++;
+      } else if (g.phase === 'street') E.step(g);
+      else if (g.phase === 'handOver') {
+        if (g.win.showdown) { st.showdowns++; if (g.win.pots.some(p => p.winners.length > 1)) st.splits++; if (g.win.pots.length > 1) st.sides++; }
+        const paid = g.win.pots.reduce((s, p) => s + p.shares.reduce((a, b) => a + b, 0), 0), pots = g.win.pots.reduce((s, p) => s + p.amount, 0);
+        if (paid !== pots) throw new Error('банк поділено не повністю');
+        if (mode === 'cash' && Math.random() < 0.002 && g.players.length < 10) { E.addPlayer(g, 'J' + g.players.length, true); g.extra += g.opts.chips; st.joins++; }
+        E.proceed(g);
+        if (g.hand !== wasHand) { st.hands++; wasHand = g.hand; }
+      } else if (g.phase === 'wait') {
+        const k = g.players.findIndex(p => p.broke && !p.left);
+        if (k < 0) throw new Error('чекаємо, але докупити нікому');
+        E.act(g, k, { type: 'rebuy' });
+      } else throw new Error('фаза ' + g.phase);
+    }
+    if (!g.result || !g.result.rank.length) throw new Error('нема результату');
+    st.rebuys += g.players.reduce((s, p) => s + p.rebuys, 0);
+    st.maxHands = Math.max(st.maxHands, g.hand);
+    if (mode === 'tour' && g.players.filter(p => !p.out && !p.left && p.chips > 0).length > 1 && g.hand < 2000) throw new Error('турнір скінчився з кількома живими');
+  } catch (e) { errs.push(`m${m} n${n} ${mode}: ${e.message}`); if (errs.length > 8) break; }
+  st.matches++;
+}
+// рівність банку при ділі: дві однакові руки на столі
+{
+  const g = E.newMatch([{ name: 'A' }, { name: 'B' }], { mode: 'cash' });
+  g.board = C('AS KS QS JS TS'); g.players[0].hole = C('2H 3H'); g.players[1].hole = C('4D 5D');
+  g.players.forEach(p => { p.chips += p.total; p.total = 0; p.bet = 0; p.total = 100; p.chips -= 100; });
+  g.street = 3; g.phase = 'street'; g.runout = true;
+  E.step(g);
+  if (!g.win || g.win.pots[0].winners.length !== 2) errs.push('ділення банку при роял-флеші на столі');
+}
+out.textContent = JSON.stringify(st) + '\n' + (errs.length ? 'ПОМИЛКИ:\n' + errs.join('\n') : 'SIM OK');
+</script></body></html>

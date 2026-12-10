@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><title>Холдем — демо</title>
+<style>html,body{margin:0;height:100%;background:#000}iframe{border:0;width:100%;height:100%}#err{position:fixed;left:0;bottom:0;color:#f88;font:12px monospace;background:#000;z-index:9}</style></head>
+<body><iframe id="f"></iframe><pre id="err"></pre>
+<script>
+// ?n=6 гравців · &w &h · &mode=cash · &acts=кроків ботів (поки не мій хід) · &street=1..3 (дограти до вулиці) · &show (вскриття) · &fold (виграш без вскриття)
+// &end (кінець гри) · &lobby · &open=score|combos|rules · &measure
+const q = new URLSearchParams(location.search), n = +(q.get('n') || 6);
+localStorage.setItem('bridge.name', 'Я');
+localStorage.removeItem('pk.host.v1');
+localStorage.setItem('pk.opts.v1', JSON.stringify({ mode: q.get('mode') || 'tour', chips: 1000, speed: 'normal', end: 'h30' }));
+const f = document.getElementById('f');
+f.onload = () => {
+  const w = f.contentWindow, D = w.PokerDebug, E = D.E, Bot = w.PokerBot;
+  w.onerror = (m, s, l) => { document.getElementById('err').textContent += m + ' @' + l + '\n'; };
+  try {
+  w.Account.set('я', '1111', false);
+  w.document.getElementById('btn-create').click();
+  for (let k = 1; k < n; k++) D.hostAddBot();
+  if (q.has('lobby')) return;
+  D.hostStart();
+  const g = D.H.game;
+  const stop = () => { clearTimeout(D.H.botTimer); clearTimeout(D.H.stepTimer); D.H.stepTimer = null; };
+  const one = () => {   // один крок гри (за всіх, і за мене теж — ботом)
+    if (g.phase === 'play') { const a = Bot.decide(E.view(g, g.turn)); if (!a || E.act(g, g.turn, a)) E.timeout(g); }
+    else if (g.phase === 'street') E.step(g);
+    else if (g.phase === 'handOver') E.proceed(g);
+  };
+  stop();
+  if (q.has('street')) {   // грати, поки не дійде до вулиці (я — колл/чек)
+    const want = +q.get('street');
+    for (let k = 0; k < 400 && !(g.phase === 'play' && g.street >= want && g.turn === 0); k++) {
+      if (g.phase === 'play' && g.turn === 0) { const c = E.canFor(g, 0); E.act(g, 0, { type: c.check ? 'check' : 'call' }); }
+      else if (g.phase === 'play') { const c = E.canFor(g, g.turn); E.act(g, g.turn, { type: c.check ? 'check' : 'call' }); }
+      else one();
+    }
+  }
+  if (q.has('show') || q.has('fold')) {
+    for (let k = 0; k < 600 && g.phase !== 'handOver'; k++) {
+      if (g.phase === 'play') { const c = E.canFor(g, g.turn); E.act(g, g.turn, { type: q.has('fold') && g.turn !== 0 ? 'fold' : c.check ? 'check' : 'call' }); }
+      else one();
+    }
+  }
+  if (q.has('acts')) for (let k = 0; k < +q.get('acts') && !(g.phase === 'play' && g.turn === 0); k++) one();
+  if (q.has('end')) { for (let k = 0; k < 4000 && g.phase !== 'matchOver'; k++) one(); }
+  D.hostChanged();
+  if (!q.has('live')) stop();
+  if (q.has('open')) setTimeout(() => D.openInfo(q.get('open')), 300);
+  } catch (e) { document.getElementById('err').textContent += e.stack; }
+  if (q.has('measure')) setTimeout(() => {
+    const W = w.innerWidth, out = [];
+    w.document.querySelectorAll('body *').forEach(el => { const r = el.getBoundingClientRect(); if (r.right > W + 1 && r.width) out.push(el.tagName + '#' + el.id + '.' + el.className + ' ' + Math.round(r.left) + '..' + Math.round(r.right)); });
+    const pre = document.createElement('pre'); pre.id = 'measure'; pre.style.cssText = 'position:fixed;top:0;left:0;color:#ff0;background:#000;font:11px monospace'; pre.textContent = 'W=' + W + ' scroll=' + w.document.documentElement.scrollWidth + '\n' + out.slice(0, 30).join('\n');
+    document.body.appendChild(pre);
+  }, 500);
+};
+if (q.has('w')) { f.style.width = q.get('w') + 'px'; f.style.height = (q.get('h') || 844) + 'px'; }
+f.src = '../holdem.html';
+</script></body></html>

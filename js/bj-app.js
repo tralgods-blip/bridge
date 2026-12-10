@@ -1147,12 +1147,22 @@
   }
 
   // ---------- вікна ----------
+  // правила: <span class="rc" data-c="10H"> → справжня карта
+  function rulesHTML() {
+    const t = document.createElement('div');
+    t.innerHTML = $('#rules-tpl').innerHTML;
+    t.querySelectorAll('.rc').forEach((x, k) => {
+      const code = x.dataset.c, s = code.slice(-1), r0 = code.slice(0, -1);
+      x.outerHTML = cardHTML({ r: r0 === '10' ? 'T' : r0, s: s === 'X' ? 'S' : s, id: 'rule-' + k + code }, 'rcard');
+    });
+    return t.innerHTML;
+  }
   function openInfo(kind) {
     App.infoKind = kind;
     const box = $('#modal-info'), m = box.querySelector('.modal');
     let html = '<button class="btn small close" data-close>✕</button>';
     const v = App.view;
-    if (kind === 'rules') html += $('#rules-tpl').innerHTML;
+    if (kind === 'rules') html += rulesHTML();
     else if (kind === 'look') html += Look.lookHTML();
     else if (kind === 'leaders') html += v ? boardHTML(v, true) + `<p class="muted small">Справа — скільки фішок виграно (+) чи програно (−) від старту (${fmt(v.opts.chips)}).</p>` : '<p class="muted">Гра ще не почалась.</p>';
     else if (kind === 'log' && v) {
