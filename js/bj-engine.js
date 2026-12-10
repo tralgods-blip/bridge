@@ -52,7 +52,7 @@
   function normOpts(o) {
     o = o || {};
     return {
-      dealer: o.dealer === 'rotate' ? 'rotate' : 'bot',
+      dealer: 'bot',   // дилер завжди бот (режим «по черзі» в лобі прибрано; код лишився)
       end: ['r10', 'r20', 'r30', 'bust', 'free'].includes(o.end) ? o.end : 'r20',
       chips: CHIP_OPTS.includes(+o.chips) ? +o.chips : 1000,
     };

@@ -688,7 +688,7 @@
     });
     const need = E.minPlayers(o);
     const endTxt = E.END_ROUNDS[o.end] ? `${E.END_ROUNDS[o.end]} роздач — перемагає найбагатший` : o.end === 'bust' ? 'граємо, поки фішки не лишаться в одного' : 'без кінця — хост завершує гру через меню ☰';
-    $('#l-note').innerHTML = `${o.dealer === 'rotate' ? 'Банкує по черзі кожен гравець' : 'Проти бота-дилера'} · ${endTxt} · у кожного ${fmt(o.chips)} фішок, мінімальна ставка ${E.MIN_BET}.`
+    $('#l-note').innerHTML = `Проти бота-дилера · ${endTxt} · у кожного ${fmt(o.chips)} фішок, мінімальна ставка ${E.MIN_BET}.`
       + (seats.length < need ? ` <b class="red">Потрібно щонайменше ${need} гравці.</b>` : '');
     $('#btn-start').disabled = seats.length < need;
     const pk = L && L.parked, pb = $('#l-parked');

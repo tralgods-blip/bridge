@@ -8,8 +8,8 @@
 <link rel="icon" href="img/icon-tab-32.png?v=3" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/icon-180.png?v=2">
 <meta name="theme-color" content="#0b4a2c">
-<link rel="stylesheet" href="css/style.css?v=73">
-<link rel="stylesheet" href="css/bj.css?v=73">
+<link rel="stylesheet" href="css/style.css?v=74">
+<link rel="stylesheet" href="css/bj.css?v=74">
 </head>
 <body class="bj">
 
@@ -58,8 +58,6 @@
     </div>
     <h2>Налаштування <span class="muted small client-only">— вибирає хост</span></h2>
     <div id="l-opts" class="bj-opts">
-      <div class="opt-row"><span class="opt-t">Дилер</span>
-        <div class="seg" data-opt="dealer"><button data-v="bot">🎩 Бот-дилер</button><button data-v="rotate">🔄 По черзі</button></div></div>
       <div class="opt-row"><span class="opt-t">Кінець гри</span>
         <div class="seg" data-opt="end"><button data-v="r10">10 роздач</button><button data-v="r20">20</button><button data-v="r30">30</button><button data-v="bust">До банкрутства</button><button data-v="free">Без кінця</button></div></div>
       <div class="opt-row"><span class="opt-t">Фішки на старті</span>
@@ -139,9 +137,7 @@
   </ul>
   <h3>Дилер</h3>
   <ul>
-    <li><b>Бот-дилер</b> — усі грають проти «казино».</li>
-    <li><b>По черзі</b> — кожну роздачу банкує наступний гравець: він не ставить, а виграші й програші інших ідуть з його фішок.
-        Не вистачило фішок на всі виграші — виграші урізаються порівну, а банкір вибуває.</li>
+    <li>Дилер — бот: усі грають проти «казино».</li>
   </ul>
   <h3>Кінець гри</h3>
   <p>Хост вибирає в лобі: 10/20/30 роздач, до банкрутства (поки фішки не лишаться в одного) або без кінця (хост завершує через меню).
@@ -150,15 +146,15 @@
   <p class="muted">H — взяти · S — досить · D — подвоїти · P — розділити · R — здатися · Enter — поставити.</p>
 </template>
 
-<script src="js/account.js?v=73"></script>
+<script src="js/account.js?v=74"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>window.NET_PREFIX = 'blackjack-cards-ua-';</script>
-<script src="js/bj-engine.js?v=73"></script>
-<script src="js/bj-bot.js?v=73"></script>
-<script src="js/look.js?v=73"></script>
-<script src="js/turn.js?v=73"></script>
-<script src="js/net.js?v=73"></script>
-<script src="js/mirror.js?v=73"></script>
-<script src="js/bj-app.js?v=73"></script>
+<script src="js/bj-engine.js?v=74"></script>
+<script src="js/bj-bot.js?v=74"></script>
+<script src="js/look.js?v=74"></script>
+<script src="js/turn.js?v=74"></script>
+<script src="js/net.js?v=74"></script>
+<script src="js/mirror.js?v=74"></script>
+<script src="js/bj-app.js?v=74"></script>
 </body>
 </html>
