@@ -418,11 +418,8 @@
     const ids = st.players.map((p, i) => i);
     const rank = ids.slice().sort((a, b) => st.players[b].pts - st.players[a].pts || st.players[a].pog - st.players[b].pog || a - b);
     const top = st.players[rank[0]] ? st.players[rank[0]].pts : 0;
-    // дурень матчу — хто найчастіше лишався дурнем у зіграних партіях (а не в кого менше очок); порівну — той, хто був ним пізніше
-    const fc = i => st.players[i].fools || 0, maxF = Math.max(0, ...ids.map(fc));
-    const lastF = i => { let k = -1; st.players[i].hist.forEach((x, j) => { if (x === 0) k = j; }); return k; };
-    const fool = maxF ? ids.filter(i => fc(i) === maxF).sort((a, b) => lastF(b) - lastF(a))[0] : -1;
-    st.result = { rank, winners: rank.filter(i => st.players[i].pts === top && !st.players[i].left), fool, foolTimes: maxF };
+    // дурень — той, хто програв останню зіграну партію (а не в кого менше очок)
+    st.result = { rank, winners: rank.filter(i => st.players[i].pts === top && !st.players[i].left), fools: st.partyRes ? st.partyRes.fools.slice() : [] };
     ev(st, { kind: 'end', winners: st.result.winners.slice() }, `Матч завершено. Переміг: ${st.result.winners.map(i => st.players[i].name).join(', ')} (${top} очок).`);
   }
   // хост завершує матч «без кінця» (або раніше)

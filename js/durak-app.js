@@ -1149,10 +1149,10 @@
     } else {
       const r = v.result, ids = r ? r.rank : P.map((p, i) => i);
       m.querySelector('.modal').innerHTML = `<div class="big-msg"><span class="res-head">Матч завершено.</span> ${r && r.winners.length ? `Переміг ${r.winners.map(i => nameOf(v, i)).join(', ')}` : ''}</div>
-        ${r && r.fool >= 0 ? `<div class="match-fool">🃏 Дурень матчу — ${nameOf(v, r.fool)}: лишався дурнем ${r.foolTimes} ${r.foolTimes % 10 >= 2 && r.foolTimes % 10 <= 4 && (r.foolTimes % 100 < 12 || r.foolTimes % 100 > 14) ? 'рази' : 'разів'}</div>` : ''}
-        ${res ? `<div class="muted small">Остання партія: ${head}</div>${pog}` : ''}
-        <table class="res-table"><tr><th></th><th>Гравець</th><th class="num">Очки</th><th class="num">🃏 разів</th><th class="num">Погони</th></tr>
-        ${ids.map((i, k) => `<tr class="${r && r.winners.includes(i) ? 'win' : ''}"><td>${['🥇', '🥈', '🥉'][k] || k + 1 + '.'}</td><td>${nameOf(v, i)}${P[i].left ? ' 🚪' : ''}</td><td class="num"><b>${P[i].pts}</b></td><td class="num">${P[i].fools || ''}</td><td class="num">${P[i].pog ? '🎖'.repeat(Math.min(3, P[i].pog)) + (P[i].pog > 3 ? '×' + P[i].pog : '') : ''}</td></tr>`).join('')}</table>
+        ${res && res.fools.length ? `<div class="match-fool">🃏 Дурень — ${res.fools.map(i => nameOf(v, i)).join(', ')} (програв останню партію)${res.fools.includes(v.seat) ? ' <span class="muted">— це ви</span>' : ''}</div>` : ''}
+        ${res ? `${res.fools.length ? '' : `<div class="muted small">Остання партія: ${head}</div>`}${pog}` : ''}
+        <table class="res-table"><tr><th></th><th>Гравець</th><th class="num">Очки</th><th class="num">Погони</th></tr>
+        ${ids.map((i, k) => `<tr class="${r && r.winners.includes(i) ? 'win' : ''}"><td>${['🥇', '🥈', '🥉'][k] || k + 1 + '.'}</td><td>${nameOf(v, i)}${P[i].left ? ' 🚪' : ''}${res && res.fools.includes(i) ? ' <b class="st-bad">🃏 дурень</b>' : ''}</td><td class="num"><b>${P[i].pts}</b></td><td class="num">${P[i].pog ? '🎖'.repeat(Math.min(3, P[i].pog)) + (P[i].pog > 3 ? '×' + P[i].pog : '') : ''}</td></tr>`).join('')}</table>
         <div class="row end-row">${host ? '<button class="btn primary" data-host="lobby">Нова гра</button>' : '<span class="muted">Чекаємо на хоста…</span>'}</div>`;
     }
     m.classList.remove('hidden');
@@ -1163,8 +1163,8 @@
   function scoreHTML(v) {
     const P = v.players, n = Math.max(0, ...P.map(p => p.hist.length));
     const ids = P.map((p, i) => i).sort((a, b) => P[b].pts - P[a].pts);
-    return `<h2>Рахунок</h2><div class="score-wrap"><table class="res-table score"><tr><th>Гравець</th>${Array.from({ length: n }, (_, k) => `<th class="num">${k + 1}</th>`).join('')}<th class="num">Разом</th><th class="num">🃏</th></tr>
-      ${ids.map(i => `<tr><td>${nameOf(v, i)}${P[i].pog ? ' 🎖' + (P[i].pog > 1 ? P[i].pog : '') : ''}</td>${Array.from({ length: n }, (_, k) => { const x = P[i].hist[k]; return `<td class="num${x === 0 ? ' st-bad' : ''}">${x == null ? '—' : x === 0 ? '🃏' : '+' + x}</td>`; }).join('')}<td class="num"><b>${P[i].pts}</b></td><td class="num">${P[i].fools || ''}</td></tr>`).join('')}</table></div>
+    return `<h2>Рахунок</h2><div class="score-wrap"><table class="res-table score"><tr><th>Гравець</th>${Array.from({ length: n }, (_, k) => `<th class="num">${k + 1}</th>`).join('')}<th class="num">Разом</th></tr>
+      ${ids.map(i => `<tr><td>${nameOf(v, i)}${P[i].pog ? ' 🎖' + (P[i].pog > 1 ? P[i].pog : '') : ''}</td>${Array.from({ length: n }, (_, k) => { const x = P[i].hist[k]; return `<td class="num${x === 0 ? ' st-bad' : ''}">${x == null ? '—' : x === 0 ? '🃏' : '+' + x}</td>`; }).join('')}<td class="num"><b>${P[i].pts}</b></td></tr>`).join('')}</table></div>
       <p class="muted small">За партію: перший вийшов +3, другий +2, інші +1, дурень 🃏 0; погони — +1 тому, хто вийшов з ${v.minRank === '2' ? 'двійки' : 'шістки'}.</p>`;
   }
   function openInfo(kind) {
