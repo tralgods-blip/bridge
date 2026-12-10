@@ -136,9 +136,9 @@
     H.failover = false;
     hostOpen(true);
   }
-  // відкрили кімнату знову (F5, «Продовжити як хост») — завжди в лобі; незакінчена гра відкладається (H.parked):
+  // вийшли й знову відкрили кімнату («Відкрити кімнату» на головному екрані) — у лобі; незакінчена гра відкладається (H.parked):
   // з лобі можна «Повернутися до гри» або почати нову (наприклад, з друзями замість ботів).
-  // keep — підхопили гру після відключення хоста: одразу за стіл
+  // keep — F5 посеред гри або підхоплення гри після відключення хоста: одразу туди, де були
   function hostResume(saved, keep) {
     App.code = saved.code;
     if (!keep) {
@@ -210,6 +210,8 @@
   }
   function send(conn, d) { try { if (conn && conn.open) conn.send(d); } catch (e) { /* ignore */ } }
 
+  const M = () => H.mirror || (H.mirror = Mirror(H, send));   // js/mirror.js: один акаунт на кількох пристроях
+
   function hostOnData(conn, d) {
     if (!d || typeof d !== 'object') return;
     if (d.t === 'hello') {
@@ -220,6 +222,8 @@
         setTimeout(() => conn.close(), 800);
         return;
       }
+      // той самий акаунт з іншого пристрою (комп'ютер + телефон) — дзеркало свого місця, нікого не вибиваємо
+      if (M().hello(conn, token, d.dev)) { hostChanged(); return; }
       const i = H.seats.findIndex(s => s.kind === 'human' && s.token === token);
       if (i >= 0) {
         const s = H.seats[i];
@@ -237,7 +241,7 @@
         // за стіл можна сісти й посеред гри — з наступної роздачі, з повним стартовим запасом фішок
         if (H.game.phase !== 'matchOver' && H.seats.length < E.MAX_PLAYERS && !H.specs.some(x => x.token === token)) {
           const nm = uniqName(name);
-          H.seats.push({ token, name: nm, kind: 'human', conn, online: true, login });
+          H.seats.push({ token, name: nm, kind: 'human', conn, online: true, login, dev: d.dev });
           E.addPlayer(H.game, nm);
           toast(`${nm} сідає за стіл`, 4000);
           hostChanged();
@@ -254,19 +258,22 @@
         return;
       }
       if (H.seats.length >= E.MAX_PLAYERS) { send(conn, { t: 'err', msg: `Стіл повний (максимум ${E.MAX_PLAYERS}).`, fatal: true }); setTimeout(() => conn.close(), 800); return; }
-      H.seats.push({ token, name: uniqName(name), kind: 'human', conn, online: true, login });
+      H.seats.push({ token, name: uniqName(name), kind: 'human', conn, online: true, login, dev: d.dev });
       toast(`${name} приєднується`);
       hostChanged();
       return;
     }
-    const i = H.seats.findIndex(s => s.conn === conn);
+    let i = H.seats.findIndex(s => s.conn === conn);
+    if (i < 0) i = M().seatOf(conn);
     if (i >= 0 && d.t === 'act') hostAct(i, d.a);
   }
   function hostOnClose(conn) {
+    if (M().drop(conn)) return;
     const si = H.specs.findIndex(x => x.conn === conn);
     if (si >= 0) { H.specs.splice(si, 1); hostChanged(); return; }
     const i = H.seats.findIndex(s => s.conn === conn);
     if (i < 0) return;
+    if (M().promote(i)) { hostChanged(); return; }   // лишився інший пристрій цього гравця
     const s = H.seats[i];
     s.conn = null; s.online = false;
     if (!H.game) { H.seats.splice(i, 1); toast(`${s.name} вийшов`); }
@@ -377,12 +384,12 @@
     syncTimers();
     hostSave();
     if (H.game) {
-      H.seats.forEach((s, i) => { if (s.kind === 'human' && s.conn) send(s.conn, { t: 'view', v: gameView(i) }); });
+      H.seats.forEach((s, i) => { if (s.kind === 'human' && s.conn) send(s.conn, { t: 'view', v: gameView(i) }); M().each(i, c => send(c, { t: 'view', v: gameView(i) })); });
       H.specs.forEach(x => send(x.conn, { t: 'view', v: gameView(-1) }));
       setView(gameView(meIdx()));
     } else {
       const L = lobbyPayload();
-      H.seats.forEach((s, i) => { if (s.kind === 'human' && s.conn) send(s.conn, { t: 'lobby', lobby: { ...L, me: i } }); });
+      H.seats.forEach((s, i) => { if (s.kind === 'human' && s.conn) send(s.conn, { t: 'lobby', lobby: { ...L, me: i } }); M().each(i, c => send(c, { t: 'lobby', lobby: { ...L, me: i } })); });
       App.lobby = { ...L, me: meIdx() };
       App.view = null;
     }
@@ -437,6 +444,7 @@
     send(t.conn, { t: 'take-host', state: { code: App.code, game: H.game, opts: H.opts, seats, origHost: t.token } });
     H.seats.forEach((x, k) => { if (x.conn && k !== i) send(x.conn, { t: 'host-moving', name: t.name }); });
     H.specs.forEach(x => send(x.conn, { t: 'host-moving', name: t.name }));
+    M().all(c => send(c, { t: 'host-moving', name: t.name }));
     const code = App.code, name = me.name;
     localStorage.removeItem(LS_HOST);
     localStorage.setItem(LS_CLIENT, JSON.stringify({ code, name, token: myToken, ts: Date.now() }));
@@ -526,6 +534,7 @@
   function hostKick(i) {
     const s = H.seats[i];
     if (!s || s.kind === 'host') return;
+    M().kick(i);
     if (s.conn) { send(s.conn, { t: 'kicked' }); setTimeout(() => { try { s.conn.close(); } catch (e) { /* */ } }, 300); }
     if (H.game) {
       E.removePlayer(H.game, i);
@@ -540,6 +549,7 @@
     H.paused = false; H.pausedLeft = H.resumeLeft = null;
     H.seats.forEach(s => { if (s.conn) try { s.conn.close(); } catch (e) { /* */ } });
     H.specs.forEach(x => { try { x.conn.close(); } catch (e) { /* */ } });
+    M().clear();
     H.specs = [];
     if (H.net) H.net.close();
     H.net = null;
@@ -560,7 +570,7 @@
     App.netState = 'Підключення…';
     if (App.client) App.client.close();
     App.client = Net.join(code, {
-      onOpen() { App.hostLostAt = 0; App.hostFallback = null; App.netState = 'Підключено до хоста'; App.client.send({ t: 'hello', name, token, login: Account.login }); renderAll(); },
+      onOpen() { App.hostLostAt = 0; App.hostFallback = null; App.netState = 'Підключено до хоста'; App.client.send({ t: 'hello', name, token, login: Account.login, dev: devId() }); renderAll(); },
       onData: clientOnData,
       onLost() { App.hostLostAt = Date.now(); App.netState = 'Зв’язок з хостом втрачено — перепідключаюсь…'; toast(App.netState); renderAll(); },
       onError(e) {
@@ -1328,14 +1338,14 @@
     });
     renderAll();
     const nm = cleanName(inName.value) || cleanName(Account.name);
-    // оновили сторінку посеред гри — одразу назад за стіл
+    // оновили сторінку (F5) — одразу назад туди, де були (за стіл чи в лобі); у лобі веде лише «Відкрити кімнату» після виходу
     if (live && live.code && Account.ok) {
       const h = loadJSON(LS_HOST);
-      if (live.role === 'host' && h && h.code === live.code) hostResume(h);
+      if (live.role === 'host' && h && h.code === live.code) hostResume(h, true);
       else if (live.role === 'client') clientJoin(live.code, nm || 'Гравець');
     } else if (room && nm && Account.ok) {
       const h = loadJSON(LS_HOST);
-      if (h && h.code === room) hostResume(h); else clientJoin(room, nm);
+      if (h && h.code === room) hostResume(h, true); else clientJoin(room, nm);
     }
   }
 

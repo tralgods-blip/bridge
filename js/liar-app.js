@@ -201,6 +201,7 @@
     while (H.seats.some((s, i) => i !== exceptIdx && s.name === n)) n = name.slice(0, 13) + ' ' + k++;
     return n;
   }
+  const M = () => H.mirror || (H.mirror = Mirror(H, send));   // js/mirror.js: один акаунт на кількох пристроях
   function send(conn, d) { try { if (conn && conn.open) conn.send(d); } catch (e) { /* ignore */ } }
 
   function hostOnData(conn, d) {
@@ -214,6 +215,8 @@
         setTimeout(() => conn.close(), 800);
         return;
       }
+      // той самий акаунт з іншого пристрою (комп'ютер + телефон) — дзеркало свого місця, нікого не вибиваємо
+      if (M().hello(conn, token, d.dev)) { hostChanged(); return; }
       const i = H.seats.findIndex(s => s.kind === 'human' && s.token === token);
       if (i >= 0) {
         const s = H.seats[i];
@@ -240,19 +243,22 @@
         return;
       }
       if (H.seats.length >= E.MAX_PLAYERS) { send(conn, { t: 'err', msg: 'Кімната заповнена (максимум 12).', fatal: true }); setTimeout(() => conn.close(), 800); return; }
-      H.seats.push({ token, name: uniqName(name), kind: 'human', conn, online: true, login });
+      H.seats.push({ token, name: uniqName(name), kind: 'human', conn, online: true, login, dev: d.dev });
       toast(`${name} приєднується`);
       hostChanged();
       return;
     }
-    const i = H.seats.findIndex(s => s.conn === conn);
+    let i = H.seats.findIndex(s => s.conn === conn);
+    if (i < 0) i = M().seatOf(conn);
     if (i >= 0 && d.t === 'act') hostAct(i, d.a);
   }
   function hostOnClose(conn) {
+    if (M().drop(conn)) return;
     const si = H.specs.findIndex(x => x.conn === conn);
     if (si >= 0) { H.specs.splice(si, 1); hostChanged(); return; }
     const i = H.seats.findIndex(s => s.conn === conn);
     if (i < 0) return;
+    if (M().promote(i)) { hostChanged(); return; }   // лишився інший пристрій цього гравця
     const s = H.seats[i];
     s.conn = null; s.online = false;
     if (!H.game) { H.seats.splice(i, 1); toast(`${s.name} вийшов`); }
@@ -335,12 +341,12 @@
     if (H.game && H.game.phase === 'reveal' && !H.revealTimer) H.revealTimer = setTimeout(hostProceed, REVEAL_MS + Math.max(0, ((H.game.reveal && H.game.reveal.shots) || 1) - 1) * 520);   // більше набоїв — довше заряджає
     hostSave();
     if (H.game) {
-      H.seats.forEach((s, i) => { if (s.kind === 'human' && s.conn) send(s.conn, { t: 'view', v: gameView(i) }); });
+      H.seats.forEach((s, i) => { if (s.kind === 'human' && s.conn) send(s.conn, { t: 'view', v: gameView(i) }); M().each(i, c => send(c, { t: 'view', v: gameView(i) })); });
       H.specs.forEach(x => send(x.conn, { t: 'view', v: gameView(-1) }));
       setView(gameView(meIdx()));
     } else {
       const L = lobbyPayload();
-      H.seats.forEach((s, i) => { if (s.kind === 'human' && s.conn) send(s.conn, { t: 'lobby', lobby: { ...L, me: i } }); });
+      H.seats.forEach((s, i) => { if (s.kind === 'human' && s.conn) send(s.conn, { t: 'lobby', lobby: { ...L, me: i } }); M().each(i, c => send(c, { t: 'lobby', lobby: { ...L, me: i } })); });
       App.lobby = { ...L, me: meIdx() };
       App.view = null;
     }
@@ -398,6 +404,7 @@
     send(t.conn, { t: 'take-host', state: { code: App.code, game: H.game, seats, origHost: t.token } });
     H.seats.forEach((x, k) => { if (x.conn && k !== i) send(x.conn, { t: 'host-moving', name: t.name }); });
     H.specs.forEach(x => send(x.conn, { t: 'host-moving', name: t.name }));
+    M().all(c => send(c, { t: 'host-moving', name: t.name }));
     const code = App.code, name = me.name;
     localStorage.removeItem(LS_HOST);
     localStorage.setItem(LS_CLIENT, JSON.stringify({ code, name, token: myToken, ts: Date.now() }));
@@ -474,6 +481,7 @@
   function hostKick(i) {
     const s = H.seats[i];
     if (!s || s.kind === 'host') return;
+    M().kick(i);
     if (s.conn) { send(s.conn, { t: 'kicked' }); setTimeout(() => { try { s.conn.close(); } catch (e) { /* */ } }, 300); }
     if (H.game) {
       E.removePlayer(H.game, i);
@@ -488,6 +496,7 @@
     H.paused = false; H.pausedLeft = H.resumeLeft = null; H.proceedPending = false;
     H.seats.forEach(s => { if (s.conn) try { s.conn.close(); } catch (e) { /* */ } });
     H.specs.forEach(x => { try { x.conn.close(); } catch (e) { /* */ } });
+    M().clear();
     H.specs = [];
     if (H.net) H.net.close();
     H.net = null;
@@ -508,7 +517,7 @@
     App.netState = 'Підключення…';
     if (App.client) App.client.close();
     App.client = Net.join(code, {
-      onOpen() { App.hostLostAt = 0; App.hostFallback = null; App.netState = 'Підключено до хоста'; App.client.send({ t: 'hello', name, token, login: Account.login }); renderAll(); },
+      onOpen() { App.hostLostAt = 0; App.hostFallback = null; App.netState = 'Підключено до хоста'; App.client.send({ t: 'hello', name, token, login: Account.login, dev: devId() }); renderAll(); },
       onData: clientOnData,
       onLost() { App.hostLostAt = Date.now(); App.netState = 'Зв’язок з хостом втрачено — перепідключаюсь…'; toast(App.netState); renderAll(); },
       onError(e) {

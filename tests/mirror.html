@@ -1,0 +1,57 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>один акаунт — два пристрої</title>
+<style>body{margin:0;font:13px monospace;background:#111;color:#ddd}iframe{width:24.5%;height:520px;border:1px solid #444}pre{white-space:pre-wrap}</style></head>
+<body><pre id="out"></pre><iframe id="a"></iframe><iframe id="b"></iframe><iframe id="c"></iframe><iframe id="d"></iframe>
+<script>
+/* ?game=bj|liar|bridge — a: хост (host-t), b: друг (drug-t), c: телефон хоста (host-t), d: телефон друга (drug-t).
+ * Другий пристрій того ж акаунта — «дзеркало» місця: обидва бачать лобі/стіл, ніхто нікого не вибиває. */
+const game = new URLSearchParams(location.search).get('game') || 'bj';
+const page = { liar: '../liar.html', bj: '../blackjack.html' }[game] || '../index.html', DBG = { liar: 'LiarDebug', bj: 'BJDebug' }[game] || 'BridgeDebug';
+const log = s => { document.getElementById('out').textContent += s + '\n'; fetch('/__e2e?' + encodeURIComponent('mirror ' + game + ': ' + s)).catch(() => {}); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const W = id => document.getElementById(id).contentWindow;
+async function until(fn, ms, what) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(250); } throw new Error('таймаут: ' + what); }
+const load = (id, src) => new Promise(r => { const f = document.getElementById(id); f.onload = () => r(); f.src = src; });
+(async () => {
+  try {
+    for (const id of 'abcd') await load(id, page);
+    const [a, b, c, d] = [...'abcd'].map(W);
+    a.Account.set('host-t', '1111', false); b.Account.set('drug-t', '2222', false);
+    c.Account.set('host-t', '1111', false); d.Account.set('drug-t', '2222', false);
+    a.devId = () => 'devA'; b.devId = () => 'devB'; c.devId = () => 'devC'; d.devId = () => 'devD';
+    a.document.getElementById('btn-create').click();
+    await until(() => /відкрита/.test(a[DBG].App.netState), 30000, 'кімната');
+    const code = a[DBG].App.code, H = a[DBG].H;
+    const join = w => { w.document.getElementById('in-code').value = code; w.document.getElementById('btn-join').click(); };
+    join(b);
+    await until(() => H.seats.length === 2 && b[DBG].App.lobby, 40000, 'друг у лобі');
+    join(c);
+    await until(() => c[DBG].App.lobby, 40000, 'телефон хоста бачить лобі');
+    join(d);
+    await until(() => d[DBG].App.lobby, 40000, 'телефон друга бачить лобі');
+    await sleep(6000);   // чи ніхто нікого не вибиває
+    const humans = H.seats.filter(s => s.kind !== 'bot').length;
+    log(`лобі: місць людей ${humans} (чекаємо 2), дзеркал ${H.mirrors.length} (2); друг онлайн ${H.seats[1].online}; у телефона хоста «я» = ${c[DBG].App.lobby.me}, у телефона друга = ${d[DBG].App.lobby.me}; лобі видно: b ${!!b[DBG].App.lobby} c ${!!c[DBG].App.lobby} d ${!!d[DBG].App.lobby}`);
+    if (humans !== 2 || H.mirrors.length !== 2 || c[DBG].App.lobby.me !== 0 || d[DBG].App.lobby.me !== 1 || !b[DBG].App.lobby) throw new Error('лобі не так');
+    a[DBG].hostAddBot(); a[DBG].hostStart();
+    await until(() => b[DBG].App.view && c[DBG].App.view && d[DBG].App.view, 15000, 'стіл на всіх пристроях');
+    log(`стіл: місце a ${a[DBG].App.view.seat}, b ${b[DBG].App.view.seat}, c ${c[DBG].App.view.seat}, d ${d[DBG].App.view.seat}`);
+    if (c[DBG].App.view.seat !== a[DBG].App.view.seat || d[DBG].App.view.seat !== b[DBG].App.view.seat) throw new Error('дзеркало бачить чуже місце');
+    if (game === 'bj') {
+      await until(() => d[DBG].App.view.can && d[DBG].App.view.can.bet, 15000, 'ставка доступна на телефоні друга');
+      d[DBG].act({ type: 'bet', amount: 30 });
+      await until(() => H.game.players[1].bet === 30, 8000, 'ставка з телефона друга');
+      await until(() => b[DBG].App.view.players[1].bet === 30, 8000, 'друг бачить ставку зі свого телефона');
+      log('ставка з телефона друга дійшла: так, друг на ПК її бачить: так');
+    }
+    const fr = () => H.seats.find(x => x.login === 'drug-t');
+    // телефон друга закрили — друг на ПК лишається в грі
+    await load('d', 'about:blank'); await until(() => H.mirrors.length === 1, 40000, 'дзеркало прибрано');
+    log(`телефон друга закрито: друг онлайн ${fr().online}, дзеркал ${H.mirrors.length}`);
+    if (!fr().online || H.mirrors.length !== 1) throw new Error('після закриття дзеркала');
+    // ПК друга закрили — гра йде далі (друг офлайн)
+    await load('b', 'about:blank'); await until(() => !fr().online, 40000, 'друг офлайн');
+    log(`ПК друга закрито: друг онлайн ${fr().online}`);
+    log('РЕЗУЛЬТАТ: OK');
+  } catch (e) { log('ПОМИЛКА: ' + e.message); }
+})();
+</script></body></html>
