@@ -8,7 +8,7 @@
 <link rel="icon" href="img/icon-tab-32.png?v=3" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/icon-180.png?v=2">
 <meta name="theme-color" content="#0b4a2c">
-<link rel="stylesheet" href="css/style.css?v=71">
+<link rel="stylesheet" href="css/style.css?v=72">
 </head>
 <body>
 
@@ -97,16 +97,18 @@
   })();
   (function () {
     var q = new URLSearchParams(location.search), g = document.getElementById('games');
-    document.getElementById('go-bridge').onclick = function () {
-      sessionStorage.setItem('games.pick', 'bridge');
-      g.classList.add('hidden');
-      if (q.has('menu')) history.replaceState(null, '', location.pathname);
-    };
-    // назва вкладки: у меню вибору гри — «Карточні ігри», у «Бріджі» — «Брідж»
+    // меню — завжди, крім «Бріджа» за посиланням (?bridge, ?room=…) або коли ця вкладка зараз у кімнаті «Бріджа» (F5 посеред гри)
     var setTitle = function () { document.title = g.classList.contains('hidden') ? 'Брідж' : 'Карточні ігри'; };
     new MutationObserver(setTitle).observe(g, { attributes: true, attributeFilter: ['class'] });
-    window.showGames = function () { sessionStorage.removeItem('games.pick'); g.classList.remove('hidden'); };
-    if (!q.has('menu') && (q.has('room') || window !== window.top || sessionStorage.getItem('games.pick') === 'bridge')) return;
+    document.getElementById('go-bridge').onclick = function () {
+      g.classList.add('hidden');
+      if (!q.has('room')) history.replaceState(null, '', location.pathname + '?bridge');
+    };
+    window.showGames = function () { history.replaceState(null, '', location.pathname); g.classList.remove('hidden'); };
+    var live = false;
+    try { live = /^cards-/.test(window.name || '') && !!sessionStorage.getItem('cards.live.bridge.' + window.name); } catch (e) { /* ignore */ }
+    if (!q.has('menu') && (q.has('room') || q.has('bridge') || window !== window.top || live)) return;
+    if (q.has('menu')) history.replaceState(null, '', location.pathname);
     g.classList.remove('hidden');
     setTitle();
   })();
@@ -320,13 +322,13 @@
   </ul>
 </template>
 
-<script src="js/account.js?v=71"></script>
+<script src="js/account.js?v=72"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/engine.js?v=71"></script>
-<script src="js/bot.js?v=71"></script>
-<script src="js/look.js?v=71"></script>
-<script src="js/turn.js?v=71"></script>
-<script src="js/net.js?v=71"></script>
-<script src="js/app.js?v=71"></script>
+<script src="js/engine.js?v=72"></script>
+<script src="js/bot.js?v=72"></script>
+<script src="js/look.js?v=72"></script>
+<script src="js/turn.js?v=72"></script>
+<script src="js/net.js?v=72"></script>
+<script src="js/app.js?v=72"></script>
 </body>
 </html>

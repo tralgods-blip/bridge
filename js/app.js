@@ -941,7 +941,7 @@
     document.body.classList.remove('is-host');
     renderPause(null);
     renderWinner(null);
-    history.replaceState(null, '', location.pathname);
+    history.replaceState(null, '', location.pathname + '?bridge');   // лишаємось у «Бріджі» (без ?bridge відкриється меню ігор)
     renderResume();
     renderAll();
   }

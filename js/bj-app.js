@@ -136,8 +136,17 @@
     H.failover = false;
     hostOpen(true);
   }
-  function hostResume(saved) {
+  // відкрили кімнату знову (F5, «Продовжити як хост») — завжди в лобі; незакінчена гра відкладається (H.parked):
+  // з лобі можна «Повернутися до гри» або почати нову (наприклад, з друзями замість ботів).
+  // keep — підхопили гру після відключення хоста: одразу за стіл
+  function hostResume(saved, keep) {
     App.code = saved.code;
+    if (!keep) {
+      const g = saved.game && saved.game.phase !== 'matchOver' ? saved.game : null;
+      const parked = g ? { game: g, seats: saved.seats } : saved.parked || null;
+      saved = { ...saved, game: null };
+      H.parked = parked;
+    }
     H.seats = saved.seats.map(s => ({ ...s, conn: null, online: s.kind !== 'human' }));
     if (!saved.game) H.seats = H.seats.filter(s => s.kind !== 'human');
     const hs = H.seats.find(s => s.kind === 'host');
@@ -351,7 +360,9 @@
 
   function hostSave() { try { localStorage.setItem(LS_HOST, JSON.stringify(hostState())); } catch (e) { /* */ } }
   function lobbyPayload() {
-    return { code: App.code, opts: H.opts, seats: H.seats.map(s => ({ name: s.name, kind: s.kind, online: s.kind !== 'human' || !!s.online })) };
+    const pk = H.parked && H.parked.game;
+    return { code: App.code, opts: H.opts, seats: H.seats.map(s => ({ name: s.name, kind: s.kind, online: s.kind !== 'human' || !!s.online })),
+      parked: pk ? { round: pk.round, names: pk.players.filter(p => !p.out && !p.left).map(p => p.name) } : null };
   }
   function gameView(i) {
     const v = E.view(H.game, i);
@@ -383,7 +394,7 @@
   // ---------- запасна копія гри й передача хоста (як у «Бріджі» й «Брехуні») ----------
   const meTok = () => { const x = H.seats[meIdx()]; return x ? x.token : ''; };
   function hostState() {
-    return { code: App.code, game: H.game, opts: H.opts, ts: Date.now(), seats: H.seats.map(({ conn, ...x }) => x), origHost: H.origHost || '' };
+    return { code: App.code, game: H.game, opts: H.opts, ts: Date.now(), seats: H.seats.map(({ conn, ...x }) => x), origHost: H.origHost || '', parked: H.game ? null : H.parked || null };
   }
   function successorIdx() {
     const n = H.seats.length, mi = meIdx();
@@ -439,6 +450,7 @@
     App.code = st.code;
     H.game = st.game || null;
     if (st.opts) H.opts = E.normOpts(st.opts);
+    H.parked = st.parked || null;
     H.paused = false; H.pausedLeft = H.resumeLeft = null;
     H.seats = st.seats.map(x => ({ ...x, conn: null, online: x.kind !== 'human' }));
     H.origHost = st.origHost || meTok();
@@ -478,6 +490,7 @@
     if (H.seats.length < need) { toast(need > 1 ? 'Дилер «по черзі» — потрібно щонайменше 2 гравці' : 'Потрібен хоча б один гравець'); return; }
     H.specs.forEach(x => { if (H.seats.length < E.MAX_PLAYERS) H.seats.push({ token: x.token, name: uniqName(x.name), kind: 'human', conn: x.conn, online: true, login: x.login }); });
     H.specs = [];
+    H.parked = null;
     H.game = E.newMatch(H.seats.map(s => ({ name: s.name, isBot: s.kind === 'bot' })), H.opts);
     H.dealSeq = H.game.seq;
     hostChanged();
@@ -556,7 +569,7 @@
           App.hostFallback = null;
           if (App.client) App.client.close();
           App.client = null;
-          hostResume(st);
+          hostResume(st, true);
           return;
         }
         if (e.type === 'ice-timeout') { App.netState = 'Кімнату знайдено, але з’єднатися з хостом напряму не вдається — схоже, мережа блокує прямі з’єднання. Повторюю… Спробуйте іншу мережу (Wi-Fi ↔ мобільний).'; renderAll(); return; }
@@ -634,7 +647,7 @@
     box.innerHTML = '';
     const h = loadJSON(LS_HOST), c = loadJSON(LS_CLIENT);
     const rows = [];
-    if (h && h.code) rows.push({ ts: h.ts || 0, text: `<b>Продовжити як хост</b> — кімната ${esc(h.code)}${h.game && h.game.phase !== 'matchOver' ? ` <span class="muted">(роздача ${h.game.round})</span>` : ''}`, go: () => { if (!Account.ok) return Account.open(() => hostResume(h)); hostResume(h); }, del: () => localStorage.removeItem(LS_HOST) });
+    if (h && h.code) rows.push({ ts: h.ts || 0, text: `<b>Відкрити кімнату</b> ${esc(h.code)}${(h.game && h.game.phase !== 'matchOver') || h.parked ? ` <span class="muted">(є незакінчена гра)</span>` : ''}`, go: () => { if (!Account.ok) return Account.open(() => hostResume(h)); hostResume(h); }, del: () => localStorage.removeItem(LS_HOST) });
     if (c && c.code && (!h || h.code !== c.code)) rows.push({ ts: c.ts || 0, text: `<b>Повернутися</b> в кімнату ${esc(c.code)}`, go: () => { const j = () => clientJoin(c.code, cleanName($('#in-name').value) || c.name); if (!Account.ok) return Account.open(j); j(); }, del: () => localStorage.removeItem(LS_CLIENT) });
     rows.sort((a, b) => b.ts - a.ts).forEach(r => {
       const row = document.createElement('div');
@@ -668,6 +681,31 @@
     $('#l-note').innerHTML = `${o.dealer === 'rotate' ? 'Банкує по черзі кожен гравець' : 'Проти бота-дилера'} · ${endTxt} · у кожного ${fmt(o.chips)} фішок, мінімальна ставка ${E.MIN_BET}.`
       + (seats.length < need ? ` <b class="red">Потрібно щонайменше ${need} гравці.</b>` : '');
     $('#btn-start').disabled = seats.length < need;
+    const pk = L && L.parked, pb = $('#l-parked');
+    pb.classList.toggle('hidden', !pk);
+    if (pk) pb.innerHTML = `<div><b>Незакінчена гра</b> — роздача ${pk.round}, за столом: ${pk.names.map(esc).join(', ')}</div>`
+      + (host ? `<div class="row"><button class="btn primary" data-parked="go">▶ Повернутися до гри</button><button class="btn small" data-parked="drop" title="Забути цю гру">✕ Забути</button></div>
+        <div class="muted small">Або налаштуйте нову гру нижче й натисніть «Почати гру» — незакінчена тоді зникне.</div>`
+        : '<div class="muted small">Хост може повернутися до неї або почати нову.</div>');
+  }
+  // повернутися до відкладеної гри: місця з тієї гри; хто зараз у лобі — займає своє місце або сідає за стіл
+  function hostParkedResume() {
+    const pk = H.parked;
+    if (!pk || !pk.game || H.game) return;
+    const lobby = H.seats;
+    H.seats = pk.seats.map(s => ({ ...s, conn: null, online: s.kind !== 'human' }));
+    const hs = H.seats.find(s => s.kind === 'host');
+    if (hs && Account.ok) { hs.token = Account.roomToken(App.code); hs.login = Account.login; }
+    H.game = pk.game; H.parked = null;
+    H.paused = false; H.pausedLeft = H.resumeLeft = null; H.turnKey = null;
+    lobby.filter(s => s.kind === 'human' && s.conn).forEach(s => {
+      const k = H.seats.findIndex(x => x.kind === 'human' && x.token === s.token);
+      if (k >= 0) { H.seats[k].conn = s.conn; H.seats[k].online = true; }
+      else if (H.seats.length < E.MAX_PLAYERS) { const nm = uniqName(s.name); H.seats.push({ ...s, name: nm }); E.addPlayer(H.game, nm); }
+      else H.specs.push({ token: s.token, name: s.name, conn: s.conn, login: s.login });
+    });
+    H.dealSeq = H.game.seq;
+    hostChanged();
   }
 
   const MYTURN = '<span class="myturn">Ваш хід</span>';
@@ -1199,6 +1237,11 @@
     };
     $('#btn-addbot').onclick = hostAddBot;
     $('#btn-start').onclick = hostStart;
+    $('#l-parked').onclick = e => {
+      const b = e.target.closest('[data-parked]');
+      if (!b || App.role !== 'host') return;
+      if (b.dataset.parked === 'go') hostParkedResume(); else { H.parked = null; hostChanged(); }
+    };
     $('#btn-leave').onclick = leave;
     $('#btn-home').onclick = () => { leave(); location.href = 'index.html?menu'; };
     $('#btn-copy').onclick = () => {

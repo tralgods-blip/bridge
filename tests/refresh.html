@@ -40,6 +40,17 @@ const reload = id => new Promise(r => { const f = document.getElementById(id); f
     }
     const round0 = a[DBG].H.game.round;
     await reload('a'); a = W('a');
+    if (game === 'bj') {
+      // «Блек Джек»: після оновлення хост завжди в лобі з незакінченою грою; гравець теж бачить лобі; «Повернутися до гри» — далі та сама гра
+      await until(() => a[DBG] && a[DBG].App.role === 'host' && !a[DBG].H.game && a[DBG].H.parked, 30000, 'хост у лобі з незакінченою грою');
+      await until(() => a[DBG].H.seats.some(s => s.kind === 'human' && s.online), 60000, 'гравець у лобі хоста');
+      await until(() => !b[DBG].App.view && b[DBG].App.lobby && b[DBG].App.lobby.parked && !b.document.getElementById('l-parked').classList.contains('hidden'), 15000, 'гравець бачить лобі й незакінчену гру');
+      log('хост після оновлення: у лобі, незакінчена гра — роздача ' + a[DBG].H.parked.game.round + '; гравець теж у лобі');
+      a.document.querySelector('#l-parked [data-parked="go"]').click();
+      await until(() => a[DBG].H.game && b[DBG].App.view && b[DBG].App.view.seat === seatB, 15000, 'повернулися до гри');
+      log('«Повернутися до гри»: роздача ' + a[DBG].H.game.round + ' (була ' + round0 + '), гравець на своєму місці ' + b[DBG].App.view.seat);
+      log('РЕЗУЛЬТАТ: OK'); localStorage.removeItem('cards.account.v1'); return;
+    }
     await until(() => a[DBG] && a[DBG].App.role === 'host' && a[DBG].H.game, 30000, 'хост знову хост');
     log('хост після оновлення: роль ' + a[DBG].App.role + ', гра є: ' + !!a[DBG].H.game + ', роздача ' + a[DBG].H.game.round + ' (була ' + round0 + ')');
     await until(() => a[DBG].H.seats.some(s => s.kind === 'human' && s.online), 60000, 'гравець перепідключився до хоста');

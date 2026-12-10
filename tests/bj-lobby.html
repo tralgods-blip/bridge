@@ -4,6 +4,7 @@ const q = new URLSearchParams(location.search);
 localStorage.setItem('bridge.name', 'Я'); localStorage.removeItem('bj.host.v1');
 const f = document.getElementById('f');
 f.onload = () => { const w = f.contentWindow, D = w.BJDebug; w.Account.set('я', '1111', false); w.document.getElementById('btn-create').click();
-  for (let k = 0; k < 3; k++) D.hostAddBot(); if (q.get('dealer')) D.hostSetOpt('dealer', q.get('dealer')); if (q.get('end')) D.hostSetOpt('end', q.get('end')); };
+  for (let k = 0; k < 3; k++) D.hostAddBot(); if (q.get('dealer')) D.hostSetOpt('dealer', q.get('dealer')); if (q.get('end')) D.hostSetOpt('end', q.get('end'));
+  if (q.has('parked')) { const g = D.E.newMatch(D.H.seats.map(x => ({ name: x.name, isBot: x.kind === 'bot' })), D.H.opts); g.round = 7; D.H.parked = { game: g, seats: D.H.seats.map(({ conn, ...x }) => x) }; D.hostChanged(); } };
 f.src = '../blackjack.html';
 </script>
