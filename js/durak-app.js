@@ -10,7 +10,7 @@
   const BOT_NAMES = ['Остап', 'Марта', 'Тарас', 'Ліна', 'Богдан', 'Ярина', 'Назар', 'Олеся', 'Степан', 'Зоряна', 'Данило', 'Соломія', 'Мирон'];
   const NICK_COLORS = ['#7fd3ff', '#ffd166', '#c39bff', '#7ef29d', '#ff9ff3', '#ffb86b', '#6ee7e7', '#d4f07a', '#a0c4ff', '#f7a6c8', '#9be7c4', '#e6c07b'];
   const TEAM = [{ n: 'Команда A', c: '#4aa3ff' }, { n: 'Команда Б', c: '#ff7a59' }];
-  const OPEN_MS = 40000, DEF_MS = 45000, THROW_MS = 15000, PARTY_MS = 15000;
+  const OPEN_MS = 70000, DEF_MS = 75000, THROW_MS = 45000, PARTY_MS = 45000;
 
   const App = { role: null, code: null, lobby: null, view: null, sel: null, client: null, netState: '' };
   const H = { net: null, seats: [], specs: [], game: null, opts: loadOpts(), parked: null, botTimer: null, turnTimer: null, partyTimer: null, reopenTimer: null, tries: 0, fresh: false, sugNo: {} };

@@ -182,3 +182,8 @@ body.durak #status { height: 52px; overflow: hidden; display: flex; flex-directi
 .say.ok { background: rgba(20, 60, 40, .95); border-color: #8ff0b6; font-size: 15px; }
 .match-fool { margin: 6px 0; padding: 8px 10px; border-radius: 10px; background: rgba(255, 77, 61, .12); border: 1px solid rgba(255, 107, 90, .5); }
 @media (max-width: 600px) { body.durak #status { height: 46px; font-size: 13.5px; } .say { font-size: 14px; padding: 4px 10px; } }
+
+/* підказки під статусом прибрано — лише головний напис і таймер */
+body.durak #status .st-sub { display: none; }
+body.durak #status { height: 34px; }
+@media (max-width: 600px) { body.durak #status { height: 30px; } }
