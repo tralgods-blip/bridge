@@ -652,6 +652,7 @@
       renderWinner(null);
       document.querySelectorAll('.flyer, #confetti').forEach(x => x.remove());
       App.winKey = null; App.seenSeq = 0; App.animReady = false; App.endKey = null;
+      unhold();
     }
     if (!App.role) { show('start'); renderResume(); return; }
     if (App.view) { show('game'); renderGame(App.view); return; }
@@ -760,6 +761,18 @@
     return `${D} відбився…`;
   }
 
+
+  // місце під статус і кнопки лише росте (не зменшується) — стіл не стрибає, коли з'являються/зникають кнопки чи рядок підказки
+  const held = {};
+  function hold(sel) {
+    const el = document.querySelector(sel);
+    if (!el || !el.offsetParent) return;
+    const h = el.offsetHeight;
+    if (h > (held[sel] || 0)) { held[sel] = h; el.style.minHeight = h + 'px'; }
+  }
+  function unhold() { Object.keys(held).forEach(k => { delete held[k]; const el = document.querySelector(k); if (el) el.style.minHeight = ''; }); }
+  addEventListener('resize', unhold);
+
   // ---------- стіл ----------
   function renderGame(v) {
     renderWinner(v);
@@ -816,6 +829,9 @@
       }
     }
 
+    // козир — помітно: на ПК угорі ліворуч, на телефоні в куті столу
+    const tb = `<span class="tb-l">Козир</span><span class="tb-s ${isRed(v.trump) ? 'suit-red' : ''}">${E.SUIT_SYM[v.trump]}</span><span class="tb-n">${E.SUIT_NAME[v.trump]}</span>`;
+    $('#trump-badge').innerHTML = tb; $('#trump-mini').innerHTML = tb;
     // прикуп + козир
     const tc = v.trumpCard;
     $('#talon').innerHTML = v.talon
@@ -869,6 +885,7 @@
     $('#actions').classList.toggle('hidden', me < 0 || !mp || mp.out);
 
     tickTimer();
+    hold('#status'); hold('#actions');
     renderEnd(v);
     if (fresh.length && fresh.length < 30 && !document.hidden) animate(fresh, v, prevHand, prevTable);
     App.animReady = true;

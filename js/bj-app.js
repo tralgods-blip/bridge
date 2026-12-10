@@ -645,6 +645,7 @@
       renderWinner(null);
       document.querySelectorAll('.chip-fly, .bj-bubble, .net-float, #confetti').forEach(x => x.remove());
       App.winKey = null; App.seenSeq = 0; App.animReady = false;
+      unhold();
       App.cardAnim.clear(); App.hidden.clear(); App.flipAt.clear(); App.queueEnd = 0; App.settleAt = 0;
     }
     if (!App.role) { show('start'); renderResume(); return; }
@@ -790,6 +791,7 @@
     $('#status').innerHTML = statusText(v);
     $('#bj-board').innerHTML = boardHTML(v);
     renderMe(v);
+    hold('#status'); hold('#bj-ctl');
     tickTimer();
     renderEnd(v);
     animateCards();
@@ -896,6 +898,18 @@
           ${big ? `<td class="lb-d ${diff > 0 ? 'up' : diff < 0 ? 'down' : ''}">${sgn(diff)}</td>` : `<td class="lb-d ${last > 0 ? 'up' : last < 0 ? 'down' : ''}">${last ? sgn(last) : ''}</td>`}</tr>`;
       }).join('')}</table>`;
   }
+
+
+  // місце під статус і кнопки лише росте (не зменшується) — стіл не стрибає, коли змінюються кнопки (ставка ↔ хід ↔ нічого)
+  const held = {};
+  function hold(sel) {
+    const el = document.querySelector(sel);
+    if (!el || !el.offsetParent) return;
+    const h = el.offsetHeight;
+    if (h > (held[sel] || 0)) { held[sel] = h; el.style.minHeight = h + 'px'; }
+  }
+  function unhold() { Object.keys(held).forEach(k => { delete held[k]; const el = document.querySelector(k); if (el) el.style.minHeight = ''; }); }
+  addEventListener('resize', unhold);
 
   function renderMe(v) {
     const p = v.seat >= 0 ? v.players[v.seat] : null, can = v.can || {}, box = $('#bj-ctl');

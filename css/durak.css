@@ -28,6 +28,19 @@ body.durak #game { grid-template-columns: minmax(0, 1fr); grid-template-areas: "
 .seats li .team-tag { margin-left: auto; }
 .lobby-tools { display: flex; gap: 8px; flex-wrap: wrap; }
 
+/* ---------- козир: на ПК угорі ліворуч, на телефоні — у куті столу ---------- */
+body.durak #arena { position: relative; }
+.trump-badge { position: absolute; z-index: 5; display: flex; flex-direction: column; align-items: center; pointer-events: none;
+  padding: 6px 12px 8px; border-radius: 14px; background: rgba(0, 0, 0, .35); border: 2px solid rgba(242, 193, 78, .7);
+  box-shadow: 0 0 18px rgba(242, 193, 78, .25); }
+.trump-badge:empty { display: none; }
+.trump-badge .tb-l { font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gold); font-weight: 700; }
+.trump-badge .tb-s { font: 900 46px/1 Georgia, serif; color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, .6); }
+.trump-badge .tb-s.suit-red { color: #ff4a3d; }
+.trump-badge .tb-n { font-size: 12px; color: var(--muted); margin-top: 1px; }
+#trump-badge { left: 12px; top: 10px; }
+#trump-mini { display: none; }
+
 /* ---------- центр: прикуп · поле бою · бито ---------- */
 body.durak #center { --cw: 70px; }
 body.durak #table { gap: 22px; align-items: center; width: 100%; justify-content: center; }
@@ -70,7 +83,7 @@ body.durak #hand .card.trumpy::after { content: ''; position: absolute; z-index:
 body.durak #hand.active .card:not(.ok):not(.sel) { filter: brightness(.5) saturate(.7); }
 #actions .btn.take { background: #8e1f1f; border-color: #ff6b5a; color: #fff; font-weight: 700; }
 #actions .btn.hidden { display: none; }
-#actions:not(:has(.btn:not(.hidden))) { min-height: 0; margin-top: 0; }
+body.durak #actions { min-height: 44px; align-items: center; }
 
 /* ---------- суперники ---------- */
 .opp.def { border-color: #ff6b5a; box-shadow: 0 0 16px rgba(255, 107, 90, .45); }
@@ -150,6 +163,11 @@ body.in-game.dk-out #game > .bar { position: relative; z-index: 31; }
   #opp-top.grid .opp .o-cards { height: 15px; }
   #opp-top.grid ~ #opp-left, #opp-top.grid ~ #opp-right { display: none; }
   #arena:has(#opp-top.grid) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "center"; }
-  body.durak #center { max-width: 100%; }
+  body.durak #center { max-width: 100%; position: relative; }
+  #trump-badge { display: none; }
+  #center > #trump-mini { position: absolute; z-index: 5; display: flex; left: 8px; top: 8px; flex-direction: row; gap: 5px; padding: 3px 9px 3px 8px; border-radius: 12px; }
+  #trump-mini .tb-s { font-size: 26px; }
+  #trump-mini .tb-n { display: none; }
+  #trump-mini .tb-l { font-size: 10px; }
   body.in-game.dk-out::after { background: radial-gradient(ellipse 90% 75% at center, transparent 40%, rgba(0, 0, 0, .3) 70%, rgba(0, 0, 0, .6) 100%); }
 }

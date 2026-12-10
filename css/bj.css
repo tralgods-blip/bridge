@@ -154,7 +154,7 @@ body.bj #game { grid-template-columns: minmax(0, 1fr); grid-template-areas: "bar
 body.bj #me { padding-top: 2px; }
 #me-line .me-chips { display: inline-flex; align-items: center; gap: 4px; color: var(--gold); }
 #me-line .me-chips b { color: var(--gold) !important; font-size: 15px; }
-#bj-ctl { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 6px; min-height: 44px; }
+#bj-ctl { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; margin-top: 6px; min-height: 44px; }
 .bet-chips { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 .chip-btn { --chw: 50px; padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; transition: transform .12s, filter .12s; }
 .chip-btn:hover:not(:disabled) { transform: translateY(-4px); }

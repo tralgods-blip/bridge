@@ -590,6 +590,7 @@
       App.gunId = (App.gunId || 0) + 1;
       document.querySelectorAll('#gun-overlay, .cart-fly, #confetti').forEach(x => x.remove());
       App.winKey = null; App.seenSeq = 0; App.animReady = false; App.feedInit = false;
+      unhold();
     }
     if (!App.role) { show('start'); renderResume(); return; }
     if (App.view) { show('game'); renderGame(App.view); return; }
@@ -633,6 +634,18 @@
       : 'Потрібно щонайменше 2 гравці';
     $('#btn-start').disabled = seats.length < E.MIN_PLAYERS;
   }
+
+
+  // місце під статус і кнопки лише росте (не зменшується) — стіл не стрибає, коли з'являються/зникають кнопки чи рядок підказки
+  const held = {};
+  function hold(sel) {
+    const el = document.querySelector(sel);
+    if (!el || !el.offsetParent) return;
+    const h = el.offsetHeight;
+    if (h > (held[sel] || 0)) { held[sel] = h; el.style.minHeight = h + 'px'; }
+  }
+  function unhold() { Object.keys(held).forEach(k => { delete held[k]; const el = document.querySelector(k); if (el) el.style.minHeight = ''; }); }
+  addEventListener('resize', unhold);
 
   const MYTURN = '<span class="myturn">Ваш хід</span>';
   function statusText(v) {
@@ -742,6 +755,7 @@
     pile.querySelectorAll('.pile-top .card.flip, .pile-top .back').forEach((el, k) => el.style.setProperty('--k', k - ((r ? r.cards.length : v.last ? v.last.n : 1) - 1) / 2));
 
     $('#status').innerHTML = statusText(v);
+    hold('#status');
     // я вибув — темна віньєтка по краях (після анімації пострілу, не під час неї)
     { const mp = v.seat >= 0 ? v.players[v.seat] : null, dying = v.phase === 'reveal' && v.reveal && v.reveal.loser === v.seat && v.reveal.hit;
       document.body.classList.toggle('liar-out', !!mp && !mp.alive && !dying && v.phase !== 'matchOver'); }
