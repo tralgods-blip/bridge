@@ -8,7 +8,7 @@
 #pk-felt { position: absolute; border-radius: 50%; pointer-events: none;
   background: radial-gradient(ellipse at 50% 40%, rgba(255, 255, 255, .07), transparent 60%), rgba(0, 0, 0, .12);
   box-shadow: 0 0 0 10px #5a3519, 0 0 0 12px #2c170a, 0 0 0 13px rgba(242, 193, 78, .35), 0 14px 40px rgba(0, 0, 0, .55), inset 0 0 50px rgba(0, 0, 0, .45); }
-#pk-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -54%); z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; width: min(90%, 520px); }
+#pk-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; width: min(90%, 520px); }
 #pk-board-cards { --cw: 62px; display: flex; gap: 6px; justify-content: center; perspective: 700px; }
 .pk-slot { width: var(--cw); height: calc(var(--cw) * 1.42); border-radius: calc(var(--cw) * .12); border: 2px dashed rgba(255, 255, 255, .14); }
 #pk-board-cards .card.best, .pk-hole .card.best { box-shadow: 0 0 0 3px var(--gold), 0 0 18px rgba(242, 193, 78, .85); transform: translateY(-4px); }
@@ -17,7 +17,9 @@
 .pk-pot-t { font-size: 15px; padding: 3px 12px; border-radius: 14px; background: rgba(0, 0, 0, .45); border: 1px solid rgba(242, 193, 78, .5); }
 .pk-pot-t b { color: var(--gold); }
 .pk-side { width: 100%; font-size: 11.5px; color: var(--muted); }
+#pk-stline { display: flex; justify-content: center; align-items: center; gap: 10px; min-height: 26px; text-align: center; }
 body.pk #status { min-height: 22px; font-size: 15px; }
+#pk-stline #g-timer.hidden { display: none; }
 #pk-deck { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 40px; height: 57px; --cw: 40px; opacity: 0; pointer-events: none; }
 #pk-deck .back { position: absolute; }
 
@@ -40,7 +42,8 @@ body.pk #status { min-height: 22px; font-size: 15px; }
 .pk-pos { position: absolute; left: -6px; top: -9px; font: 800 10px/1 system-ui; font-style: normal; padding: 2px 4px; border-radius: 6px; background: #1d4fb0; color: #fff; border: 1px solid #8fb4ff; }
 .pk-hand { position: relative; z-index: 6; margin: -12px 0 -3px; transform: rotate(-3deg); white-space: nowrap; pointer-events: none;
   font: 800 12px/1.15 system-ui, sans-serif; padding: 2px 7px; border-radius: 7px; border: 2px solid #9aa1ab; color: #e6e9ee; background: rgba(0, 0, 0, .75);
-  animation: stampIn .4s cubic-bezier(.2, .9, .3, 1.4) both; }
+  animation: pkStamp .4s cubic-bezier(.2, .9, .3, 1.4) both; }
+@keyframes pkStamp { from { opacity: 0; transform: rotate(-8deg) scale(1.8); } }
 .pk-hand.win { color: #2a1e00; border-color: #fff3c4; background: linear-gradient(#ffe08a, #e0a100); }
 .pk-hand.allin { color: #fff; border-color: #ffb3a8; background: #b3261e; }
 .pk-seat .sp-net { top: -14px; }

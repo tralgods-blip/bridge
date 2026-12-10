@@ -734,20 +734,24 @@
     for (let k = 0; k < n; k++) r.push((st + k) % n);
     return r;
   }
+  const meCW = phone => phone ? 54 : 74;   // мої карти — більші
   function geometry(v) {
     const box = $('#pk-table'), W = box.clientWidth || innerWidth, Hh = box.clientHeight || innerHeight * 0.6;
     const phone = W < 600, n = v.players.length;
     const sw = phone ? (n > 6 ? 70 : 84) : 128, sh = phone ? 70 : 104;
     // я внизу — карти більші, тож знизу місця треба більше
-    const meH = v.seat >= 0 ? (phone ? 44 : 60) * 1.42 + (phone ? 30 : 40) : sh;
-    const top = sh / 2 + 2, bottom = Hh - meH / 2 - 2;
+    const meH = v.seat >= 0 ? meCW(phone) * 1.42 + (phone ? 44 : 58) : sh;
+    const top = sh / 2 + 2, bottom = Hh - meH / 2 - (phone ? 6 : 10);
     const rx = Math.max(60, W / 2 - sw / 2 - 4), ry = Math.max(50, (bottom - top) / 2);
     return { W, Hh, phone, cx: W / 2, cy: (top + bottom) / 2, rx, ry, sw, sh };
   }
   function renderTable(v) {
     const G = geometry(v), order = seatOrder(v), n = order.length;
     const felt = $('#pk-felt');
-    felt.style.cssText = `left:${G.cx - G.rx * 0.9}px; top:${G.cy - G.ry * 0.86}px; width:${G.rx * 1.8}px; height:${G.ry * 1.72}px`;
+    // стіл менший за коло місць — гравці сидять навколо нього
+    const FX = G.phone ? 0.74 : 0.7, FY = G.phone ? 0.7 : 0.62;
+    felt.style.cssText = `left:${G.cx - G.rx * FX}px; top:${G.cy - G.ry * FY}px; width:${G.rx * FX * 2}px; height:${G.ry * FY * 2}px`;
+    $('#pk-center').style.top = G.cy + 'px';
     const win = v.phase === 'handOver' && v.win, show = win && win.showdown;
     const winners = win ? new Set(win.pots.flatMap(p => p.winners)) : new Set();
     const bestIds = new Set();
@@ -770,10 +774,10 @@
       const x = G.cx + G.rx * cos, y = G.cy + G.ry * sin;
       html.push(seatHTML(v, i, x, y, G, { show, winners, bestIds }));
       const p = v.players[i];
-      if (p.bet > 0) html.push(`<div class="pk-bet" data-bet="${i}" style="left:${G.cx + G.rx * 0.6 * cos}px; top:${G.cy + G.ry * 0.56 * sin}px">${stackHTML(p.bet, '', '--chw:' + (G.phone ? 16 : 20) + 'px')}<span class="amt">${fmt(p.bet)}</span></div>`);
+      if (p.bet > 0) html.push(`<div class="pk-bet" data-bet="${i}" style="left:${G.cx + G.rx * (FX - 0.13) * cos}px; top:${G.cy + G.ry * (FY - 0.13) * sin}px">${stackHTML(p.bet, '', '--chw:' + (G.phone ? 16 : 20) + 'px')}<span class="amt">${fmt(p.bet)}</span></div>`);
       if (i === v.button && v.phase !== 'matchOver') {
         const b = a - (G.phone ? 0.32 : 0.2);
-        html.push(`<div class="pk-dbtn" style="left:${G.cx + G.rx * 0.74 * Math.cos(b)}px; top:${G.cy + G.ry * 0.7 * Math.sin(b)}px">D</div>`);
+        html.push(`<div class="pk-dbtn" style="left:${G.cx + G.rx * (FX - 0.04) * Math.cos(b)}px; top:${G.cy + G.ry * (FY - 0.05) * Math.sin(b)}px">D</div>`);
       }
     });
     $('#pk-seats').innerHTML = html.join('');
@@ -782,7 +786,7 @@
     const p = v.players[i], me = i === v.seat, turn = v.phase === 'play' && v.turn === i;
     const seat = v.seats && v.seats[i], off = seat && !seat.online && seat.kind !== 'bot';
     const gone = p.out || p.left || p.broke;
-    const cw = me ? (G.phone ? 44 : 60) : (G.phone ? 26 : 38);
+    const cw = me ? meCW(G.phone) : (G.phone ? 26 : 38);
     const holeCls = c => W.show && !p.folded && v.win.hands[i] ? (W.bestIds.has(c.id) && W.winners.has(i) ? 'best' : 'dim') : '';
     const hole = p.hole.length && !gone ? `<div class="pk-hole${p.folded ? ' folded' : ''}" style="--cw:${cw}px">${p.hole.map((c, n) => cardHTML(c, holeCls(c), `--n:${n}`)).join('')}</div>` : '<div class="pk-hole empty"></div>';
     const tag = W.show && v.win.hands[i] && !p.folded ? `<span class="pk-hand ${W.winners.has(i) ? 'win' : ''}">${esc(shortName(v.win.hands[i].name))}</span>`
