@@ -144,6 +144,8 @@
   // скільки ще можна підкинути (0 — не можна)
   function room(st) {
     const b = st.bout;
+    // бере — підкидають до ліміту відбою (6, у першому — 5); відбивається — ще й не більше, ніж карт у нього в руці
+    if (b.taking) return Math.max(0, b.limit - b.table.length);
     return Math.max(0, Math.min(b.limit - b.table.length, st.players[b.def].hand.length - unbeaten(b)));
   }
   function throwIds(st, i) {
@@ -187,6 +189,7 @@
   function waiting(st) {
     const b = st.bout;
     if (st.phase !== 'play' || !b) return null;
+    if (b.closing) return { kind: 'resolve', seats: [], took: b.closing === 'take' };
     if (!b.table.length) return { kind: 'open', seats: [b.att] };
     if (!b.taking && unbeaten(b)) return { kind: 'defend', seats: [b.def], throwers: pendingThrowers(st) };
     return { kind: 'throw', seats: pendingThrowers(st) };
@@ -208,6 +211,7 @@
     if (st.phase !== 'play' || !st.bout) return 'Зараз не можна ходити';
     if (p.out) return p.left ? 'Ви вийшли з гри' : 'Ви вже вийшли — дивіться партію';
     const b = st.bout, id = String(a.card || '');
+    if (b.closing) return b.closing === 'take' ? 'Карти вже забирають' : 'Уже бито';
     if (a.type === 'attack') {
       if (!b.table.length) {
         if (b.att !== seat) return 'Зараз ходить ' + st.players[b.att].name;
@@ -282,7 +286,7 @@
       if (!isThrower(st, seat)) return 'Вам зараз нічого пасувати';
       if (!b.table.length) return 'Спершу треба походити';
       if (!b.taking && unbeaten(b)) return 'Ще відбиваються — зачекайте';
-      if (!b.passed.includes(seat)) b.passed.push(seat);
+      if (!b.passed.includes(seat)) { b.passed.push(seat); ev(st, { kind: 'pass', seat, taking: b.taking }); }
       st.turnNo++;
       settle(st);
       return null;
@@ -307,10 +311,19 @@
       if (!active(st, b.att)) { if (!partyEnd(st)) startBout(st, nextActive(st, b.att)); }
       return;
     }
+    if (b.closing) return;
     if (!active(st, b.def) && unbeaten(b)) { endBout(st, false); return; }   // той, хто відбивався, пішов з гри
     if (!b.taking && unbeaten(b)) return;
     if (pendingThrowers(st).length) return;
-    endBout(st, b.taking);
+    // усі сказали «бито»/«пас» — коротка пауза, щоб усі побачили стіл; далі хост викликає closeBout
+    b.closing = b.taking ? 'take' : 'bito';
+    st.turnNo++;
+  }
+  function closeBout(st) {
+    const b = st.bout;
+    if (st.phase !== 'play' || !b || !b.closing) return 'Нема чого закривати';
+    endBout(st, b.closing === 'take');
+    return null;
   }
 
   function endBout(st, took) {
@@ -388,6 +401,7 @@
       if (r) { r.pts += 1; r.bonus = 1; }
     }
     res.rows.forEach(r => { const p = st.players[r.seat]; p.pts += r.pts; p.place = r.place; });
+    fools.forEach(i => { st.players[i].fools = (st.players[i].fools || 0) + 1; });
     st.players.forEach((p, i) => p.hist.push(p.left ? null : (res.rows.find(r => r.seat === i) || { pts: 0 }).pts));
     st.lastFool = draw ? -1 : fools[0];
     st.partyRes = res;
@@ -404,7 +418,11 @@
     const ids = st.players.map((p, i) => i);
     const rank = ids.slice().sort((a, b) => st.players[b].pts - st.players[a].pts || st.players[a].pog - st.players[b].pog || a - b);
     const top = st.players[rank[0]] ? st.players[rank[0]].pts : 0;
-    st.result = { rank, winners: rank.filter(i => st.players[i].pts === top && !st.players[i].left) };
+    // дурень матчу — хто найчастіше лишався дурнем у зіграних партіях (а не в кого менше очок); порівну — той, хто був ним пізніше
+    const fc = i => st.players[i].fools || 0, maxF = Math.max(0, ...ids.map(fc));
+    const lastF = i => { let k = -1; st.players[i].hist.forEach((x, j) => { if (x === 0) k = j; }); return k; };
+    const fool = maxF ? ids.filter(i => fc(i) === maxF).sort((a, b) => lastF(b) - lastF(a))[0] : -1;
+    st.result = { rank, winners: rank.filter(i => st.players[i].pts === top && !st.players[i].left), fool, foolTimes: maxF };
     ev(st, { kind: 'end', winners: st.result.winners.slice() }, `Матч завершено. Переміг: ${st.result.winners.map(i => st.players[i].name).join(', ')} (${top} очок).`);
   }
   // хост завершує матч «без кінця» (або раніше)
@@ -436,6 +454,7 @@
   function timeout(st) {
     const w = waiting(st);
     if (!w) return null;
+    if (w.kind === 'resolve') return closeBout(st);
     if (w.kind === 'open') {
       const i = w.seats[0], h = st.players[i].hand.slice().sort((a, b) => cost(st, a) - cost(st, b));
       ev(st, { kind: 'timeout', seat: i }, `${st.players[i].name} не встиг — хід зроблено за нього.`);
@@ -463,6 +482,7 @@
     ev(st, { kind: 'left', seat: idx }, `${p.name} виходить з гри.`);
     if (st.phase !== 'play' || !wasIn) return;
     const b = st.bout;
+    if (b && b.closing) { endBout(st, b.closing === 'take' && idx !== b.def); return; }
     if (b && (idx === b.def || (idx === b.att && !b.table.length))) {
       b.table.forEach(x => { st.discard += 1 + (x.d ? 1 : 0); });
       st.bout = null;
@@ -476,7 +496,7 @@
 
   function view(st, seat) {
     const me = st.players[seat], b = st.bout, mine = !!me && st.phase === 'play' && !me.out;
-    const can = mine && b ? {
+    const can = mine && b && !b.closing ? {
       open: canOpen(st, seat),
       throwIds: throwIds(st, seat),
       beat: beatMap(st, seat),
@@ -489,9 +509,9 @@
     return {
       seat, party: st.party, phase: st.phase, opts: { ...st.opts }, teams: st.teams, turnNo: st.turnNo,
       trump: st.trump, trumpCard: st.trumpCard, talon: st.talon.length, discard: st.discard, minRank: st.minRank,
-      players: st.players.map((p, i) => ({ name: p.name, count: p.hand.length, out: p.out, left: p.left, isBot: p.isBot, pts: p.pts, pog: p.pog, pogony: !!p.pogony, hist: p.hist.slice(), team: team(st, i), place: p.place || 0 })),
+      players: st.players.map((p, i) => ({ name: p.name, count: p.hand.length, out: p.out, left: p.left, isBot: p.isBot, pts: p.pts, pog: p.pog, fools: p.fools || 0, pogony: !!p.pogony, hist: p.hist.slice(), team: team(st, i), place: p.place || 0 })),
       hand: me ? me.hand.slice() : [],
-      bout: b ? { att: b.att, first: b.first, def: b.def, taking: b.taking, shown: b.shown, limit: b.limit, room: b.table.length ? room(st) : 0, passed: b.passed.slice(), table: b.table.map(x => ({ a: x.a, d: x.d, by: x.by })) } : null,
+      bout: b ? { att: b.att, first: b.first, def: b.def, taking: b.taking, shown: b.shown, limit: b.limit, room: b.table.length ? room(st) : 0, passed: b.passed.slice(), closing: b.closing || null, table: b.table.map(x => ({ a: x.a, d: x.d, by: x.by })) } : null,
       can, wait: waiting(st),
       partyRes: st.partyRes, result: st.result, feed: st.feed.slice(-120), seq: st.seq,
     };
@@ -500,7 +520,7 @@
   const DurakEngine = {
     RANKS36, RANKS52, RV, SUITS, SUIT_SYM, SUIT_NAME, RANK_SHORT, RANK_NAME, HAND, MIN_PLAYERS, MAX_PLAYERS, MAX_DECKS, END_PARTIES,
     rs, cardStr, cardsWord, cardsWordN, minDecks, recDecks, teamsFit, normOpts, beats,
-    newMatch, startParty, act, proceed, endMatch, addPlayer, timeout, removePlayer, waiting, view,
+    newMatch, startParty, act, closeBout, proceed, endMatch, addPlayer, timeout, removePlayer, waiting, view,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = DurakEngine;
   else root.DurakEngine = DurakEngine;

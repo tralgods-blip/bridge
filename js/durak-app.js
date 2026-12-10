@@ -355,8 +355,21 @@
     v.specs = H.specs.map(x => x.name);
     return v;
   }
+  // відбій закінчився — 1.5–2 с усі бачать стіл, потім «бито» або карти летять тому, хто бере
+  function syncClose() {
+    const g = H.game, w = g && g.phase === 'play' ? E.waiting(g) : null;
+    if (!w || w.kind !== 'resolve' || H.closeTimer || H.paused || H.moving) return;
+    H.closeTimer = setTimeout(() => {
+      H.closeTimer = null;
+      const g2 = H.game, w2 = g2 && g2.phase === 'play' ? E.waiting(g2) : null;
+      if (!w2 || w2.kind !== 'resolve' || H.paused || H.moving) return;
+      E.closeBout(g2);
+      hostChanged();
+    }, w.took ? 2000 : 1600);
+  }
   function hostChanged() {
     syncTurnTimer();
+    syncClose();
     const g = H.game;
     if (g && g.phase === 'partyOver' && !H.partyTimer && !H.paused) { H.partyAt = Date.now() + PARTY_MS; H.partyTimer = setTimeout(hostProceed, PARTY_MS); }
     if (!g || g.phase !== 'partyOver') { clearTimeout(H.partyTimer); H.partyTimer = null; H.partyAt = 0; }
@@ -418,7 +431,7 @@
       return y;
     });
     H.moving = true;
-    clearTimeout(H.botTimer); clearTimeout(H.turnTimer); clearTimeout(H.partyTimer); H.partyTimer = null;
+    clearTimeout(H.botTimer); clearTimeout(H.turnTimer); clearTimeout(H.partyTimer); H.partyTimer = null; clearTimeout(H.closeTimer); H.closeTimer = null;
     send(t.conn, { t: 'take-host', state: { code: App.code, game: H.game, opts: H.opts, seats, origHost: t.token } });
     H.seats.forEach((x, k) => { if (x.conn && k !== i) send(x.conn, { t: 'host-moving', name: t.name }); });
     H.specs.forEach(x => send(x.conn, { t: 'host-moving', name: t.name }));
@@ -546,7 +559,7 @@
   }
   function stopHost() {
     clearTimeout(H.backupT); H.backupT = null; H.succConn = null;
-    clearTimeout(H.botTimer); clearTimeout(H.turnTimer); clearTimeout(H.partyTimer); clearTimeout(H.reopenTimer);
+    clearTimeout(H.botTimer); clearTimeout(H.turnTimer); clearTimeout(H.partyTimer); clearTimeout(H.reopenTimer); clearTimeout(H.closeTimer); H.closeTimer = null;
     H.partyTimer = null; H.turnKey = null; H.deadline = 0;
     H.paused = false; H.pausedLeft = H.resumeLeft = null; H.proceedPending = false;
     H.seats.forEach(s => { if (s.conn) try { s.conn.close(); } catch (e) { /* */ } });
@@ -738,6 +751,7 @@
     const A = nameOf(v, b.att), D = nameOf(v, b.def);
     if (me && me.out) return `Ви вийшли${me.place ? '' : ''} — дивіться партію. ${w.kind === 'open' ? `Ходить ${A} під ${D}` : `Відбивається ${D}`}`;
     const ranks = [...new Set(b.table.flatMap(p => p.d ? [p.a.r, p.d.r] : [p.a.r]))].map(E.rs).join(', ');
+    if (w.kind === 'resolve') return w.took ? `${b.def === v.seat ? 'Ви берете' : D + ' бере'} ${b.table.length * 2 - b.table.filter(p => !p.d).length} ${E.cardsWord(b.table.length * 2 - b.table.filter(p => !p.d).length)}` : `Бито! ${b.def === v.seat ? 'Ви відбились' : D + ' відбився'}`;
     if (w.kind === 'open') {
       if (b.att === v.seat) return `${MYTURN} <span class="st-sub">походьте будь-якою картою під ${D}</span>`;
       return `Ходить ${A} під ${b.def === v.seat ? '<b class="me-nick">вас</b>' : D}…`;
@@ -984,9 +998,26 @@
     return t ? t.getBoundingClientRect() : null;
   };
   const shrink = (r, f) => ({ left: r.left + r.width * (1 - f) / 2, top: r.top + r.height * (1 - f) / 2, width: r.width * f, height: r.height * f });
+  // «озвучка»: що сказав гравець — хмаринка над його плиткою (або над моєю рукою), що зникає
+  const SAY = { taking: ['Беру!', 'take'], transfer: ['Переводжу!', 'go'], out: ['Вийшов! 🏁', 'go'], timeout: ['⏱ Не встиг', ''] };
+  function say(v, seat, text, cls) {
+    const r = seatRect(v, seat);
+    if (!r) return;
+    const b = document.createElement('div');
+    b.className = 'say ' + (cls || '');
+    b.textContent = text;
+    b.style.left = (r.left + r.width / 2) + 'px';
+    b.style.top = Math.max(30, r.top + (seat === v.seat ? 6 : 2)) + 'px';
+    document.body.appendChild(b);
+    b.animate([{ transform: 'translate(-50%,-60%) scale(.4)', opacity: 0 }, { transform: 'translate(-50%,-100%) scale(1.08)', opacity: 1, offset: .12 },
+      { transform: 'translate(-50%,-100%) scale(1)', opacity: 1, offset: .75 }, { transform: 'translate(-50%,-130%) scale(.95)', opacity: 0 }],
+      { duration: 1700, easing: 'ease-out' }).finished.then(() => b.remove(), () => b.remove());
+  }
   function animate(fresh, v, prevHand, prevTable) {
     let sound = null;
     for (const e of fresh) {
+      if (SAY[e.kind] && e.seat >= 0) say(v, e.seat, SAY[e.kind][0], SAY[e.kind][1]);
+      if (e.kind === 'pass') say(v, e.seat, e.taking ? 'Пас' : 'Бито', 'ok');
       if (e.kind === 'open' || e.kind === 'throw' || e.kind === 'beat' || e.kind === 'transfer') {
         sound = sound || (e.kind === 'beat' ? 'beat' : 'card');
         const el = document.querySelector(`#field .card[data-id="${CSS.escape(e.card.id)}"]`);
@@ -1118,9 +1149,10 @@
     } else {
       const r = v.result, ids = r ? r.rank : P.map((p, i) => i);
       m.querySelector('.modal').innerHTML = `<div class="big-msg"><span class="res-head">Матч завершено.</span> ${r && r.winners.length ? `Переміг ${r.winners.map(i => nameOf(v, i)).join(', ')}` : ''}</div>
+        ${r && r.fool >= 0 ? `<div class="match-fool">🃏 Дурень матчу — ${nameOf(v, r.fool)}: лишався дурнем ${r.foolTimes} ${r.foolTimes % 10 >= 2 && r.foolTimes % 10 <= 4 && (r.foolTimes % 100 < 12 || r.foolTimes % 100 > 14) ? 'рази' : 'разів'}</div>` : ''}
         ${res ? `<div class="muted small">Остання партія: ${head}</div>${pog}` : ''}
-        <table class="res-table"><tr><th></th><th>Гравець</th><th class="num">Очки</th><th class="num">Погони</th></tr>
-        ${ids.map((i, k) => `<tr class="${r && r.winners.includes(i) ? 'win' : ''}"><td>${['🥇', '🥈', '🥉'][k] || k + 1 + '.'}</td><td>${nameOf(v, i)}${P[i].left ? ' 🚪' : ''}</td><td class="num"><b>${P[i].pts}</b></td><td class="num">${P[i].pog ? '🎖'.repeat(Math.min(3, P[i].pog)) + (P[i].pog > 3 ? '×' + P[i].pog : '') : ''}</td></tr>`).join('')}</table>
+        <table class="res-table"><tr><th></th><th>Гравець</th><th class="num">Очки</th><th class="num">🃏 разів</th><th class="num">Погони</th></tr>
+        ${ids.map((i, k) => `<tr class="${r && r.winners.includes(i) ? 'win' : ''}"><td>${['🥇', '🥈', '🥉'][k] || k + 1 + '.'}</td><td>${nameOf(v, i)}${P[i].left ? ' 🚪' : ''}</td><td class="num"><b>${P[i].pts}</b></td><td class="num">${P[i].fools || ''}</td><td class="num">${P[i].pog ? '🎖'.repeat(Math.min(3, P[i].pog)) + (P[i].pog > 3 ? '×' + P[i].pog : '') : ''}</td></tr>`).join('')}</table>
         <div class="row end-row">${host ? '<button class="btn primary" data-host="lobby">Нова гра</button>' : '<span class="muted">Чекаємо на хоста…</span>'}</div>`;
     }
     m.classList.remove('hidden');
@@ -1131,8 +1163,8 @@
   function scoreHTML(v) {
     const P = v.players, n = Math.max(0, ...P.map(p => p.hist.length));
     const ids = P.map((p, i) => i).sort((a, b) => P[b].pts - P[a].pts);
-    return `<h2>Рахунок</h2><div class="score-wrap"><table class="res-table score"><tr><th>Гравець</th>${Array.from({ length: n }, (_, k) => `<th class="num">${k + 1}</th>`).join('')}<th class="num">Разом</th></tr>
-      ${ids.map(i => `<tr><td>${nameOf(v, i)}${P[i].pog ? ' 🎖' + (P[i].pog > 1 ? P[i].pog : '') : ''}</td>${Array.from({ length: n }, (_, k) => { const x = P[i].hist[k]; return `<td class="num${x === 0 ? ' st-bad' : ''}">${x == null ? '—' : x === 0 ? '🃏' : '+' + x}</td>`; }).join('')}<td class="num"><b>${P[i].pts}</b></td></tr>`).join('')}</table></div>
+    return `<h2>Рахунок</h2><div class="score-wrap"><table class="res-table score"><tr><th>Гравець</th>${Array.from({ length: n }, (_, k) => `<th class="num">${k + 1}</th>`).join('')}<th class="num">Разом</th><th class="num">🃏</th></tr>
+      ${ids.map(i => `<tr><td>${nameOf(v, i)}${P[i].pog ? ' 🎖' + (P[i].pog > 1 ? P[i].pog : '') : ''}</td>${Array.from({ length: n }, (_, k) => { const x = P[i].hist[k]; return `<td class="num${x === 0 ? ' st-bad' : ''}">${x == null ? '—' : x === 0 ? '🃏' : '+' + x}</td>`; }).join('')}<td class="num"><b>${P[i].pts}</b></td><td class="num">${P[i].fools || ''}</td></tr>`).join('')}</table></div>
       <p class="muted small">За партію: перший вийшов +3, другий +2, інші +1, дурень 🃏 0; погони — +1 тому, хто вийшов з ${v.minRank === '2' ? 'двійки' : 'шістки'}.</p>`;
   }
   function openInfo(kind) {

@@ -171,3 +171,14 @@ body.in-game.dk-out #game > .bar { position: relative; z-index: 31; }
   #trump-mini .tb-l { font-size: 10px; }
   body.in-game.dk-out::after { background: radial-gradient(ellipse 90% 75% at center, transparent 40%, rgba(0, 0, 0, .3) 70%, rgba(0, 0, 0, .6) 100%); }
 }
+
+/* статус під столом — фіксованої висоти, стіл не смикається; що сказали гравці — хмаринками */
+body.durak #status { height: 52px; overflow: hidden; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+.say { position: fixed; z-index: 47; pointer-events: none; padding: 5px 13px; border-radius: 16px; white-space: nowrap;
+  font: 800 17px/1.1 system-ui, sans-serif; color: #fff; background: #2c3e50; border: 2px solid rgba(255, 255, 255, .7); box-shadow: 0 6px 18px rgba(0, 0, 0, .55); }
+.say::after { content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: rgba(255, 255, 255, .7); }
+.say.take { background: #8e1f1f; border-color: #ffb3a8; }
+.say.go { background: #1f7a45; border-color: #8ff0b6; }
+.say.ok { background: rgba(20, 60, 40, .95); border-color: #8ff0b6; font-size: 15px; }
+.match-fool { margin: 6px 0; padding: 8px 10px; border-radius: 10px; background: rgba(255, 77, 61, .12); border: 1px solid rgba(255, 107, 90, .5); }
+@media (max-width: 600px) { body.durak #status { height: 46px; font-size: 13.5px; } .say { font-size: 14px; padding: 4px 10px; } }

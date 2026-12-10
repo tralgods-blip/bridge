@@ -40,6 +40,7 @@ for (let m = 0; m < N; m++) {
       if (!kicked && m % 23 === 5 && guard === 40) { const k = st.players.findIndex(p => !p.out); E.removePlayer(st, k); kicked = true; R.kicks++; tot = null; continue; }
       const w = E.waiting(st);
       if (!w) throw new Error('нема на кого чекати');
+      if (w.kind === 'resolve') { if (E.closeBout(st)) throw new Error('closeBout'); continue; }
       let actors = w.seats.slice();
       if (w.kind === 'defend' && w.throwers && w.throwers.length && guard % 3 === 0) actors = w.throwers.concat(actors);
       let done = false;

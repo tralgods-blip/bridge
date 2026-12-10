@@ -48,6 +48,7 @@ f.onload = () => {
   }
   D.H.partyTimer = 1;
   D.hostChanged();
+  if (q.has('take')) setTimeout(() => { D.App.animReady = true; D.act({ type: 'take' }); }, 1000);
   if (q.has('sel')) setTimeout(() => { const el = [...w.document.querySelectorAll('#hand .card.ok')][+q.get('sel') || 0]; if (el) el.click(); }, 300);
   if (q.has('fin')) { const fin = () => w.document.getAnimations().forEach(a => { try { a.finish(); } catch (x) { } }); setTimeout(fin, +q.get('fin')); setTimeout(fin, +q.get('fin') + 60); }
   if (q.has('measure')) setTimeout(() => {
